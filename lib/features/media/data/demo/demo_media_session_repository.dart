@@ -99,6 +99,12 @@ class DemoMediaSessionRepository implements MediaSessionRepository {
   }
 
   @override
+  Future<bool> sendCustomAction(String sessionId, MediaCustomAction action) async => false;
+
+  @override
+  Future<bool> setLiked(String sessionId, {required bool liked}) async => false;
+
+  @override
   Future<Uint8List?> artwork(String artworkId) async => null;
 
   @override

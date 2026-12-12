@@ -33,11 +33,19 @@ class MediaPlatformChannel {
   Future<bool> openNotificationAccessSettings() async =>
       await _invoke<bool>('openNotificationAccessSettings') ?? false;
 
-  Future<bool> command(String sessionId, String action, {int? positionMs}) async =>
+  Future<bool> command(
+    String sessionId,
+    String action, {
+    int? positionMs,
+    String? customAction,
+    bool? liked,
+  }) async =>
       await _invoke<bool>('command', {
         'sessionId': sessionId,
         'action': action,
         'positionMs': ?positionMs,
+        'customAction': ?customAction,
+        'liked': ?liked,
       }) ??
       false;
 
@@ -139,6 +147,13 @@ class MediaPlatformChannel {
       artworkId: _string(map['artworkId']),
       artworkUrl: _string(map['artworkUrl']),
       errorMessage: _string(map['error']),
+      customActions: [
+        for (final raw in _list(map['customActions']))
+          if (_string(_map(raw)['action']) case final action?)
+            MediaCustomAction(action: action, name: _string(_map(raw)['name']) ?? ''),
+      ],
+      ratingType: MediaRatingType.parse(_string(map['ratingType'])),
+      liked: map['liked'] is bool ? map['liked']! as bool : null,
     );
   }
 

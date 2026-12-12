@@ -10,6 +10,7 @@ import 'package:veltrix/features/media/domain/entities/recent_track.dart';
 import 'package:veltrix/features/media/domain/media_catalog.dart';
 import 'package:veltrix/features/media/domain/repositories/audio_repository.dart';
 import 'package:veltrix/features/media/domain/repositories/media_apps_repository.dart';
+import 'package:veltrix/features/media/domain/repositories/media_preferences_repository.dart';
 import 'package:veltrix/features/media/domain/repositories/media_session_repository.dart';
 import 'package:veltrix/features/media/domain/repositories/recent_tracks_repository.dart';
 
@@ -22,6 +23,8 @@ class FakeMediaSessionRepository implements MediaSessionRepository {
   final _changes = StreamController<MediaSessionsSnapshot>.broadcast();
   final List<(String, MediaCommand, Duration?)> commands = [];
   final List<RecentTrack> replayed = [];
+  final List<(String, String)> customActions = [];
+  final List<(String, bool)> ratings = [];
   final Map<String, Uint8List> artworkBytes = {};
   ReplayOutcome replayOutcome = ReplayOutcome.requested;
   int refreshes = 0;
@@ -59,6 +62,18 @@ class FakeMediaSessionRepository implements MediaSessionRepository {
   @override
   Future<bool> send(String sessionId, MediaCommand command, {Duration? position}) async {
     commands.add((sessionId, command, position));
+    return true;
+  }
+
+  @override
+  Future<bool> sendCustomAction(String sessionId, MediaCustomAction action) async {
+    customActions.add((sessionId, action.action));
+    return true;
+  }
+
+  @override
+  Future<bool> setLiked(String sessionId, {required bool liked}) async {
+    ratings.add((sessionId, liked));
     return true;
   }
 
@@ -226,3 +241,16 @@ RecentTrack recentTrack(String title, {String package = MediaCatalog.spotify, Da
       appName: package == MediaCatalog.spotify ? 'Spotify' : 'Radio',
       playedAt: at ?? DateTime(2026, 12, 12, 9),
     );
+
+class FakeMediaPreferencesRepository implements MediaPreferencesRepository {
+  FakeMediaPreferencesRepository([this.preferredPlayer]);
+
+  @override
+  String? preferredPlayer;
+
+  @override
+  Future<Result<void>> setPreferredPlayer(String? packageName) async {
+    preferredPlayer = packageName;
+    return const Success(null);
+  }
+}

@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:veltrix/core/constants/storage_keys.dart';
 import 'package:veltrix/core/storage/shared_preferences_key_value_store.dart';
+import 'package:veltrix/features/media/data/repositories/local_media_preferences_repository.dart';
 import 'package:veltrix/features/media/data/repositories/local_recent_tracks_repository.dart';
+import 'package:veltrix/features/media/domain/entities/media_app.dart';
 import 'package:veltrix/features/media/domain/entities/media_session.dart';
 import 'package:veltrix/features/media/domain/entities/recent_track.dart';
 import 'package:veltrix/features/media/domain/media_catalog.dart';
@@ -154,10 +156,78 @@ void main() {
     });
   });
 
+  group('LocalMediaPreferencesRepository', () {
+    test('saves, reads back and clears the preferred player', () async {
+      final store = SharedPreferencesKeyValueStore(await inMemoryPreferences());
+      final repo = LocalMediaPreferencesRepository(store, MockAppLogger());
+      expect(repo.preferredPlayer, isNull);
+      expect((await repo.setPreferredPlayer(MediaCatalog.spotify)).isSuccess, isTrue);
+      expect(repo.preferredPlayer, MediaCatalog.spotify);
+      expect(
+        LocalMediaPreferencesRepository(store, MockAppLogger()).preferredPlayer,
+        MediaCatalog.spotify,
+      );
+      await repo.setPreferredPlayer(null);
+      expect(repo.preferredPlayer, isNull);
+    });
+
+    test('a settings reset (key removed) clears it, and junk is ignored', () async {
+      final store = SharedPreferencesKeyValueStore(
+        await inMemoryPreferences({StorageKeys.mediaPreferences: '{"preferredPlayer": 42}'}),
+      );
+      final repo = LocalMediaPreferencesRepository(store, MockAppLogger());
+      expect(repo.preferredPlayer, isNull);
+      await repo.setPreferredPlayer('a.b');
+      await store.remove(StorageKeys.mediaPreferences);
+      expect(repo.preferredPlayer, isNull);
+      expect(StorageKeys.preferenceKeys, contains(StorageKeys.mediaPreferences));
+    });
+  });
+
   group('MediaPlayerCubit', () {
     late FakeMediaSessionRepository repository;
 
     setUp(() => repository = FakeMediaSessionRepository(granted([])));
+
+    test('shuffle and like use the app\'s actions, else its rating', () async {
+      final cubit = MediaPlayerCubit(repository)..start();
+      await pumpEventQueue();
+      expect(await cubit.shuffle(), isFalse, reason: 'nothing playing');
+
+      repository.emit(
+        granted([
+          const MediaSession(
+            id: 'a',
+            packageName: 'p',
+            appName: 'P',
+            status: MediaPlaybackStatus.playing,
+            title: 'Song',
+            customActions: [MediaCustomAction(action: 'SHUFFLE', name: 'Shuffle')],
+            controls: {MediaControl.setRating},
+            ratingType: MediaRatingType.thumb,
+            liked: true,
+          ),
+        ]),
+      );
+      await pumpEventQueue();
+      expect(await cubit.shuffle(), isTrue);
+      expect(await cubit.toggleLike(), isTrue);
+      expect(repository.customActions, [('a', 'SHUFFLE')]);
+      expect(repository.ratings, [('a', false)]);
+      await cubit.close();
+    });
+
+    test('showApp selects that app\'s session, if it has one', () async {
+      final cubit = MediaPlayerCubit(repository)..start();
+      repository.emit(
+        granted([playing('a'), playing('b', package: 'other', status: MediaPlaybackStatus.paused)]),
+      );
+      await pumpEventQueue();
+      expect(cubit.showApp('other'), isTrue);
+      expect(cubit.state.current?.id, 'b');
+      expect(cubit.showApp('missing'), isFalse);
+      await cubit.close();
+    });
 
     blocTest<MediaPlayerCubit, MediaPlayerState>(
       'follows the playing session',
@@ -287,6 +357,7 @@ void main() {
         apps,
         FakeMediaSessionRepository(),
         FakeRecentTracksRepository([recentTrack('A')]),
+        FakeMediaPreferencesRepository(),
       )..start();
       await pumpEventQueue();
       expect(cubit.state.appsLoaded, isTrue);
@@ -301,6 +372,34 @@ void main() {
       await pumpEventQueue();
       expect(cubit.state.recents, isEmpty);
       await cubit.close();
+    });
+
+    test('the default player: preferred when installed, else Spotify first', () async {
+      final preferences = FakeMediaPreferencesRepository('au.com.shiftyjelly.pocketcasts');
+      final cubit = MediaLibraryCubit(
+        FakeMediaAppsRepository(),
+        FakeMediaSessionRepository(),
+        FakeRecentTracksRepository(),
+        preferences,
+      )..start();
+      await pumpEventQueue();
+      expect(cubit.state.defaultPlayer?.label, 'Pocket Casts');
+
+      await cubit.setPreferredPlayer('not.installed');
+      expect(preferences.preferredPlayer, 'not.installed');
+      expect(cubit.state.defaultPlayer?.packageName, MediaCatalog.spotify);
+
+      await cubit.setPreferredPlayer(null);
+      expect(cubit.state.preferredPlayer, isNull);
+      await cubit.close();
+    });
+
+    test('no player apps: no default player', () {
+      const state = MediaLibraryState(
+        supported: true,
+        apps: MediaAppInventory([MediaApp(packageName: 'com.caf.fmradio', label: 'FM')]),
+      );
+      expect(state.defaultPlayer, isNull);
     });
   });
 }

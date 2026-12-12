@@ -54,6 +54,10 @@ final class MediaAppInventory extends Equatable {
     return null;
   }
 
+  /// Apps that play music on demand: Spotify, YouTube Music, then the
+  /// others alphabetically (tuners and Bluetooth are not "players").
+  List<MediaApp> get players => [?spotify, ?youtubeMusic, ...others];
+
   /// Every other launchable media app, alphabetically.
   List<MediaApp> get others {
     final known = {

@@ -9,12 +9,13 @@ import 'package:veltrix/features/media/domain/entities/media_app.dart';
 import 'package:veltrix/features/media/domain/entities/media_session.dart';
 import 'package:veltrix/features/media/domain/media_catalog.dart';
 import 'package:veltrix/features/media/presentation/pages/media_center_page.dart';
+import 'package:veltrix/features/media/presentation/widgets/media_library_sections.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/shared/models/theme_options.dart';
 
 import '../../helpers/media_fakes.dart';
 import '../../helpers/pump_app.dart';
-import '../dashboard/home_dashboard_page_test.dart' show screens, setScreen;
+import '../../helpers/screens.dart';
 
 /// 1×1 transparent PNG, so artwork paths render a real image.
 final pixel = base64Decode(
@@ -109,9 +110,9 @@ void main() {
   tearDown(getIt.reset);
 
   group('renders without overflow', () {
-    for (final MapEntry(key: screenName, value: size) in screens.entries) {
+    for (final MapEntry(key: screenName, value: size) in mediaScreens.entries) {
       testWidgets('$screenName · every state', (tester) async {
-        setScreen(tester, size);
+        setMediaScreen(tester, size);
         for (final MapEntry(key: stateName, value: snapshot) in states.entries) {
           await getIt.reset();
           await pumpMedia(tester, mediaApp(snapshot));
@@ -125,7 +126,7 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 1.3;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       for (final size in const [Size(800, 480), Size(1280, 480), Size(844, 390), Size(375, 667)]) {
-        setScreen(tester, size);
+        setMediaScreen(tester, size);
         for (final MapEntry(key: stateName, value: snapshot) in states.entries) {
           await getIt.reset();
           await pumpMedia(tester, mediaApp(snapshot));
@@ -135,7 +136,7 @@ void main() {
     });
 
     testWidgets('light theme and a fixed (vehicle-controlled) volume', (tester) async {
-      setScreen(tester, const Size(1280, 720));
+      setMediaScreen(tester, const Size(1280, 720));
       await pumpMedia(
         tester,
         mediaApp(
@@ -151,12 +152,12 @@ void main() {
 
   group('player', () {
     testWidgets('shows the real track and sends transport commands', (tester) async {
-      setScreen(tester, const Size(1280, 720));
+      setMediaScreen(tester, const Size(1280, 720));
       final app = await pumpMedia(tester, mediaApp(samplePlaying));
 
+      expect(find.text('PLAYING VIA SPOTIFY'), findsOneWidget);
       expect(find.text('Midnight Drive (Extended Mix)'), findsOneWidget);
-      expect(find.text('Neon Avenue'), findsOneWidget);
-      expect(find.text('Night Lines'), findsOneWidget);
+      expect(find.text('Neon Avenue · Night Lines'), findsOneWidget);
       expect(find.text('4:00'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Pause'));
@@ -191,20 +192,25 @@ void main() {
     });
 
     testWidgets('controls the app does not accept are disabled', (tester) async {
-      setScreen(tester, const Size(1280, 720));
+      setMediaScreen(tester, const Size(1280, 720));
       final app = await pumpMedia(
         tester,
         mediaApp(MediaSessionsSnapshot(access: MediaAccess.granted, sessions: [longTrack()])),
       );
       await tester.tap(find.byTooltip('Previous'));
+      // No shuffle or like action from this app: shown, but disabled.
+      await tester.tap(find.byTooltip('Shuffle'));
+      await tester.tap(find.byTooltip('Like'));
       expect(app.mediaRepository.commands, isEmpty);
+      expect(app.mediaRepository.customActions, isEmpty);
+      expect(app.mediaRepository.ratings, isEmpty);
       // Not seekable: a read-only progress bar instead of a slider.
       expect(find.byType(LinearProgressIndicator), findsWidgets);
       expect(find.byType(Slider), findsOneWidget, reason: 'only the volume slider');
     });
 
     testWidgets('dragging the seek bar seeks the app', (tester) async {
-      setScreen(tester, const Size(1280, 720));
+      setMediaScreen(tester, const Size(1280, 720));
       final app = await pumpMedia(tester, mediaApp(samplePlaying));
       final seek = find.byType(Slider).first;
       await tester.drag(seek, const Offset(-2000, 0));
@@ -215,7 +221,7 @@ void main() {
     });
 
     testWidgets('live radio shows LIVE instead of a duration', (tester) async {
-      setScreen(tester, const Size(1280, 720));
+      setMediaScreen(tester, const Size(1280, 720));
       await pumpMedia(
         tester,
         mediaApp(MediaSessionsSnapshot(access: MediaAccess.granted, sessions: [liveRadio])),
@@ -224,21 +230,100 @@ void main() {
       expect(find.text('98.1 FM · Morning Show'), findsOneWidget);
     });
 
-    testWidgets('switching players controls the chosen one', (tester) async {
-      setScreen(tester, const Size(1280, 720));
-      final app = await pumpMedia(tester, mediaApp(states['long text, artwork, several players']!));
-      await tester.tap(find.textContaining('YouTube Music · 3'));
+    testWidgets('shuffle and like use the app\'s own actions', (tester) async {
+      setMediaScreen(tester, const Size(1280, 720));
+      final session = MediaSession(
+        id: sampleSession.id,
+        packageName: sampleSession.packageName,
+        appName: sampleSession.appName,
+        status: MediaPlaybackStatus.playing,
+        title: sampleSession.title,
+        controls: sampleSession.controls,
+        customActions: const [
+          MediaCustomAction(action: 'TOGGLE_SHUFFLE', name: 'Shuffle'),
+          MediaCustomAction(action: 'ADD_TO_LIBRARY', name: 'Like'),
+        ],
+      );
+      final app = await pumpMedia(
+        tester,
+        mediaApp(MediaSessionsSnapshot(access: MediaAccess.granted, sessions: [session])),
+      );
+      await tester.tap(find.byTooltip('Shuffle'));
+      await tester.tap(find.byTooltip('Like'));
+      expect(app.mediaRepository.customActions, [
+        (sampleSession.id, 'TOGGLE_SHUFFLE'),
+        (sampleSession.id, 'ADD_TO_LIBRARY'),
+      ]);
+    });
+
+    testWidgets('like falls back to the app\'s rating and shows the reported state', (
+      tester,
+    ) async {
+      setMediaScreen(tester, const Size(1280, 720));
+      MediaSession rated({required bool liked}) => MediaSession(
+        id: sampleSession.id,
+        packageName: sampleSession.packageName,
+        appName: sampleSession.appName,
+        status: MediaPlaybackStatus.playing,
+        title: sampleSession.title,
+        controls: sampleSession.controls,
+        ratingType: MediaRatingType.heart,
+        liked: liked,
+      );
+      final app = await pumpMedia(
+        tester,
+        mediaApp(
+          MediaSessionsSnapshot(access: MediaAccess.granted, sessions: [rated(liked: false)]),
+        ),
+      );
+      await tester.tap(find.byTooltip('Like'));
+      expect(app.mediaRepository.ratings, [(sampleSession.id, true)]);
+      // Only the app's report changes the heart.
+      await tester.pump();
+      expect(find.byTooltip('Like'), findsOneWidget);
+      app.mediaRepository.emit(
+        MediaSessionsSnapshot(access: MediaAccess.granted, sessions: [rated(liked: true)]),
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Song From The Phone'));
+      expect(find.byTooltip('Unlike'), findsOneWidget);
+    });
+
+    testWidgets('tapping a source with a session shows it in the player', (tester) async {
+      setMediaScreen(tester, const Size(1280, 720));
+      final app = await pumpMedia(tester, mediaApp(states['long text, artwork, several players']!));
+      await tester.tap(find.byTooltip('Bluetooth audio · Galaxy Buds Pro With A Long Name'));
       await tester.pumpAndSettle();
 
+      expect(find.text('Song From The Phone'), findsOneWidget);
       expect(find.text('Phone Artist'), findsOneWidget);
       await tester.tap(find.byTooltip('Play'));
       expect(app.mediaRepository.commands.single, ('bt#1', MediaCommand.play, null));
+      expect(app.appsRepository.bluetoothSettings, 0);
+
+      await tester.tap(find.byTooltip('FM Radio'));
+      await tester.pumpAndSettle();
+      expect(find.text('98.1 FM · Morning Show'), findsOneWidget);
+      expect(app.appsRepository.launched, isEmpty);
+    });
+
+    testWidgets('nothing playing offers the preferred player', (tester) async {
+      setMediaScreen(tester, const Size(1280, 720));
+      final app = mediaApp(const MediaSessionsSnapshot(access: MediaAccess.granted));
+      app.mediaPreferencesRepository.preferredPlayer = 'au.com.shiftyjelly.pocketcasts';
+      await pumpMedia(tester, app);
+      expect(find.text('Nothing playing'), findsOneWidget);
+      await tester.tap(find.text('Open Pocket Casts'));
+      expect(app.appsRepository.launched, ['au.com.shiftyjelly.pocketcasts']);
+    });
+
+    testWidgets('nothing playing without a preference offers Spotify first', (tester) async {
+      setMediaScreen(tester, const Size(1280, 720));
+      await pumpMedia(tester, mediaApp(const MediaSessionsSnapshot(access: MediaAccess.granted)));
+      expect(find.text('Open Spotify'), findsOneWidget);
     });
 
     testWidgets('asks for notification access and re-checks on resume', (tester) async {
-      setScreen(tester, const Size(1280, 720));
+      setMediaScreen(tester, const Size(1280, 720));
       final app = await pumpMedia(
         tester,
         mediaApp(const MediaSessionsSnapshot(access: MediaAccess.needsPermission)),
@@ -258,7 +343,7 @@ void main() {
     });
 
     testWidgets('unsupported platforms say so plainly', (tester) async {
-      setScreen(tester, const Size(1280, 720));
+      setMediaScreen(tester, const Size(1280, 720));
       await pumpMedia(tester, mediaApp(MediaSessionsSnapshot.unsupported, supported: false));
       expect(find.text('Media control needs Android'), findsOneWidget);
       expect(find.byType(Slider), findsNothing);
@@ -267,7 +352,7 @@ void main() {
 
   group('volume', () {
     testWidgets('buttons and mute change the system volume', (tester) async {
-      setScreen(tester, const Size(1280, 720));
+      setMediaScreen(tester, const Size(1280, 720));
       final app = await pumpMedia(tester, mediaApp(samplePlaying));
       expect(find.text('60%'), findsOneWidget);
 
@@ -284,7 +369,7 @@ void main() {
     });
 
     testWidgets('hardware volume keys show up on screen', (tester) async {
-      setScreen(tester, const Size(1280, 720));
+      setMediaScreen(tester, const Size(1280, 720));
       final app = await pumpMedia(tester, mediaApp(samplePlaying));
       app.audioRepository.emit(sampleAudio.copyWith(volume: 3));
       await tester.pumpAndSettle();
@@ -293,55 +378,74 @@ void main() {
   });
 
   group('sources and history', () {
-    testWidgets('shortcuts open installed apps or their store page', (tester) async {
-      setScreen(tester, const Size(1280, 720));
-      final app = await pumpMedia(tester, mediaApp(samplePlaying));
-
-      await tester.tap(find.text('Spotify'));
-      await tester.tap(find.text('YouTube Music'));
-      await tester.tap(find.text('FM Radio'));
-      expect(app.appsRepository.launched, [MediaCatalog.spotify, 'com.caf.fmradio']);
-      expect(app.appsRepository.storePages, [MediaCatalog.youtubeMusic]);
-      expect(find.text('Not installed · Get it'), findsOneWidget);
-      expect(find.text('Pocket Casts'), findsOneWidget);
+    testWidgets('installed sources open their app', (tester) async {
+      setMediaScreen(tester, const Size(1280, 720));
+      final app = await pumpMedia(
+        tester,
+        mediaApp(MediaSessionsSnapshot(access: MediaAccess.granted, sessions: [liveRadio])),
+      );
+      expect(find.text('SOURCES · INSTALLED'), findsOneWidget);
+      // Spotify has no session here: opens the app.
+      await tester.tap(find.byTooltip('Spotify'));
+      expect(app.appsRepository.launched, [MediaCatalog.spotify]);
     });
 
-    testWidgets('Bluetooth opens settings, or selects the phone when it streams', (tester) async {
-      setScreen(tester, const Size(1280, 720));
+    testWidgets('long-press makes a source the preferred player', (tester) async {
+      setMediaScreen(tester, const Size(1280, 720));
       final app = await pumpMedia(tester, mediaApp(samplePlaying));
+      await tester.longPress(find.byTooltip('FM Radio'));
+      await tester.pumpAndSettle();
+      expect(app.mediaPreferencesRepository.preferredPlayer, 'com.caf.fmradio');
+      expect(find.text('FM Radio is now your preferred player'), findsOneWidget);
+
+      await tester.longPress(find.byTooltip('FM Radio'));
+      await tester.pumpAndSettle();
+      expect(app.mediaPreferencesRepository.preferredPlayer, isNull);
+    });
+
+    testWidgets('all sources: store pages, FM, Bluetooth and the preferred player', (tester) async {
+      setMediaScreen(tester, const Size(1280, 720));
+      final app = await pumpMedia(tester, mediaApp(samplePlaying));
+      await tester.tap(find.byTooltip('All sources'));
+      await tester.pumpAndSettle();
+      final sheet = find.byType(AllSourcesSheet);
+
       expect(find.text('Output: Galaxy Buds Pro With A Long Name'), findsOneWidget);
-      await tester.tap(find.text('Bluetooth audio'));
+      expect(find.text('Not installed · Get it'), findsOneWidget);
+      await tester.tap(find.descendant(of: sheet, matching: find.text('YouTube Music')));
+      await tester.tap(find.descendant(of: sheet, matching: find.text('FM Radio')).first);
+      await tester.tap(find.descendant(of: sheet, matching: find.text('Bluetooth audio')));
+      expect(app.appsRepository.storePages, [MediaCatalog.youtubeMusic]);
+      expect(app.appsRepository.launched, ['com.caf.fmradio']);
       expect(app.appsRepository.bluetoothSettings, 1);
 
-      app.mediaRepository.emit(
-        MediaSessionsSnapshot(
-          access: MediaAccess.granted,
-          sessions: [sampleSession, bluetoothPhone],
-        ),
+      await tester.scrollUntilVisible(
+        find.text('No preference'),
+        200,
+        scrollable: find.descendant(of: sheet, matching: find.byType(Scrollable)).first,
       );
+      await tester.tap(find.descendant(of: sheet, matching: find.text('Pocket Casts')).last);
       await tester.pumpAndSettle();
-      expect(find.text('Phone connected'), findsOneWidget);
-      await tester.tap(find.text('Bluetooth audio').first);
-      await tester.pumpAndSettle();
-      expect(find.text('Song From The Phone'), findsWidgets);
-      expect(app.appsRepository.bluetoothSettings, 1);
+      expect(app.mediaPreferencesRepository.preferredPlayer, 'au.com.shiftyjelly.pocketcasts');
     });
 
     testWidgets('no radio app: the FM tile says so and does nothing', (tester) async {
-      setScreen(tester, const Size(1280, 720));
+      setMediaScreen(tester, const Size(1280, 720));
       final app = mediaApp(samplePlaying);
       app.appsRepository.inventory = const MediaAppInventory([]);
       await pumpMedia(tester, app);
+      await tester.tap(find.byTooltip('All sources'));
+      await tester.pumpAndSettle();
       expect(find.text('No radio app found'), findsOneWidget);
       await tester.tap(find.text('FM Radio'));
       expect(app.appsRepository.launched, isEmpty);
     });
 
     testWidgets('recently played replays a track and can be cleared', (tester) async {
-      setScreen(tester, const Size(1280, 720));
+      setMediaScreen(tester, const Size(1280, 720));
       final app = await pumpMedia(tester, mediaApp(samplePlaying));
-      await tester.tap(find.text('Recent'));
-      await tester.pumpAndSettle();
+      expect(find.text('RECENTLY PLAYED'), findsOneWidget);
+      expect(find.text('Artist · Spotify'), findsWidgets);
 
       await tester.tap(find.text('Recently played song number 0'));
       await tester.pumpAndSettle();
@@ -357,9 +461,9 @@ void main() {
     });
 
     testWidgets('portrait stacks player, sources and history', (tester) async {
-      setScreen(tester, const Size(390, 844));
+      setMediaScreen(tester, const Size(390, 844));
       await pumpMedia(tester, mediaApp(samplePlaying));
-      expect(find.text('SOURCES'), findsOneWidget);
+      expect(find.text('SOURCES · INSTALLED'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('RECENTLY PLAYED'),
         300,
@@ -371,7 +475,7 @@ void main() {
   });
 
   testWidgets('dashboard mini player opens the Media Center', (tester) async {
-    setScreen(tester, const Size(1280, 720));
+    setMediaScreen(tester, const Size(1280, 720));
     final router = await mediaApp(samplePlaying).pump(tester);
     await tester.tap(find.text('Midnight Drive (Extended Mix)'));
     await tester.pumpAndSettle();

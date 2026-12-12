@@ -31,6 +31,12 @@ abstract interface class MediaSessionRepository {
   /// for [MediaCommand.seek]. Returns false when the session is gone.
   Future<bool> send(String sessionId, MediaCommand command, {Duration? position});
 
+  /// Triggers one of the session's [MediaSession.customActions].
+  Future<bool> sendCustomAction(String sessionId, MediaCustomAction action);
+
+  /// Sets the track's rating (heart or thumb up) through the app.
+  Future<bool> setLiked(String sessionId, {required bool liked});
+
   /// Artwork bytes for [MediaSession.artworkId], or `null` when evicted.
   Future<Uint8List?> artwork(String artworkId);
 

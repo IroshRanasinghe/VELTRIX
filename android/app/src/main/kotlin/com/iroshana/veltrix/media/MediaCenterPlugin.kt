@@ -62,6 +62,8 @@ class MediaCenterPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                         call.argument<String>("sessionId")!!,
                         call.argument<String>("action")!!,
                         call.argument<Number>("positionMs")?.toLong(),
+                        call.argument<String>("customAction"),
+                        call.argument<Boolean>("liked"),
                     ),
                 )
                 "artwork" -> result.success(sessions.artwork(call.argument<String>("artworkId")!!))

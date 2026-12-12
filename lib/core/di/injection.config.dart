@@ -53,6 +53,8 @@ import 'package:veltrix/features/dashboard/presentation/bloc/weather_cubit.dart'
     as _i611;
 import 'package:veltrix/features/media/data/datasources/media_platform_channel.dart'
     as _i35;
+import 'package:veltrix/features/media/data/repositories/local_media_preferences_repository.dart'
+    as _i438;
 import 'package:veltrix/features/media/data/repositories/local_recent_tracks_repository.dart'
     as _i585;
 import 'package:veltrix/features/media/data/repositories/platform_audio_repository.dart'
@@ -65,6 +67,8 @@ import 'package:veltrix/features/media/domain/repositories/audio_repository.dart
     as _i412;
 import 'package:veltrix/features/media/domain/repositories/media_apps_repository.dart'
     as _i44;
+import 'package:veltrix/features/media/domain/repositories/media_preferences_repository.dart'
+    as _i158;
 import 'package:veltrix/features/media/domain/repositories/media_session_repository.dart'
     as _i456;
 import 'package:veltrix/features/media/domain/repositories/recent_tracks_repository.dart'
@@ -186,6 +190,12 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i762.AppLogger>(),
       ),
     );
+    gh.lazySingleton<_i158.MediaPreferencesRepository>(
+      () => _i438.LocalMediaPreferencesRepository(
+        gh<_i85.KeyValueStore>(),
+        gh<_i762.AppLogger>(),
+      ),
+    );
     gh.lazySingleton<_i390.WeatherRemoteDataSource>(
       () => _i390.WeatherRemoteDataSource(
         gh<_i361.Dio>(instanceName: 'weatherDio'),
@@ -219,15 +229,16 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i66.ThemeCubit>(
       () => _i66.ThemeCubit(gh<_i939.SettingsRepository>()),
     );
+    gh.lazySingleton<_i525.ApiClient>(
+      () => _i525.ApiClient(gh<_i361.Dio>(), gh<_i991.AppConfig>()),
+    );
     gh.factory<_i944.MediaLibraryCubit>(
       () => _i944.MediaLibraryCubit(
         gh<_i44.MediaAppsRepository>(),
         gh<_i456.MediaSessionRepository>(),
         gh<_i659.RecentTracksRepository>(),
+        gh<_i158.MediaPreferencesRepository>(),
       ),
-    );
-    gh.lazySingleton<_i525.ApiClient>(
-      () => _i525.ApiClient(gh<_i361.Dio>(), gh<_i991.AppConfig>()),
     );
     gh.factory<_i304.StartupCubit>(
       () => _i304.StartupCubit(gh<_i939.SettingsRepository>()),

@@ -148,16 +148,18 @@ Route `/media`, opened from the Media favorite or the dashboard mini player. It 
 
 | Feature | How it works | Without it |
 |---|---|---|
-| Now playing | `MediaSessionManager.getActiveSessions` + `MediaController.Callback`: title, artist, album, state, duration, position, errors. Updates are pushed, not polled. | “Nothing playing”, with how to start music |
-| Album artwork | The session's bitmap (or `content://` art URI) is downscaled to ≤640 px on a background thread and fetched once per image by a content hash. Web art URLs load directly. Shown large, plus a blurred backdrop. | Tinted tile with the source icon |
+| Now playing | `MediaSessionManager.getActiveSessions` + `MediaController.Callback`: title, artist, album, state, duration, position, errors. Updates are pushed, not polled. Shown as “PLAYING VIA <APP>”, the title and “Artist · Album”. | “Nothing playing” with an **Open <player>** button (the preferred player, else Spotify, YouTube Music, then any other player) instead of fake controls |
+| Album artwork | The session's bitmap (or `content://` art URI) is downscaled to ≤640 px on a background thread and fetched once per image by a content hash. Web art URLs load directly. Shown at up to 300 dp with 20 dp corners. | Tinted tile with the source icon |
 | Progress & duration | The platform's position is brought up to date when sent, then extrapolated in Dart; the UI wakes once per displayed second. Seeking is offered only if the app accepts `ACTION_SEEK_TO`. | Read-only bar, or **LIVE** for streams/radio |
 | Play / Pause / Next / Previous | `TransportControls`. A button the app doesn't accept is **disabled**, not silently ignored. The play/pause icon changes only when the app reports the new state. Buffering shows a ring. | Disabled |
-| Several players | Sessions in system priority order; the one playing is shown. **Choose player** pins another. A different app starting playback takes over again, like the system media controls. | — |
-| Volume | `AudioManager` media stream: slider, −/+, mute. Hardware keys and steering-wheel buttons update it live (`VOLUME_CHANGED_ACTION`). | “Volume is set by the vehicle” (fixed-volume devices) |
+| Shuffle / Like | The app's own `PlaybackState.CustomAction`s, matched by id or label (“shuffle”; “like”, “thumbs up”, “favourite”, “heart”, never “dislike”). Like falls back to the session's rating (`setRating`, heart or thumb) when the app supports it. The heart fills only when the app reports the track as liked (its rating, or an action labelled “Remove from Liked songs”). | Disabled; on narrow screens they give way first |
+| Several players | Sessions in system priority order; the one playing is shown. Tapping a source that has a session (playing badge) shows it in the player. A different app starting playback takes over again, like the system media controls. | — |
+| Volume | `AudioManager` media stream: speaker −, slider (≤ 340 dp), speaker +, and a “Media volume 64%” chip that mutes. Hardware keys and steering-wheel buttons update it live (`VOLUME_CHANGED_ACTION`). | “Volume is set by the vehicle” (fixed-volume devices) |
 | Bluetooth audio | Connected A2DP / LE Audio outputs (`AudioDeviceCallback`, no Bluetooth permission needed). A phone streaming *to* a head unit appears as a “Bluetooth audio” session and can be controlled. | “Not connected · Tap to pair” opens Bluetooth settings |
 | FM Radio shortcut | Opens the first installed tuner app from `MediaCatalog.fmRadioPackages` (AAOS, MTC, FYT, AOSP, Qualcomm, Samsung, Xiaomi, …). Android has no standard radio intent, so add a head unit's package there if it is missing. | “No radio app found” (disabled) |
 | Spotify / YouTube Music | Opens the app; if it is not installed, opens its Play Store page. | — |
 | More media apps | Every installed app that exposes a `MediaBrowserService`, with its real icon. | — |
+| Sources · installed | One row of 56 dp app squares: the preferred player (accent ring), sources with a session, Spotify, YouTube Music, FM, Bluetooth, then others. **＋** opens every source, including ones to install, and the preferred-player choice. Long-press a source to make it (or stop it being) the preferred player, stored in `settings.media.v1` (cleared by a settings reset). | — |
 | Recently played | `ListeningHistoryRecorder` (started in bootstrap, so it runs whichever screen is open) records a track after **10 s** of real playback, so skipped tracks stay out. Stored locally (`media.recent_tracks.v1`, 30 entries). Tap to replay: the app's session `playFromMediaId`/`playFromSearch`, else the standard `MEDIA_PLAY_FROM_SEARCH` intent, else open the app; the snackbar says which. | “Songs you listen to for a while appear here” |
 | Media notification controls | The controls act on the same sessions that apps publish with their media notifications, so anything with a media notification can be controlled from VELTRIX. VELTRIX posts no notification of its own: it plays nothing. | — |
 
@@ -169,9 +171,12 @@ On Android 13+, a **sideloaded** APK may show the switch greyed out (“restrict
 
 ### Layout
 
-- **Landscape** (≥ 640 px wide): player on the left, *Sources / Recent* on the right. Only the right-hand list scrolls, so the controls never move. Button and artwork sizes scale with the panel height. Below 340 px of height (phones in landscape), volume moves to the right panel to keep the transport buttons large.
-- **Portrait**: large artwork, then track, seek bar, transport and volume, then sources and history in one scroll.
-- Targets are at least 56 dp; Play/Pause is 64–96 dp.
+Follows the Media screen of the UI/UX spec (`docs/superpowers/specs/2026-12-12-veltrix-ui-ux-design.md` §5.4):
+
+- **Landscape** (≥ 640 px wide): the hero player panel (28 dp chamfered top-right corner, accent glow) on the left; a 400 dp column (≈300 dp below 1100 px) with *Sources · installed* over *Recently played*. Only the history list scrolls, so the controls never move. On short units the artwork and buttons shrink (Play never below 72 dp); below 360 px of height the right column scrolls as one, and below 340 px volume moves into it.
+- **Portrait**: the same panels stacked: artwork, track, progress, transport and volume, then sources and history in one scroll.
+- Rounded-square controls: 72 dp (radius 22), Play 92 dp (radius 28) in the accent colour with a glow. Every target is at least 56 dp. The artwork crossfade respects the system's reduce-motion setting.
+- Not yet from the spec: the app-wide navigation rail and the spec's global palette and fonts belong to the shell and theme work; this screen uses the current theme's colour roles, so it follows them when they change.
 
 ### Native side
 
@@ -180,7 +185,7 @@ On Android 13+, a **sideloaded** APK may show the switch greyed out (“restrict
 | File | Role |
 |---|---|
 | `MediaCenterPlugin.kt` | Registers the channels `com.iroshana.veltrix/media` (methods), `…/sessions` and `…/audio` (events) in `MainActivity` |
-| `MediaSessionMonitor.kt` | Tracks sessions, sends commands, encodes artwork, replays history |
+| `MediaSessionMonitor.kt` | Tracks sessions, sends commands (including custom actions and ratings), encodes artwork, replays history |
 | `AudioMonitor.kt` | Media volume, mute and Bluetooth outputs |
 | `MediaApps.kt` | Labels, icons, launching, Play Store pages, Bluetooth settings |
 | `MediaNotificationListener.kt` | The notification-access grant |

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -15,6 +16,390 @@ import '../bloc/media_player_cubit.dart';
 import '../bloc/volume_cubit.dart';
 import '../formatting/media_format.dart';
 import 'media_common.dart';
+
+/// One source in the compact "Sources · installed" row.
+final class _Source {
+  const _Source({
+    required this.label,
+    required this.fallback,
+    required this.onTap,
+    this.packageName,
+    this.icon,
+    this.playing = false,
+  });
+
+  final String label;
+  final IconData fallback;
+  final VoidCallback onTap;
+
+  /// `null` for Bluetooth audio, which is not an app.
+  final String? packageName;
+  final Uint8List? icon;
+  final bool playing;
+}
+
+/// The spec's "SOURCES · INSTALLED" panel: one row of 56dp app squares.
+/// The preferred player wears an accent ring, sources with a session a
+/// playing badge. Tapping an app that has a session shows it in the player;
+/// otherwise it opens the app. Long-press makes an app the preferred player.
+/// "+" opens every source, installed or not.
+class MediaSourcesPanel extends StatelessWidget {
+  const MediaSourcesPanel({this.header, super.key});
+
+  /// Shown above the sources (e.g. the volume row on very short screens).
+  final Widget? header;
+
+  static const double tileSize = 56;
+  static const double gap = 10;
+
+  @override
+  Widget build(BuildContext context) {
+    final library = context.watch<MediaLibraryCubit>().state;
+    final sessions = context.select((MediaPlayerCubit c) => c.state.sessions);
+    final bluetoothOutput = context.select((VolumeCubit c) => c.state.status?.bluetoothOutput);
+
+    bool hasSession(bool Function(MediaSession) test) =>
+        sessions.any((s) => test(s) && (s.hasTrack || s.isPlaying));
+
+    final preferred = library.preferredPlayer;
+    final inventory = library.apps;
+    final bluetooth = _Source(
+      label: bluetoothOutput == null ? 'Bluetooth audio' : 'Bluetooth audio · $bluetoothOutput',
+      fallback: Icons.bluetooth_audio_rounded,
+      playing: hasSession((s) => s.sourceKind == MediaSourceKind.bluetooth),
+      onTap: () => _openBluetooth(context),
+    );
+    _Source appSource(MediaApp app) => _Source(
+      label: app.label,
+      packageName: app.packageName,
+      icon: app.icon,
+      fallback: MediaCatalog.fmRadioPackages.contains(app.packageName)
+          ? Icons.radio_rounded
+          : Icons.music_note_rounded,
+      playing: hasSession((s) => s.packageName == app.packageName),
+      onTap: () => _openApp(context, app),
+    );
+    // Only one row fits: preferred first, then whatever has a session, then
+    // the spec's main sources, then the rest.
+    final ordered = <_Source>[
+      for (final app in [
+        ?inventory.spotify,
+        ?inventory.youtubeMusic,
+        ?inventory.fmRadio,
+        ...inventory.others,
+      ])
+        if (app.launchable) appSource(app),
+    ];
+    final mainCount = ordered.length - inventory.others.length;
+    ordered.insert(mainCount.clamp(0, ordered.length), bluetooth);
+    int rank(_Source source) => source.packageName != null && source.packageName == preferred
+        ? 0
+        : source.playing
+        ? 1
+        : 2;
+    final sources = [
+      for (final r in const [0, 1, 2]) ...ordered.where((source) => rank(source) == r),
+    ];
+
+    return MediaSurface(
+      padding: const EdgeInsets.fromLTRB(18, AppSpacing.lg, 18, AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ?header,
+          const PanelLabel('Sources · installed'),
+          const SizedBox(height: AppSpacing.md),
+          if (!library.supported)
+            const _SectionMessage(
+              'Opening media apps and Bluetooth audio from VELTRIX works on Android.',
+            )
+          else
+            LayoutBuilder(
+              builder: (context, box) {
+                // Ring needs 5dp around a tile; keep the row inside the panel.
+                final perRow = ((box.maxWidth - 10 + gap) / (tileSize + gap)).floor().clamp(2, 12);
+                final shown = sources.take(perRow - 1).toList();
+                return Padding(
+                  padding: const EdgeInsets.all(5),
+                  child: Row(
+                    children: [
+                      for (final source in shown) ...[
+                        _SourceSquare(
+                          source: source,
+                          preferred: source.packageName != null && source.packageName == preferred,
+                        ),
+                        const SizedBox(width: gap),
+                      ],
+                      _SquareButton(
+                        tooltip: 'All sources',
+                        onTap: () => AllSourcesSheet.show(context),
+                        child: Icon(
+                          Icons.add_rounded,
+                          size: 28,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Shows the app's session in the player, or opens the app.
+  static void _openApp(BuildContext context, MediaApp app) {
+    if (context.read<MediaPlayerCubit>().showApp(app.packageName)) return;
+    _run(
+      context,
+      context.read<MediaLibraryCubit>().open(app.packageName),
+      "Couldn't open ${app.label}",
+    );
+  }
+
+  static void _openBluetooth(BuildContext context) {
+    final player = context.read<MediaPlayerCubit>();
+    for (final session in player.state.sessions) {
+      if (session.sourceKind == MediaSourceKind.bluetooth &&
+          (session.hasTrack || session.isPlaying)) {
+        player.select(session.id);
+        return;
+      }
+    }
+    _run(
+      context,
+      context.read<MediaLibraryCubit>().openBluetoothSettings(),
+      "Couldn't open Bluetooth settings",
+    );
+  }
+}
+
+class _SourceSquare extends StatelessWidget {
+  const _SourceSquare({required this.source, required this.preferred});
+
+  final _Source source;
+  final bool preferred;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final states = [if (preferred) 'preferred player', if (source.playing) 'has a player'];
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        // The ring of the spec: 3dp gap, 2dp accent line, outside the tile.
+        if (preferred)
+          Positioned(
+            left: -5,
+            top: -5,
+            right: -5,
+            bottom: -5,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: const BorderRadius.all(Radius.circular(21)),
+                  border: Border.all(color: scheme.primary, width: 2),
+                ),
+              ),
+            ),
+          ),
+        _SquareButton(
+          tooltip: source.label,
+          semanticsHint: states.isEmpty ? null : states.join(', '),
+          onTap: source.onTap,
+          onLongPress: source.packageName == null
+              ? null
+              : () => _togglePreferred(context, source, preferred: preferred),
+          child: AppIconImage(icon: source.icon, fallback: source.fallback, size: 40),
+        ),
+        if (source.playing)
+          Positioned(
+            right: -4,
+            bottom: -4,
+            child: IgnorePointer(
+              child: Container(
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: scheme.surfaceContainerLow, width: 2),
+                ),
+                child: Icon(Icons.graphic_eq_rounded, size: 12, color: scheme.onPrimary),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  static Future<void> _togglePreferred(
+    BuildContext context,
+    _Source source, {
+    required bool preferred,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await context.read<MediaLibraryCubit>().setPreferredPlayer(
+      preferred ? null : source.packageName,
+    );
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            preferred
+                ? '${source.label} is no longer your preferred player'
+                : '${source.label} is now your preferred player',
+          ),
+        ),
+      );
+  }
+}
+
+/// 56dp rounded square on s3 (radius 16), the spec's source tile.
+class _SquareButton extends StatelessWidget {
+  const _SquareButton({
+    required this.tooltip,
+    required this.onTap,
+    required this.child,
+    this.onLongPress,
+    this.semanticsHint,
+  });
+
+  final String tooltip;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final String? semanticsHint;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Semantics(
+      button: true,
+      hint: semanticsHint,
+      child: Material(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.lgAll),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          child: SizedBox.square(
+            dimension: MediaSourcesPanel.tileSize,
+            child: Center(child: child),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Every source with its real state (installed or not, connected or not)
+/// and the preferred-player choice.
+class AllSourcesSheet extends StatelessWidget {
+  const AllSourcesSheet({super.key});
+
+  static Future<void> show(BuildContext context) => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (_) => MultiBlocProvider(
+      providers: [
+        BlocProvider.value(value: context.read<MediaLibraryCubit>()),
+        BlocProvider.value(value: context.read<MediaPlayerCubit>()),
+        BlocProvider.value(value: context.read<VolumeCubit>()),
+      ],
+      child: const AllSourcesSheet(),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final library = context.watch<MediaLibraryCubit>().state;
+    final players = [
+      for (final app in [...library.apps.players, ?library.apps.fmRadio])
+        if (app.launchable) app,
+    ];
+    final scheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, AppSpacing.xl),
+          children: [
+            Text('Sources', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: AppSpacing.md),
+            const MediaSourcesSection(),
+            if (players.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xl),
+              const PanelLabel('Preferred player'),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Opened from “Nothing playing” and marked with a ring.',
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              for (final app in players)
+                _PreferredTile(
+                  label: app.label,
+                  leading: AppIconImage(icon: app.icon, fallback: Icons.music_note_rounded),
+                  selected: library.preferredPlayer == app.packageName,
+                  onTap: () =>
+                      context.read<MediaLibraryCubit>().setPreferredPlayer(app.packageName),
+                ),
+              _PreferredTile(
+                label: 'No preference',
+                leading: const Icon(Icons.block_rounded),
+                selected: library.preferredPlayer == null,
+                onTap: () => context.read<MediaLibraryCubit>().setPreferredPlayer(null),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PreferredTile extends StatelessWidget {
+  const _PreferredTile({
+    required this.label,
+    required this.leading,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final Widget leading;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      selected: selected,
+      child: ListTile(
+        minTileHeight: AppSpacing.minTouchTarget,
+        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
+        leading: leading,
+        title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        trailing: Icon(
+          selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+          color: selected ? scheme.primary : scheme.onSurfaceVariant,
+        ),
+        onTap: onTap,
+      ),
+    );
+  }
+}
 
 /// Bluetooth audio, FM radio, Spotify, YouTube Music, then every other media
 /// app installed. Each tile reflects the real device: installed or not,
@@ -105,7 +490,7 @@ class MediaSourcesSection extends StatelessWidget {
         _TileGrid(minTileWidth: _minTileWidth, children: tiles),
         if (others.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.lg),
-          const _SectionTitle('More media apps'),
+          const PanelLabel('More media apps'),
           const SizedBox(height: AppSpacing.sm),
           _TileGrid(
             minTileWidth: _minTileWidth,
@@ -157,60 +542,82 @@ class MediaSourcesSection extends StatelessWidget {
   /// Opens the app, or its store page when it is not installed.
   void _open(BuildContext context, String packageName, String label) =>
       _run(context, context.read<MediaLibraryCubit>().open(packageName), "Couldn't open $label");
-
-  void _run(BuildContext context, Future<bool> action, String failure) {
-    final messenger = ScaffoldMessenger.of(context);
-    unawaited(
-      action.then((ok) {
-        if (!ok) messenger.showSnackBar(SnackBar(content: Text(failure)));
-      }),
-    );
-  }
 }
 
-/// Tracks the user played for a while, newest first. Tapping one asks its
-/// app to play it again.
-class RecentTracksSection extends StatelessWidget {
-  const RecentTracksSection({this.showHeader = true, super.key});
+/// Runs [action] and reports [failure] in a snack bar when it returns false.
+void _run(BuildContext context, Future<bool> action, String failure) {
+  final messenger = ScaffoldMessenger.of(context);
+  unawaited(
+    action.then((ok) {
+      if (!ok) messenger.showSnackBar(SnackBar(content: Text(failure)));
+    }),
+  );
+}
 
-  final bool showHeader;
+/// The spec's "RECENTLY PLAYED" panel: tracks the user played for a while,
+/// newest first, as 58dp rows. Tapping one asks its app to play it again.
+///
+/// [scrollable] lists the rows in their own scroll view filling the panel
+/// (landscape column); otherwise the panel takes its natural height (inside
+/// the portrait page scroll).
+class RecentTracksPanel extends StatelessWidget {
+  const RecentTracksPanel({this.scrollable = true, super.key});
+
+  final bool scrollable;
 
   @override
   Widget build(BuildContext context) {
     final library = context.watch<MediaLibraryCubit>().state;
     final recents = library.recents;
-    final now = DateTime.now();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (showHeader || recents.isNotEmpty)
-          Row(
-            children: [
-              if (showHeader) const Expanded(child: _SectionTitle('Recently played')),
-              if (!showHeader) const Spacer(),
-              if (recents.isNotEmpty)
-                TextButton.icon(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(0, AppSpacing.minTouchTarget),
-                  ),
-                  onPressed: () => _confirmClear(context),
-                  icon: const Icon(Icons.delete_sweep_rounded),
-                  label: const Text('Clear'),
-                ),
-            ],
-          ),
-        if (recents.isEmpty)
-          const _SectionMessage(
-            'Songs you listen to for a while appear here, from any app or Bluetooth.',
-          )
-        else
-          for (final track in recents)
-            _RecentTile(
-              track: track,
-              appIcon: library.apps.find(track.packageName)?.icon,
-              when: MediaFormat.timeAgo(track.playedAt, now),
+    final rows = [
+      for (final track in recents)
+        _RecentRow(track: track, appIcon: library.apps.find(track.packageName)?.icon),
+    ];
+    final header = SizedBox(
+      height: 40,
+      child: Row(
+        children: [
+          const Expanded(child: PanelLabel('Recently played')),
+          if (recents.isNotEmpty)
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(0, 40)),
+              onPressed: () => _confirmClear(context),
+              child: const Text('Clear'),
             ),
-      ],
+        ],
+      ),
+    );
+    const empty = _SectionMessage(
+      'Songs you listen to for a while appear here, from any app or Bluetooth.',
+    );
+    const inset = EdgeInsets.symmetric(horizontal: 10);
+    final paddedHeader = Padding(padding: inset, child: header);
+    final body = <Widget>[
+      if (recents.isEmpty) const Padding(padding: inset, child: empty) else ...rows,
+    ];
+    return MediaSurface(
+      padding: const EdgeInsets.fromLTRB(10, AppSpacing.md, 10, AppSpacing.md),
+      child: !scrollable
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [paddedHeader, ...body],
+            )
+          : LayoutBuilder(
+              // Keep the header (and Clear) in place unless the panel is too
+              // short for it; then everything scrolls together.
+              builder: (context, box) => box.maxHeight >= 120
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        paddedHeader,
+                        Expanded(
+                          child: ListView(padding: EdgeInsets.zero, children: body),
+                        ),
+                      ],
+                    )
+                  : ListView(padding: EdgeInsets.zero, children: [paddedHeader, ...body]),
+            ),
     );
   }
 
@@ -231,25 +638,70 @@ class RecentTracksSection extends StatelessWidget {
   }
 }
 
-class _RecentTile extends StatelessWidget {
-  const _RecentTile({required this.track, required this.appIcon, required this.when});
+class _RecentRow extends StatelessWidget {
+  const _RecentRow({required this.track, required this.appIcon});
 
   final RecentTrack track;
   final Uint8List? appIcon;
-  final String when;
 
   @override
   Widget build(BuildContext context) {
-    final subtitle = [?track.artist, track.appName, when].join(' · ');
-    return ListTile(
-      minTileHeight: 64,
-      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-      shape: const RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
-      leading: AppIconImage(icon: appIcon, fallback: MediaFormat.sourceIcon(track.sourceKind)),
-      title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: const Icon(Icons.play_arrow_rounded),
-      onTap: () => _replay(context),
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final subtitle = [?track.artist, track.appName].join(' · ');
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    return Semantics(
+      button: true,
+      hint: 'Play again in ${track.appName}',
+      child: InkWell(
+        borderRadius: const BorderRadius.all(Radius.circular(14)),
+        onTap: () => _replay(context),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: math.max(58, 46 * textScale)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: AppSpacing.xs),
+            child: Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    borderRadius: const BorderRadius.all(Radius.circular(10)),
+                  ),
+                  alignment: Alignment.center,
+                  child: AppIconImage(
+                    icon: appIcon,
+                    fallback: MediaFormat.sourceIcon(track.sourceKind),
+                    size: 30,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        track.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodyLarge,
+                      ),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -378,8 +830,9 @@ class _TileGrid extends StatelessWidget {
   );
 }
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
+/// The spec's panel label: 11–12sp, uppercase, wide tracking, muted.
+class PanelLabel extends StatelessWidget {
+  const PanelLabel(this.text, {super.key});
 
   final String text;
 
@@ -388,7 +841,11 @@ class _SectionTitle extends StatelessWidget {
     text.toUpperCase(),
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
-    style: Theme.of(context).textTheme.labelMedium?.copyWith(letterSpacing: 1.4),
+    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+      fontSize: 12,
+      letterSpacing: 1.9,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    ),
   );
 }
 

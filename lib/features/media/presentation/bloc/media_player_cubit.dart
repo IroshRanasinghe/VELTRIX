@@ -108,6 +108,36 @@ class MediaPlayerCubit extends Cubit<MediaPlayerState> {
 
   Future<bool> seek(Duration position) => _send(MediaCommand.seek, position: position);
 
+  /// Uses the app's own shuffle action; nothing happens if it has none.
+  Future<bool> shuffle() {
+    final session = state.current;
+    final action = session?.shuffleAction;
+    if (session == null || action == null) return Future.value(false);
+    return _repository.sendCustomAction(session.id, action);
+  }
+
+  /// Likes (or un-likes) the track through the app's like action or rating.
+  /// The heart changes only when the app reports the new state.
+  Future<bool> toggleLike() {
+    final session = state.current;
+    if (session == null || !session.canLike) return Future.value(false);
+    final action = session.likeAction;
+    if (action != null) return _repository.sendCustomAction(session.id, action);
+    return _repository.setLiked(session.id, liked: !session.isLiked);
+  }
+
+  /// Switches the player to the newest session of [packageName]. Returns
+  /// false when that app has no session to show.
+  bool showApp(String packageName) {
+    for (final session in state.sessions) {
+      if (session.packageName == packageName && (session.hasTrack || session.isPlaying)) {
+        select(session.id);
+        return true;
+      }
+    }
+    return false;
+  }
+
   Future<bool> _send(MediaCommand command, {Duration? position}) {
     final session = state.current;
     if (session == null) return Future.value(false);

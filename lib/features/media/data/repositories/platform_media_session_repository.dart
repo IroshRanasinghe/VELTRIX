@@ -64,6 +64,22 @@ class PlatformMediaSessionRepository implements MediaSessionRepository {
   }
 
   @override
+  Future<bool> sendCustomAction(String sessionId, MediaCustomAction action) async {
+    if (!_supported) return false;
+    return _guard(
+      'send custom action',
+      () => _channel.command(sessionId, 'custom', customAction: action.action),
+      false,
+    );
+  }
+
+  @override
+  Future<bool> setLiked(String sessionId, {required bool liked}) async {
+    if (!_supported) return false;
+    return _guard('rate', () => _channel.command(sessionId, 'rate', liked: liked), false);
+  }
+
+  @override
   Future<Uint8List?> artwork(String artworkId) {
     final cached = _artwork.remove(artworkId);
     if (cached != null) {

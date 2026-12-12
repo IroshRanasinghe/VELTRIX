@@ -1,6 +1,6 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -11,43 +11,135 @@ import '../../domain/media_catalog.dart';
 import '../bloc/media_player_cubit.dart';
 import '../formatting/media_format.dart';
 
-/// Rounded, layered surface the Media Center's panels sit on.
+/// A VELTRIX panel: s2→s1 gradient at 160°, a hairline border and 18dp
+/// corners. The [hero] panel (the player) cuts its top-right corner at 28dp
+/// and carries a soft accent glow, as in the design spec.
 class MediaSurface extends StatelessWidget {
-  const MediaSurface({required this.child, this.backdrop, this.padding, super.key});
+  const MediaSurface({required this.child, this.hero = false, this.padding, super.key});
 
   final Widget child;
-
-  /// Painted under [child], clipped to the surface (e.g. blurred artwork).
-  final Widget? backdrop;
+  final bool hero;
   final EdgeInsetsGeometry? padding;
 
-  static const BorderRadius radius = AppRadius.xlAll;
+  static const double radius = 18;
+  static const double chamfer = 28;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final shape = ChamferedBorder(
+      radius: radius,
+      chamfer: hero ? chamfer : 0,
+      side: BorderSide(color: scheme.outlineVariant),
+    );
     return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        border: Border.all(color: scheme.outlineVariant),
+      decoration: ShapeDecoration(
+        shape: shape,
         gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [scheme.surfaceContainerHigh, scheme.surfaceContainer],
+          // CSS `linear-gradient(160deg, s2, s1)`.
+          begin: const Alignment(-0.34, -0.94),
+          end: const Alignment(0.34, 0.94),
+          colors: [scheme.surfaceContainer, scheme.surfaceContainerLow],
         ),
       ),
-      child: ClipRRect(
-        borderRadius: radius,
+      child: ClipPath(
+        clipper: ShapeBorderClipper(shape: shape),
         child: Stack(
           fit: StackFit.passthrough,
           children: [
-            if (backdrop != null) Positioned.fill(child: backdrop!),
+            if (hero) const Positioned.fill(child: _AccentGlow()),
             Padding(padding: padding ?? const EdgeInsets.all(AppSpacing.lg), child: child),
           ],
         ),
       ),
     );
   }
+}
+
+/// The spec's radial accent glow: the accent at ~13% fading to nothing.
+class _AccentGlow extends StatelessWidget {
+  const _AccentGlow();
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    return IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            radius: 1.1,
+            colors: [accent.withValues(alpha: 0.13), accent.withValues(alpha: 0)],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Rounded rectangle whose top-right corner is cut diagonally by [chamfer]
+/// (no cut when it is 0).
+class ChamferedBorder extends OutlinedBorder {
+  const ChamferedBorder({this.radius = 18, this.chamfer = 28, super.side});
+
+  final double radius;
+  final double chamfer;
+
+  Path _path(Rect rect) {
+    final r = math.min(radius, rect.shortestSide / 2);
+    final c = math.min(chamfer, rect.shortestSide / 2);
+    final path = Path()..moveTo(rect.left + r, rect.top);
+    if (c > 0) {
+      path
+        ..lineTo(rect.right - c, rect.top)
+        ..lineTo(rect.right, rect.top + c);
+    } else {
+      path
+        ..lineTo(rect.right - r, rect.top)
+        ..arcToPoint(Offset(rect.right, rect.top + r), radius: Radius.circular(r));
+    }
+    return path
+      ..lineTo(rect.right, rect.bottom - r)
+      ..arcToPoint(Offset(rect.right - r, rect.bottom), radius: Radius.circular(r))
+      ..lineTo(rect.left + r, rect.bottom)
+      ..arcToPoint(Offset(rect.left, rect.bottom - r), radius: Radius.circular(r))
+      ..lineTo(rect.left, rect.top + r)
+      ..arcToPoint(Offset(rect.left + r, rect.top), radius: Radius.circular(r))
+      ..close();
+  }
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.all(side.strokeInset);
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      _path(rect.deflate(side.strokeInset));
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => _path(rect);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    if (side.style == BorderStyle.none || side.width == 0) return;
+    canvas.drawPath(_path(rect.deflate(side.strokeInset / 2)), side.toPaint());
+  }
+
+  @override
+  ChamferedBorder copyWith({BorderSide? side}) =>
+      ChamferedBorder(radius: radius, chamfer: chamfer, side: side ?? this.side);
+
+  @override
+  ShapeBorder scale(double t) =>
+      ChamferedBorder(radius: radius * t, chamfer: chamfer * t, side: side.scale(t));
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChamferedBorder &&
+      other.radius == radius &&
+      other.chamfer == chamfer &&
+      other.side == side;
+
+  @override
+  int get hashCode => Object.hash(radius, chamfer, side);
 }
 
 /// Rebuilds [builder] as the playback position advances, waking once per
@@ -191,7 +283,7 @@ class _MediaArtworkState extends State<MediaArtwork> {
     final content = ClipRRect(
       borderRadius: widget.borderRadius,
       child: AnimatedSwitcher(
-        duration: AppDurations.medium,
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : AppDurations.medium,
         child: SizedBox.expand(key: ValueKey(key), child: image),
       ),
     );
@@ -206,7 +298,17 @@ class _MediaArtworkState extends State<MediaArtwork> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [scheme.primary.withValues(alpha: 0.55), scheme.primary.withValues(alpha: 0.12)],
+          // Opaque, so the hero artwork's drop shadow doesn't show through.
+          colors: [
+            Color.alphaBlend(
+              scheme.primary.withValues(alpha: 0.55),
+              scheme.surfaceContainerHighest,
+            ),
+            Color.alphaBlend(
+              scheme.primary.withValues(alpha: 0.12),
+              scheme.surfaceContainerHighest,
+            ),
+          ],
         ),
       ),
       child: LayoutBuilder(
@@ -214,33 +316,6 @@ class _MediaArtworkState extends State<MediaArtwork> {
           MediaFormat.sourceIcon(session?.sourceKind ?? MediaSourceKind.app),
           size: box.biggest.shortestSide * 0.42,
           color: scheme.onPrimary.withValues(alpha: 0.9),
-        ),
-      ),
-    );
-  }
-}
-
-/// The current artwork, heavily blurred and dimmed, behind the player.
-class ArtworkBackdrop extends StatelessWidget {
-  const ArtworkBackdrop({required this.session, super.key});
-
-  final MediaSession? session;
-
-  @override
-  Widget build(BuildContext context) {
-    if (session == null || !session!.hasArtwork) return const SizedBox.shrink();
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return RepaintBoundary(
-      child: Opacity(
-        opacity: dark ? 0.32 : 0.22,
-        child: ImageFiltered(
-          imageFilter: ui.ImageFilter.blur(sigmaX: 48, sigmaY: 48, tileMode: TileMode.decal),
-          child: MediaArtwork(
-            session: session,
-            square: false,
-            showPlaceholder: false,
-            borderRadius: BorderRadius.zero,
-          ),
         ),
       ),
     );

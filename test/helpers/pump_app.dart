@@ -34,6 +34,7 @@ class TestApp {
     FakeAudioRepository? audio,
     FakeMediaAppsRepository? apps,
     FakeRecentTracksRepository? recents,
+    FakeMediaPreferencesRepository? mediaPreferences,
   }) : repository = MockSettingsRepository(),
        locationRepository = FakeLocationRepository(current: location),
        weatherRepository = weather ?? FakeWeatherRepository(),
@@ -41,7 +42,8 @@ class TestApp {
        mediaRepository = media ?? FakeMediaSessionRepository(),
        audioRepository = audio ?? FakeAudioRepository(),
        appsRepository = apps ?? FakeMediaAppsRepository(),
-       recentsRepository = recents ?? FakeRecentTracksRepository() {
+       recentsRepository = recents ?? FakeRecentTracksRepository(),
+       mediaPreferencesRepository = mediaPreferences ?? FakeMediaPreferencesRepository() {
     registerTestFallbacks();
     when(repository.load).thenAnswer((_) async => Success(stored));
     when(() => repository.saveTheme(any())).thenAnswer((_) async => const Success(null));
@@ -59,7 +61,12 @@ class TestApp {
       ..registerFactory<MediaPlayerCubit>(() => MediaPlayerCubit(mediaRepository))
       ..registerFactory<VolumeCubit>(() => VolumeCubit(audioRepository))
       ..registerFactory<MediaLibraryCubit>(
-        () => MediaLibraryCubit(appsRepository, mediaRepository, recentsRepository),
+        () => MediaLibraryCubit(
+          appsRepository,
+          mediaRepository,
+          recentsRepository,
+          mediaPreferencesRepository,
+        ),
       );
   }
 
@@ -71,6 +78,7 @@ class TestApp {
   final FakeAudioRepository audioRepository;
   final FakeMediaAppsRepository appsRepository;
   final FakeRecentTracksRepository recentsRepository;
+  final FakeMediaPreferencesRepository mediaPreferencesRepository;
   late final ThemeCubit themeCubit;
 
   Future<GoRouter> pump(WidgetTester tester, {String? initialLocation}) async {

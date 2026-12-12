@@ -115,6 +115,76 @@ void main() {
     });
   });
 
+  group('shuffle and like', () {
+    MediaSession withActions(
+      List<MediaCustomAction> actions, {
+      MediaRatingType ratingType = MediaRatingType.none,
+      Set<MediaControl> controls = const {},
+      bool? liked,
+    }) => MediaSession(
+      id: 'a',
+      packageName: 'p',
+      appName: 'P',
+      status: MediaPlaybackStatus.playing,
+      customActions: actions,
+      ratingType: ratingType,
+      controls: controls,
+      liked: liked,
+    );
+
+    test('finds the app\'s shuffle and like actions by id or label', () {
+      final session = withActions(const [
+        MediaCustomAction(action: 'com.app.THUMBS_DOWN', name: 'Dislike'),
+        MediaCustomAction(action: 'ACTION_TOGGLE_SHUFFLE', name: 'Shuffle mode'),
+        MediaCustomAction(action: 'x.1', name: 'Add to Favourites'),
+      ]);
+      expect(session.shuffleAction?.action, 'ACTION_TOGGLE_SHUFFLE');
+      expect(session.likeAction?.action, 'x.1');
+      expect(session.canLike, isTrue);
+      expect(session.isLiked, isFalse);
+    });
+
+    test('an action that undoes a like reads as liked', () {
+      final session = withActions(const [
+        MediaCustomAction(action: 'x.2', name: 'Remove from Liked songs'),
+      ]);
+      expect(session.likeAction?.action, 'x.2');
+      expect(session.isLiked, isTrue);
+    });
+
+    test('rating needs both a rating type and the setRating action', () {
+      expect(withActions(const [], ratingType: MediaRatingType.heart).canLike, isFalse);
+      expect(withActions(const [], controls: {MediaControl.setRating}).canLike, isFalse);
+      final rated = withActions(
+        const [],
+        ratingType: MediaRatingType.heart,
+        controls: {MediaControl.setRating},
+        liked: true,
+      );
+      expect(rated.canLike, isTrue);
+      expect(rated.isLiked, isTrue);
+      expect(withActions(const []).shuffleAction, isNull);
+    });
+  });
+
+  group('MediaAppInventory.players', () {
+    test('Spotify, YouTube Music, then the rest; no tuners', () {
+      const inventory = MediaAppInventory([
+        MediaApp(packageName: 'z.player', label: 'Zed'),
+        MediaApp(packageName: 'com.caf.fmradio', label: 'FM Radio'),
+        MediaApp(packageName: MediaCatalog.youtubeMusic, label: 'YouTube Music'),
+        MediaApp(packageName: 'a.player', label: 'Alpha'),
+        MediaApp(packageName: MediaCatalog.spotify, label: 'Spotify'),
+      ]);
+      expect(inventory.players.map((a) => a.packageName), [
+        MediaCatalog.spotify,
+        MediaCatalog.youtubeMusic,
+        'a.player',
+        'z.player',
+      ]);
+    });
+  });
+
   group('MediaSessionsSnapshot.primary', () {
     test('prefers a playing session over a more recent paused one', () {
       final snapshot = MediaSessionsSnapshot(

@@ -9,6 +9,7 @@ abstract final class StorageKeys {
   static const uiPreferences = 'settings.ui.v1';
   static const favoriteApps = 'settings.favorite_apps.v1';
   static const generalSettings = 'settings.general.v1';
+  static const mediaPreferences = 'settings.media.v1';
 
   static const preferenceKeys = {
     themePreferences,
@@ -16,6 +17,7 @@ abstract final class StorageKeys {
     uiPreferences,
     favoriteApps,
     generalSettings,
+    mediaPreferences,
   };
 
   // Media Center listening history (not a setting: a settings reset keeps it).

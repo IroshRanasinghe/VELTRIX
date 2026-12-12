@@ -98,6 +98,32 @@ void main() {
       expect(snapshot.sessions.single.position?.advancing, isFalse);
     });
 
+    test('custom actions, rating type and the user rating', () {
+      final session = MediaPlatformChannel.parseSession({
+        ...rawSession(actions: const ['play', 'setRating']),
+        'customActions': [
+          {'action': 'SHUFFLE', 'name': 'Shuffle'},
+          {'action': 'LIKE'},
+          {'name': 'no action'},
+          'bogus',
+        ],
+        'ratingType': 'thumb',
+        'liked': true,
+      }, received)!;
+      expect(session.customActions, const [
+        MediaCustomAction(action: 'SHUFFLE', name: 'Shuffle'),
+        MediaCustomAction(action: 'LIKE', name: ''),
+      ]);
+      expect(session.ratingType, MediaRatingType.thumb);
+      expect(session.liked, isTrue);
+      expect(session.can(MediaControl.setRating), isTrue);
+
+      final plain = MediaPlatformChannel.parseSession(rawSession(), received)!;
+      expect(plain.customActions, isEmpty);
+      expect(plain.ratingType, MediaRatingType.none);
+      expect(plain.liked, isNull);
+    });
+
     test('live streams have no duration', () {
       final session = MediaPlatformChannel.parseSession(
         rawSession(durationMs: null, positionMs: null),
@@ -174,6 +200,21 @@ void main() {
       expect(calls.map((c) => c.method), ['command', 'command']);
       expect(calls[0].arguments, {'sessionId': 's1', 'action': 'next'});
       expect(calls[1].arguments, {'sessionId': 's1', 'action': 'seek', 'positionMs': 95000});
+    });
+
+    test('custom actions and ratings go through the command method', () async {
+      final repository = sessions();
+      await repository.sendCustomAction(
+        's1',
+        const MediaCustomAction(action: 'SHUFFLE', name: 'Shuffle'),
+      );
+      await repository.setLiked('s1', liked: true);
+      expect(calls[0].arguments, {
+        'sessionId': 's1',
+        'action': 'custom',
+        'customAction': 'SHUFFLE',
+      });
+      expect(calls[1].arguments, {'sessionId': 's1', 'action': 'rate', 'liked': true});
     });
 
     test('seek without a position is a programming error', () {

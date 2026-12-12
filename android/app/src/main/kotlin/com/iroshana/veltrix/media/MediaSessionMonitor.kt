@@ -8,6 +8,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadata
+import android.media.Rating
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
@@ -138,9 +139,22 @@ class MediaSessionMonitor(
 
     fun artwork(id: String): ByteArray? = artworkCache.get(id)
 
-    /** Sends a transport command to the app that owns session [id]. */
-    fun command(id: String, action: String, positionMs: Long?): Boolean {
-        val controls = tracked[id]?.controller?.transportControls ?: return false
+    /**
+     * Sends a transport command to the app that owns session [id].
+     *
+     * `custom` forwards one of the app's own custom actions (shuffle, like,
+     * ...) by its action id; `rate` sets the user rating (heart or thumb) when
+     * the app supports rating.
+     */
+    fun command(
+        id: String,
+        action: String,
+        positionMs: Long?,
+        customAction: String? = null,
+        liked: Boolean? = null,
+    ): Boolean {
+        val session = tracked[id] ?: return false
+        val controls = session.controller.transportControls
         when (action) {
             "play" -> controls.play()
             "pause" -> controls.pause()
@@ -148,9 +162,22 @@ class MediaSessionMonitor(
             "previous" -> controls.skipToPrevious()
             "stop" -> controls.stop()
             "seek" -> controls.seekTo(positionMs ?: return false)
+            "custom" -> {
+                val custom = customAction ?: return false
+                if (session.state?.customActions.orEmpty().none { it.action == custom }) return false
+                controls.sendCustomAction(custom, Bundle())
+            }
+            "rate" -> controls.setRating(rating(session.controller.ratingType, liked ?: return false) ?: return false)
             else -> return false
         }
         return true
+    }
+
+    private fun rating(type: Int, liked: Boolean): Rating? = when (type) {
+        Rating.RATING_HEART -> Rating.newHeartRating(liked)
+        Rating.RATING_THUMB_UP_DOWN ->
+            if (liked) Rating.newThumbRating(true) else Rating.newUnratedRating(Rating.RATING_THUMB_UP_DOWN)
+        else -> null
     }
 
     /**
@@ -302,6 +329,11 @@ class MediaSessionMonitor(
             "artworkId" to session.artworkId,
             "artworkUrl" to session.artworkUrl,
             "actions" to actionNames(state?.actions ?: 0L),
+            "customActions" to state?.customActions.orEmpty().map {
+                mapOf("action" to it.action, "name" to it.name?.toString().orEmpty())
+            },
+            "ratingType" to ratingTypeName(session.controller.ratingType),
+            "liked" to liked(metadata),
             "error" to state?.takeIf { it.state == PlaybackState.STATE_ERROR }?.errorMessage?.toString(),
         )
     }
@@ -324,6 +356,23 @@ class MediaSessionMonitor(
         else -> "none"
     }
 
+    private fun ratingTypeName(type: Int): String = when (type) {
+        Rating.RATING_HEART -> "heart"
+        Rating.RATING_THUMB_UP_DOWN -> "thumb"
+        else -> "none"
+    }
+
+    /** The user's own rating of the current track, when the app publishes it. */
+    private fun liked(metadata: MediaMetadata?): Boolean? {
+        val rating = metadata?.getRating(MediaMetadata.METADATA_KEY_USER_RATING) ?: return null
+        if (!rating.isRated) return false
+        return when (rating.ratingStyle) {
+            Rating.RATING_HEART -> rating.hasHeart()
+            Rating.RATING_THUMB_UP_DOWN -> rating.isThumbUp
+            else -> null
+        }
+    }
+
     private fun actionNames(actions: Long): List<String> {
         fun has(mask: Long) = actions and mask != 0L
         return buildList {
@@ -335,6 +384,7 @@ class MediaSessionMonitor(
             if (has(PlaybackState.ACTION_STOP)) add("stop")
             if (has(PlaybackState.ACTION_PLAY_FROM_MEDIA_ID)) add("playFromMediaId")
             if (has(PlaybackState.ACTION_PLAY_FROM_SEARCH)) add("playFromSearch")
+            if (has(PlaybackState.ACTION_SET_RATING)) add("setRating")
         }
     }
 
