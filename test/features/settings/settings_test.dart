@@ -115,6 +115,15 @@ void main() {
       );
     });
 
+    test('unknown home style falls back to hero', () {
+      expect(DashboardPreferences.fromJson({'homeStyle': 'galaxy'}).homeStyle, HomeStyle.hero);
+    });
+
+    test('style survives restart', () async {
+      await dataSource.writeDashboard(const DashboardPreferences(homeStyle: HomeStyle.atlas));
+      expect(dataSource.read().dashboard.homeStyle, HomeStyle.atlas);
+    });
+
     test('clear restores defaults', () async {
       await dataSource.writeTheme(const ThemePreferences(dayNight: DayNightMode.alwaysDay));
       await dataSource.clear();

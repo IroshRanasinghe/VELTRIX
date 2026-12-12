@@ -6,6 +6,7 @@ import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/bloc/day_night_cubit.dart';
 import 'package:veltrix/features/settings/presentation/settings_routes.dart';
+import 'package:veltrix/features/settings/presentation/widgets/layout_style_card.dart';
 import 'package:veltrix/features/settings/presentation/widgets/panes/appearance_pane.dart';
 import 'package:veltrix/features/vehicle/domain/entities/vehicle_profile.dart';
 import 'package:veltrix/shared/components/moving_lock.dart';
@@ -168,6 +169,69 @@ void main() {
     final app = await _pumpAppearance(tester);
     await _tapText(tester, 'Full screen');
     verify(() => app.repository.saveUi(const UiPreferences(fullScreen: false))).called(1);
+  });
+
+  testWidgets('appearance shows three layout cards with Hero selected by default', (tester) async {
+    await _pumpAppearance(tester);
+    final cards = find.byType(LayoutStyleCard);
+    expect(cards, findsNWidgets(3));
+    for (final style in HomeStyle.values) {
+      final card = tester.widget<LayoutStyleCard>(
+        find.widgetWithText(LayoutStyleCard, style.label),
+      );
+      expect(card.selected, style == HomeStyle.hero);
+    }
+    expect(find.text('Phones always use Hero'), findsNothing);
+  });
+
+  testWidgets('choosing a layout selects it and saves it', (tester) async {
+    final app = await _pumpAppearance(tester);
+    await _tapText(tester, HomeStyle.atlas.label);
+    expect(
+      tester.widget<LayoutStyleCard>(find.widgetWithText(LayoutStyleCard, 'Atlas')).selected,
+      isTrue,
+    );
+    verify(
+      () => app.repository.saveDashboard(const DashboardPreferences(homeStyle: HomeStyle.atlas)),
+    ).called(1);
+  });
+
+  testWidgets('the stored layout is shown selected', (tester) async {
+    await _pumpAppearance(
+      tester,
+      stored: const AppSettings(dashboard: DashboardPreferences(homeStyle: HomeStyle.cockpit)),
+    );
+    expect(
+      tester.widget<LayoutStyleCard>(find.widgetWithText(LayoutStyleCard, 'Cockpit')).selected,
+      isTrue,
+    );
+  });
+
+  testWidgets('layout picker works while moving', (tester) async {
+    final app = await _pumpAppearance(tester);
+    await startMoving(tester, app);
+
+    await _tapText(tester, HomeStyle.cockpit.label);
+
+    expect(
+      tester.widget<LayoutStyleCard>(find.widgetWithText(LayoutStyleCard, 'Cockpit')).selected,
+      isTrue,
+    );
+    verify(
+      () => app.repository.saveDashboard(const DashboardPreferences(homeStyle: HomeStyle.cockpit)),
+    ).called(1);
+  });
+
+  testWidgets('phones say they always use Hero', (tester) async {
+    await _pumpAppearance(tester, size: const Size(390, 844));
+    await tester.ensureVisible(find.text('Phones always use Hero'));
+    expect(find.text('Phones always use Hero'), findsOneWidget);
+  });
+
+  testWidgets('speed-coloured gauge switch persists', (tester) async {
+    final app = await _pumpAppearance(tester);
+    await _tapText(tester, 'Speed-coloured gauge');
+    verify(() => app.repository.saveUi(const UiPreferences(speedColouredGauge: false))).called(1);
   });
 
   testWidgets('controls are locked while moving', (tester) async {

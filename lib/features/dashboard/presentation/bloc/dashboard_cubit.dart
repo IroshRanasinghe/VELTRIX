@@ -5,6 +5,7 @@ import 'package:injectable/injectable.dart';
 
 import '../../../../core/utils/result.dart';
 import '../../../../shared/models/dashboard_layout.dart';
+import '../../../../shared/models/theme_options.dart';
 import '../../../settings/domain/entities/app_settings.dart';
 import '../../../settings/domain/repositories/settings_repository.dart';
 import '../../domain/entities/dashboard_catalog.dart';
@@ -37,6 +38,7 @@ class DashboardCubit extends Cubit<DashboardState> {
         showSeconds: _preferences.showSeconds,
         units: settings.general.units,
         dock: _preferences.dock ?? DashboardCatalog.defaultDock,
+        homeStyle: _preferences.homeStyle,
       ),
     );
   }
@@ -46,6 +48,12 @@ class DashboardCubit extends Cubit<DashboardState> {
     final dock = modules.take(DashboardCatalog.maxDockItems).toList();
     _preferences = _preferences.copyWith(dock: dock);
     emit(state.copyWith(dock: dock));
+    return _settings.saveDashboard(_preferences);
+  }
+
+  Future<Result<void>> setHomeStyle(HomeStyle style) async {
+    _preferences = _preferences.copyWith(homeStyle: style);
+    emit(state.copyWith(homeStyle: style));
     return _settings.saveDashboard(_preferences);
   }
 

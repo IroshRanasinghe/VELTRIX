@@ -58,6 +58,9 @@ abstract class DashboardPreferences with _$DashboardPreferences {
     /// `FeatureDestination` name, in order. `null` means the default dock.
     /// Home and Settings are always present and are not stored here.
     List<String>? dock,
+
+    /// Which Home arrangement wide and short landscape screens show.
+    @JsonKey(unknownEnumValue: HomeStyle.hero) @Default(HomeStyle.hero) HomeStyle homeStyle,
   }) = _DashboardPreferences;
 
   factory DashboardPreferences.fromJson(Map<String, Object?> json) =>
@@ -78,6 +81,9 @@ abstract class UiPreferences with _$UiPreferences {
     DisplayDensity density,
     @Default(true) bool fullScreen,
     @Default(true) bool hapticFeedback,
+
+    /// Colours the Home gauge by real acceleration (Ion steady, amber speeding up).
+    @Default(true) bool speedColouredGauge,
   }) = _UiPreferences;
 
   const UiPreferences._();

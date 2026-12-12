@@ -70,6 +70,13 @@ _DashboardPreferences _$DashboardPreferencesFromJson(Map<String, dynamic> json) 
           ?.map((e) => DashboardWidgetPlacement.fromJson(e as Map<String, dynamic>))
           .toList(),
       dock: (json['dock'] as List<dynamic>?)?.map((e) => e as String).toList(),
+      homeStyle:
+          $enumDecodeNullable(
+            _$HomeStyleEnumMap,
+            json['homeStyle'],
+            unknownValue: HomeStyle.hero,
+          ) ??
+          HomeStyle.hero,
     );
 
 Map<String, dynamic> _$DashboardPreferencesToJson(_DashboardPreferences instance) =>
@@ -78,7 +85,14 @@ Map<String, dynamic> _$DashboardPreferencesToJson(_DashboardPreferences instance
       'showSeconds': instance.showSeconds,
       'layout': ?instance.layout?.map((e) => e.toJson()).toList(),
       'dock': ?instance.dock,
+      'homeStyle': _$HomeStyleEnumMap[instance.homeStyle]!,
     };
+
+const _$HomeStyleEnumMap = {
+  HomeStyle.hero: 'hero',
+  HomeStyle.atlas: 'atlas',
+  HomeStyle.cockpit: 'cockpit',
+};
 
 _UiPreferences _$UiPreferencesFromJson(Map<String, dynamic> json) => _UiPreferences(
   textScale: (json['textScale'] as num?)?.toDouble() ?? 1.0,
@@ -99,6 +113,7 @@ _UiPreferences _$UiPreferencesFromJson(Map<String, dynamic> json) => _UiPreferen
       DisplayDensity.comfort,
   fullScreen: json['fullScreen'] as bool? ?? true,
   hapticFeedback: json['hapticFeedback'] as bool? ?? true,
+  speedColouredGauge: json['speedColouredGauge'] as bool? ?? true,
 );
 
 Map<String, dynamic> _$UiPreferencesToJson(_UiPreferences instance) => <String, dynamic>{
@@ -108,6 +123,7 @@ Map<String, dynamic> _$UiPreferencesToJson(_UiPreferences instance) => <String, 
   'density': _$DisplayDensityEnumMap[instance.density]!,
   'fullScreen': instance.fullScreen,
   'hapticFeedback': instance.hapticFeedback,
+  'speedColouredGauge': instance.speedColouredGauge,
 };
 
 const _$MotionLevelEnumMap = {

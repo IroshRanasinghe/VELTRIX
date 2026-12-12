@@ -2,18 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../../app/theme/app_tokens.dart';
+import '../../../../../core/di/injection.dart';
 import '../../../../../core/extensions/context_extensions.dart';
 import '../../../../../shared/components/moving_lock.dart';
 import '../../../../../shared/models/theme_options.dart';
+import '../../../../dashboard/presentation/bloc/dashboard_cubit.dart';
+import '../../../../dashboard/presentation/layout/home_layout.dart';
 import '../../../../vehicle/presentation/bloc/my_vehicle_cubit.dart';
 import '../../../domain/services/vehicle_accent.dart';
 import '../../bloc/day_night_cubit.dart';
 import '../../bloc/theme_cubit.dart';
 import '../../bloc/ui_preferences_cubit.dart';
+import '../layout_style_card.dart';
 import '../settings_rows.dart';
 
-/// Settings › Appearance (spec §5.4, mockup 17), phase 1: day/night, night
-/// style, accent ("Match my car" first) and full screen. Every control row
+/// Settings › Appearance (spec §5.4, mockup 17): day/night, night style,
+/// Home layout, accent ("Match my car" first) and full screen. Every control row
 /// is configuration, so each is locked while moving (spec §8).
 class AppearancePane extends StatelessWidget {
   const AppearancePane({super.key});
@@ -21,20 +25,85 @@ class AppearancePane extends StatelessWidget {
   static const _lockReason = 'Appearance changes need the car parked.';
 
   @override
-  Widget build(BuildContext context) => const Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      MovingLock(reason: _lockReason, child: _DayNightSegment()),
-      SizedBox(height: AppSpacing.lg),
-      MovingLock(reason: _lockReason, child: _NightStyleSegment()),
-      SizedBox(height: AppSpacing.lg),
-      MovingLock(reason: _lockReason, child: _AccentChips()),
-      SizedBox(height: AppSpacing.xl),
-      SettingsColumns(
-        children: [MovingLock(reason: _lockReason, child: _FullScreenRow())],
-      ),
-    ],
+  Widget build(BuildContext context) => BlocProvider(
+    create: (_) => getIt<DashboardCubit>()..load(),
+    child: const Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MovingLock(reason: _lockReason, child: _DayNightSegment()),
+        SizedBox(height: AppSpacing.lg),
+        MovingLock(reason: _lockReason, child: _NightStyleSegment()),
+        SizedBox(height: AppSpacing.lg),
+        _HomeLayoutPicker(),
+        SizedBox(height: AppSpacing.lg),
+        MovingLock(reason: _lockReason, child: _AccentChips()),
+        SizedBox(height: AppSpacing.xl),
+        SettingsColumns(
+          children: [
+            _SpeedColouredGaugeRow(),
+            MovingLock(reason: _lockReason, child: _FullScreenRow()),
+          ],
+        ),
+      ],
+    ),
   );
+}
+
+/// The three Home layouts as drawn cards (mockup 17). Not locked while
+/// moving (owner decision). Phones always show Hero, so they are told so.
+class _HomeLayoutPicker extends StatelessWidget {
+  const _HomeLayoutPicker();
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = context.select((DashboardCubit c) => c.state.homeStyle);
+    final cubit = context.read<DashboardCubit>();
+    final phone = !HomeLayout.of(context.screen).usesRail;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SettingsSectionLabel('Home layout'),
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.md,
+          runSpacing: AppSpacing.md,
+          children: [
+            for (final style in HomeStyle.values)
+              LayoutStyleCard(
+                style: style,
+                selected: style == selected,
+                onTap: () => cubit.setHomeStyle(style),
+              ),
+          ],
+        ),
+        if (phone) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'Phones always use Hero',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: context.textStyles.bodySmall?.copyWith(color: context.colors.onSurfaceVariant),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _SpeedColouredGaugeRow extends StatelessWidget {
+  const _SpeedColouredGaugeRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final value = context.select((UiPreferencesCubit c) => c.state.speedColouredGauge);
+    return SettingsSwitchRow(
+      title: 'Speed-coloured gauge',
+      subtitle: 'Ion when steady, amber when speeding up — from real GPS speed',
+      value: value,
+      onChanged: context.read<UiPreferencesCubit>().setSpeedColouredGauge,
+    );
+  }
 }
 
 class _DayNightSegment extends StatelessWidget {
