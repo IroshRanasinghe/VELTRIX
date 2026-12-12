@@ -7,6 +7,7 @@ import 'package:veltrix/features/vehicle/data/repositories/local_vehicle_profile
 import 'package:veltrix/features/vehicle/domain/entities/vehicle_catalogue.dart';
 import 'package:veltrix/features/vehicle/domain/entities/vehicle_profile.dart';
 import 'package:veltrix/features/vehicle/presentation/bloc/garage_cubit.dart';
+import 'package:veltrix/features/vehicle/presentation/bloc/my_vehicle_cubit.dart';
 
 import '../../helpers/mocks.dart';
 import '../../helpers/vehicle_fakes.dart';
@@ -359,6 +360,55 @@ void main() {
       addTearDown(cubit.close);
       await cubit.load();
       expect(cubit.state.status, GarageStatus.unavailable);
+    });
+  });
+
+  group('MyVehicleCubit (app-wide)', () {
+    const raize = VehicleProfile(makeId: 'toyota', modelId: 'raize', year: 2022);
+
+    test('refresh retries a catalogue that failed to load', () async {
+      final catalogue = FakeVehicleCatalogueRepository()..fail = true;
+      final cubit = MyVehicleCubit(catalogue, FakeVehicleProfileRepository(raize));
+      addTearDown(cubit.close);
+      await cubit.start();
+      await pumpEventQueue();
+      expect(cubit.state.loaded, isTrue);
+      expect(cubit.state.vehicle, isNull, reason: 'no catalogue to resolve against');
+
+      catalogue.fail = false;
+      await cubit.refresh();
+      expect(cubit.state.vehicle?.model.name, 'Raize');
+
+      await cubit.refresh();
+      expect(catalogue.loads, 2, reason: 'a loaded catalogue is not reloaded');
+    });
+
+    test('refresh re-resolves for a new year', () async {
+      var now = DateTime(2026, 12, 31, 23, 59);
+      final cubit = MyVehicleCubit(
+        FakeVehicleCatalogueRepository(),
+        // A model year that only becomes valid in 2027.
+        FakeVehicleProfileRepository(
+          const VehicleProfile(makeId: 'toyota', modelId: 'raize', year: 2027),
+        ),
+        now: () => now,
+      );
+      addTearDown(cubit.close);
+      await cubit.start();
+      await pumpEventQueue();
+      expect(cubit.state.vehicle, isNull);
+
+      now = DateTime(2027, 1, 1, 0, 1);
+      await cubit.refresh();
+      expect(cubit.state.vehicle?.year, 2027);
+    });
+
+    test('start and refresh together load the catalogue once', () async {
+      final catalogue = FakeVehicleCatalogueRepository();
+      final cubit = MyVehicleCubit(catalogue, FakeVehicleProfileRepository(raize));
+      addTearDown(cubit.close);
+      await Future.wait([cubit.start(), cubit.refresh()]);
+      expect(catalogue.loads, 1);
     });
   });
 }

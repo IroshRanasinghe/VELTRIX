@@ -28,10 +28,11 @@ class SharedLatestStream<T> {
       onListen: () {
         _listeners.add(controller);
         if (_hasLatest) controller.add(_latest as T);
-        _upstream ??= _connect().listen(_onData, onError: _onError);
+        _upstream ??= _connect().listen(_onData, onError: _onError, onDone: _onDone);
       },
       onCancel: () async {
-        _listeners.remove(controller);
+        // Already removed when the upstream completed (see [_onDone]).
+        if (!_listeners.remove(controller)) return;
         if (_listeners.isNotEmpty) return;
         final upstream = _upstream;
         _upstream = null;
@@ -48,6 +49,19 @@ class SharedLatestStream<T> {
     _hasLatest = true;
     for (final listener in _listeners.toList()) {
       listener.add(value);
+    }
+  }
+
+  /// The upstream completed: end every listener's stream, and connect
+  /// afresh for the next listener.
+  void _onDone() {
+    final listeners = _listeners.toList();
+    _listeners.clear();
+    _upstream = null;
+    _latest = null;
+    _hasLatest = false;
+    for (final listener in listeners) {
+      unawaited(listener.close());
     }
   }
 

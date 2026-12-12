@@ -66,7 +66,8 @@ void main() {
         location: LocationAvailability.denied,
         now: () => DateTime.utc(2026, 6, 21, 12),
       );
-      await app.pump(tester, initialLocation: AppRoutes.settings);
+      // Day/night decides once startup has loaded the stored preferences.
+      await app.pump(tester);
       expect(app.dayNightCubit.state.basis, DayNightBasis.clockFallback);
       expect(_activeTheme(tester).brightness, Brightness.light);
     });

@@ -215,11 +215,12 @@ Width classes follow Material 3: compact < 600, medium < 840, expanded < 1200, l
 | Always day / Always night | `fixed` |
 | Auto, with a GPS fix since launch | `sun`: sunrise and sunset at the last known position (NOAA sunrise equation, zenith 90.833°, `domain/services/solar_calculator.dart`). Polar day and polar night stay all day or all night. Losing the fix keeps deciding from the last position, so the theme never jumps to the clock mid-drive. |
 | Auto, never a fix (no permission, GPS off, desktop) | `clockFallback`: day from 06:00 to 18:00 local time |
-| Follow car | `carSignalUnavailable`: no unit can read the car's light signal yet (`PlatformCapabilities.canReadCarIllumination` is `false`; there's no generic Android API), so Auto's rules apply |
+| Follow car | Auto's rules (`sun` or `clockFallback`), with `DayNightState.carSignalUnavailable` set: no unit can read the car's light signal yet (`PlatformCapabilities.canReadCarIllumination` is `false`; there's no generic Android API). The flag and the basis together let the UI say truthfully whether it is using sunset and sunrise or the clock. |
+| Before stored preferences load | `pending`: night, so the startup screen never flashes the day theme. It decides once `ThemeCubit.isLoaded`. |
 
-It re-decides every minute (aligned to the minute), on a setting change and on every fix. It never asks for location permission itself; it uses location once Home's permission flow has granted it (re-checked every minute).
+It re-decides every minute (aligned to the minute), on a setting change and on every fix. It never asks for location permission itself; it uses location once Home's permission flow has granted it (re-checked every minute). If the fix stream fails or ends, or the availability check throws, it keeps the last fix and tries again on the next tick. `GeolocatorLocationRepository.watch()` shares one provider subscription between all consumers through `SharedLatestStream`, and late listeners get the latest fix at once. `SharedLatestStream` now also ends its listeners when the upstream ends, and reconnects for the next listener.
 
-**Match my car.** With `matchVehicle` on and a saved vehicle with a paint, the accent is the paint colour (`vehicleAccentArgb`, `domain/services/vehicle_accent.dart`). Paints too neutral to be an accent (HSL saturation below 0.25, lightness above 0.85 or below 0.15) use Ion. With no vehicle or no paint, the chosen accent applies. `MyVehicleCubit` is one app-wide instance provided by `VeltrixApp`, so a Garage save updates the accent and Home together.
+**Match my car.** With `matchVehicle` on and a saved vehicle with a paint, the accent is the paint colour (`vehicleAccentArgb`, `domain/services/vehicle_accent.dart`). Paints too neutral to be an accent (HSL saturation below 0.25, lightness above 0.85 or below 0.15) use Ion. With no vehicle or no paint, the chosen accent applies. `MyVehicleCubit` is one app-wide instance provided by `VeltrixApp`, so a Garage save updates the accent and Home together. Because it lives as long as the app, Home calls its `refresh()` on every visit and on resume: this retries a catalogue that failed to load and re-resolves the vehicle for the current year.
 
 Design tokens are in `app_tokens.dart`: `AppSpacing` (4-pt scale, 56 dp minimum touch target), `AppRadius` and `AppDurations`. Component themes for buttons, cards, inputs, list tiles, dialogs and snackbars are defined centrally. Named variants are in `AppButtonStyles`, `AppCardStyles` and `AppInputStyles`. Extra colors such as success, warning, danger and accentGlow come from the `AppSemanticColors` theme extension.
 
@@ -276,7 +277,7 @@ flutter test --coverage
 | Dashboard: every widget at every size on 16 screens (phones, tablets, iPads, head units, POS, laptop, desktop), light theme, 1.3× text, data flows, permission flow, customization | `test/features/dashboard/home_dashboard_page_test.dart` |
 | Dashboard layout engine, catalog, grid metrics | `test/features/dashboard/dashboard_layout_test.dart` |
 | Dashboard state and persistence | `test/features/dashboard/dashboard_cubit_test.dart` |
-| GPS telemetry, trip computer, geolocator mapping | `test/features/dashboard/telemetry_test.dart` |
+| GPS telemetry, trip computer, geolocator mapping, one shared position stream with replay | `test/features/dashboard/telemetry_test.dart` |
 | Weather (WMO mapping, Open-Meteo parsing, coordinate rounding, refresh policy) | `test/features/dashboard/weather_test.dart` |
 | Startup flow | `test/features/startup/startup_cubit_test.dart` |
 | Dependency injection | `test/core/di/injection_test.dart` |

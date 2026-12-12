@@ -21,25 +21,61 @@ final class MyVehicleState extends Equatable {
   List<Object?> get props => [loaded, vehicle];
 }
 
-/// The saved vehicle for screens that only show it (the Home hero), kept
-/// current as the Garage saves or resets.
+/// The saved vehicle, kept current as the Garage saves or resets. One
+/// app-wide instance (provided by `VeltrixApp`): the Home hero shows it and
+/// "Match my car" takes the accent from its paint.
 @injectable
 class MyVehicleCubit extends Cubit<MyVehicleState> {
-  MyVehicleCubit(this._catalogue, this._profiles) : super(const MyVehicleState());
+  MyVehicleCubit(
+    this._catalogue,
+    this._profiles, {
+    @ignoreParam DateTime Function() now = DateTime.now,
+  }) : _now = now,
+       super(const MyVehicleState());
 
   final VehicleCatalogueRepository _catalogue;
   final VehicleProfileRepository _profiles;
+  final DateTime Function() _now;
   StreamSubscription<VehicleProfile?>? _subscription;
+  Future<void>? _starting;
 
-  Future<void> start() async {
-    if (_subscription != null) return;
-    final catalogue = (await _catalogue.load()).valueOrNull ?? VehicleCatalogue.empty;
+  /// `null` until the catalogue has loaded; a failed load is retried by
+  /// [refresh].
+  VehicleCatalogue? _loadedCatalogue;
+  VehicleProfile? _profile;
+  bool _hasProfile = false;
+
+  Future<void> start() => _starting ??= _start();
+
+  Future<void> _start() async {
+    await _loadCatalogue();
     if (isClosed) return;
-    final year = DateTime.now().year;
-    _subscription = _profiles.watch().listen(
-      (profile) => emit(
-        MyVehicleState(loaded: true, vehicle: profile?.resolve(catalogue, currentYear: year)),
-      ),
+    _subscription = _profiles.watch().listen((profile) {
+      _profile = profile;
+      _hasProfile = true;
+      _emitResolved();
+    });
+  }
+
+  /// Retries a catalogue that failed to load and re-resolves the vehicle
+  /// for the current year. Cheap when nothing changed; Home calls it on
+  /// every visit, because this instance lives as long as the app.
+  Future<void> refresh() async {
+    await start();
+    if (_loadedCatalogue == null) await _loadCatalogue();
+    if (isClosed || !_hasProfile) return;
+    _emitResolved();
+  }
+
+  Future<void> _loadCatalogue() async {
+    _loadedCatalogue = (await _catalogue.load()).valueOrNull;
+  }
+
+  void _emitResolved() {
+    if (isClosed) return;
+    final catalogue = _loadedCatalogue ?? VehicleCatalogue.empty;
+    emit(
+      MyVehicleState(loaded: true, vehicle: _profile?.resolve(catalogue, currentYear: _now().year)),
     );
   }
 

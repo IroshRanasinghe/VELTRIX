@@ -19,26 +19,37 @@ enum DayNightBasis {
   /// No position yet: day from 06:00 to 18:00 local time.
   clockFallback,
 
-  /// "Follow car" is chosen but this unit can't read the car's light
-  /// signal, so Auto's rules apply.
-  carSignalUnavailable,
-
   /// Always day or Always night.
   fixed,
+
+  /// Stored preferences haven't loaded yet: night (the night style), so the
+  /// startup screen never flashes the day theme.
+  pending,
 }
 
 final class DayNightState extends Equatable {
-  const DayNightState({required this.isDay, required this.basis, this.nextChange});
+  const DayNightState({
+    required this.isDay,
+    required this.basis,
+    this.nextChange,
+    this.carSignalUnavailable = false,
+  });
 
   final bool isDay;
+
+  /// What [isDay] was actually decided from.
   final DayNightBasis basis;
+
+  /// "Follow car" is chosen but this unit can't read the car's light
+  /// signal, so Auto's rules ([basis] `sun` or `clockFallback`) apply.
+  final bool carSignalUnavailable;
 
   /// When [isDay] next flips, or `null` when it is fixed or unknown (polar
   /// day or night).
   final DateTime? nextChange;
 
   @override
-  List<Object?> get props => [isDay, basis, nextChange];
+  List<Object?> get props => [isDay, basis, nextChange, carSignalUnavailable];
 }
 
 /// Decides whether the app shows its day theme, from the day/night setting,
@@ -55,8 +66,7 @@ class DayNightCubit extends Cubit<DayNightState> {
     this._platform, {
     @ignoreParam DateTime Function() now = DateTime.now,
   }) : _now = now,
-       // Night (the night style) until [start] decides.
-       super(const DayNightState(isDay: false, basis: DayNightBasis.fixed));
+       super(const DayNightState(isDay: false, basis: DayNightBasis.pending));
 
   final ThemeCubit _theme;
   final LocationRepository _location;
@@ -69,8 +79,8 @@ class DayNightCubit extends Cubit<DayNightState> {
   LocationFix? _lastFix;
   bool _checkingLocation = false;
 
-  /// Decides now, then re-decides every minute, on a preference change and
-  /// on every fix.
+  /// Decides once stored preferences have loaded (night until then), then
+  /// re-decides every minute, on a preference change and on every fix.
   Future<void> start() async {
     if (_preferences != null) return;
     _preferences = _theme.stream.map((p) => p.dayNight).distinct().listen((_) {
@@ -98,8 +108,16 @@ class DayNightCubit extends Cubit<DayNightState> {
     }
     if (_fixes != null || _checkingLocation) return;
     _checkingLocation = true;
-    final availability = await _location.availability();
-    _checkingLocation = false;
+    LocationAvailability availability;
+    try {
+      availability = await _location.availability();
+    } on Object {
+      // Treated as unavailable: the clock fallback applies and the next tick
+      // asks again.
+      return;
+    } finally {
+      _checkingLocation = false;
+    }
     if (isClosed || _fixes != null || !_usesSun) return;
     if (availability != LocationAvailability.available) return;
     _fixes = _location.watch().listen(
@@ -107,12 +125,16 @@ class DayNightCubit extends Cubit<DayNightState> {
         _lastFix = fix;
         _decide();
       },
-      onError: (Object _) {
-        // Keep the last fix; the next tick re-checks access and listens again.
-        unawaited(_fixes?.cancel());
-        _fixes = null;
-      },
+      onError: (Object _) => _dropFixes(),
+      onDone: _dropFixes,
     );
+  }
+
+  /// The fix stream failed or ended. Keeps the last fix (so the decision
+  /// stays sun-based); the next tick re-checks access and listens again.
+  void _dropFixes() {
+    unawaited(_fixes?.cancel());
+    _fixes = null;
   }
 
   void _scheduleTick() {
@@ -128,7 +150,7 @@ class DayNightCubit extends Cubit<DayNightState> {
   }
 
   void _decide() {
-    if (isClosed) return;
+    if (isClosed || !_theme.isLoaded) return;
     final mode = _theme.state.dayNight;
     switch (mode) {
       case DayNightMode.alwaysDay:
@@ -144,18 +166,18 @@ class DayNightCubit extends Cubit<DayNightState> {
           emit(
             DayNightState(
               isDay: sun.isDay,
-              basis: carUnavailable ? DayNightBasis.carSignalUnavailable : DayNightBasis.sun,
+              basis: DayNightBasis.sun,
               nextChange: sun.nextChange,
+              carSignalUnavailable: carUnavailable,
             ),
           );
         } else {
           emit(
             DayNightState(
               isDay: now.hour >= 6 && now.hour < 18,
-              basis: carUnavailable
-                  ? DayNightBasis.carSignalUnavailable
-                  : DayNightBasis.clockFallback,
+              basis: DayNightBasis.clockFallback,
               nextChange: _nextClockChange(now),
+              carSignalUnavailable: carUnavailable,
             ),
           );
         }

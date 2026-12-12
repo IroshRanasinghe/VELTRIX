@@ -5,6 +5,7 @@ import 'package:injectable/injectable.dart';
 
 import '../../../../core/platform/platform_capabilities.dart';
 import '../../../../core/utils/app_logger.dart';
+import '../../../../core/utils/shared_latest_stream.dart';
 import '../../domain/entities/location_fix.dart';
 import '../../domain/repositories/location_repository.dart';
 
@@ -12,10 +13,16 @@ import '../../domain/repositories/location_repository.dart';
 /// fused provider, CoreLocation, browser geolocation).
 @LazySingleton(as: LocationRepository)
 class GeolocatorLocationRepository implements LocationRepository {
-  const GeolocatorLocationRepository(this._platform, this._logger);
+  GeolocatorLocationRepository(this._platform, this._logger);
 
   final PlatformCapabilities _platform;
   final AppLogger _logger;
+
+  /// One provider subscription for every consumer (telemetry, day/night,
+  /// later the driving state); late listeners get the latest fix at once.
+  late final SharedLatestStream<LocationFix> _fixes = SharedLatestStream(
+    () => Geolocator.getPositionStream(locationSettings: _settings()).map(toFix),
+  );
 
   /// Below this speed, platform headings are noise (they swing randomly
   /// while stationary), so they are dropped.
@@ -47,8 +54,7 @@ class GeolocatorLocationRepository implements LocationRepository {
   }
 
   @override
-  Stream<LocationFix> watch() =>
-      Geolocator.getPositionStream(locationSettings: _settings()).map(toFix);
+  Stream<LocationFix> watch() => _fixes.stream();
 
   @visibleForTesting
   static LocationFix toFix(Position p) {

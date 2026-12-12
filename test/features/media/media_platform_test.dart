@@ -380,4 +380,33 @@ void main() {
     await again.cancel();
     await upstream.close();
   });
+
+  test('SharedLatestStream ends its listeners when the upstream ends, then reconnects', () async {
+    var connections = 0;
+    var upstream = StreamController<int>();
+    final shared = SharedLatestStream<int>(() {
+      connections++;
+      return upstream.stream;
+    });
+    var done = 0;
+    shared.stream().listen((_) {}, onDone: () => done++);
+    shared.stream().listen((_) {}, onDone: () => done++);
+    await pumpEventQueue();
+    upstream.add(1);
+    await upstream.close();
+    await pumpEventQueue();
+    expect(done, 2);
+    expect(shared.isConnected, isFalse);
+
+    upstream = StreamController<int>();
+    final values = <int>[];
+    final again = shared.stream().listen(values.add);
+    await pumpEventQueue();
+    upstream.add(2);
+    await pumpEventQueue();
+    expect(connections, 2);
+    expect(values, [2], reason: 'the ended stream\'s value is not replayed');
+    await again.cancel();
+    expect(shared.isConnected, isFalse);
+  });
 }

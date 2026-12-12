@@ -15,9 +15,17 @@ class ThemeCubit extends Cubit<ThemePreferences> {
   ThemeCubit(this._repository) : super(const ThemePreferences());
 
   final SettingsRepository _repository;
+  bool _loaded = false;
+
+  /// True once the stored preferences were applied (or the user changed
+  /// one). Before that the state is only the first-frame default.
+  bool get isLoaded => _loaded;
 
   /// Applies already-persisted preferences without writing them back.
-  void apply(ThemePreferences preferences) => emit(preferences);
+  void apply(ThemePreferences preferences) {
+    _loaded = true;
+    emit(preferences);
+  }
 
   Future<Result<void>> setMode(AppThemeMode mode) => _update(state.copyWith(mode: mode));
 
@@ -31,6 +39,7 @@ class ThemeCubit extends Cubit<ThemePreferences> {
   /// keeps the in-memory change and is returned for the caller to surface.
   Future<Result<void>> _update(ThemePreferences next) async {
     if (next == state) return const Success(null);
+    _loaded = true;
     emit(next);
     return _repository.saveTheme(next);
   }

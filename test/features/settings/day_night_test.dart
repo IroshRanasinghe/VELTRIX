@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:veltrix/core/platform/platform_capabilities.dart';
 import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
+import 'package:veltrix/features/dashboard/domain/repositories/location_repository.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/domain/services/solar_calculator.dart';
 import 'package:veltrix/features/settings/domain/services/vehicle_accent.dart';
@@ -102,7 +103,8 @@ void main() {
     late FakeLocationRepository location;
 
     setUp(() {
-      theme = ThemeCubit(MockSettingsRepository());
+      // Stored preferences (the defaults: Auto) have loaded.
+      theme = ThemeCubit(MockSettingsRepository())..apply(const ThemePreferences());
       location = FakeLocationRepository();
     });
 
@@ -209,9 +211,91 @@ void main() {
       },
       verify: (c) {
         expect(c.state.isDay, isTrue);
-        expect(c.state.basis, DayNightBasis.carSignalUnavailable);
+        expect(c.state.basis, DayNightBasis.sun);
+        expect(c.state.carSignalUnavailable, isTrue);
       },
     );
+
+    blocTest<DayNightCubit, DayNightState>(
+      'follow car with no fix says it uses the clock, not the sun',
+      build: () {
+        theme.apply(const ThemePreferences(dayNight: DayNightMode.followCar));
+        location.current = LocationAvailability.unsupported;
+        return DayNightCubit(theme, location, _android, now: () => DateTime(2026, 6, 21, 12));
+      },
+      act: (c) => c.start(),
+      expect: () => [
+        DayNightState(
+          isDay: true,
+          basis: DayNightBasis.clockFallback,
+          nextChange: DateTime(2026, 6, 21, 18),
+          carSignalUnavailable: true,
+        ),
+      ],
+    );
+
+    test('stays night until stored preferences load, then decides', () async {
+      final unloaded = ThemeCubit(MockSettingsRepository());
+      addTearDown(unloaded.close);
+      // Noon: the default (Auto) would say day, but the stored choice is
+      // Always night.
+      final cubit = DayNightCubit(
+        unloaded,
+        location,
+        _android,
+        now: () => DateTime(2026, 6, 21, 12),
+      );
+      addTearDown(cubit.close);
+      final states = <DayNightState>[];
+      final sub = cubit.stream.listen(states.add);
+      addTearDown(sub.cancel);
+
+      await cubit.start();
+      await pumpEventQueue();
+      expect(cubit.state, const DayNightState(isDay: false, basis: DayNightBasis.pending));
+      expect(states, isEmpty);
+
+      unloaded.apply(const ThemePreferences(dayNight: DayNightMode.alwaysNight));
+      await pumpEventQueue();
+      expect(states, [const DayNightState(isDay: false, basis: DayNightBasis.fixed)]);
+    });
+
+    test('an availability check that throws does not stop later checks', () {
+      fakeAsync((async) {
+        final scripted = _ScriptedLocation()..availabilityThrows = true;
+        final cubit = DayNightCubit(theme, scripted, _android, now: () => beforeLaSunrise)..start();
+        async.flushMicrotasks();
+        expect(cubit.state.basis, DayNightBasis.clockFallback);
+
+        scripted.availabilityThrows = false;
+        async.elapse(const Duration(minutes: 1));
+        scripted.emit(laFix());
+        async.flushMicrotasks();
+        expect(cubit.state.basis, DayNightBasis.sun);
+        unawaited(cubit.close());
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a fix stream that ends is listened to again on the next tick', () {
+      fakeAsync((async) {
+        final scripted = _ScriptedLocation();
+        final cubit = DayNightCubit(theme, scripted, _android, now: () => beforeLaSunrise)..start();
+        async.flushMicrotasks();
+        expect(scripted.listens, 1);
+
+        scripted.end();
+        async
+          ..flushMicrotasks()
+          ..elapse(const Duration(minutes: 1));
+        expect(scripted.listens, 2);
+        scripted.emit(laFix());
+        async.flushMicrotasks();
+        expect(cubit.state.basis, DayNightBasis.sun);
+        unawaited(cubit.close());
+        async.flushMicrotasks();
+      });
+    });
 
     blocTest<DayNightCubit, DayNightState>(
       'always day and always night are fixed and follow preference changes',
@@ -247,4 +331,30 @@ void main() {
       },
     );
   });
+}
+
+/// A location source whose stream can end and whose availability check can
+/// throw. Each [watch] is a fresh stream, as a re-subscription would be.
+class _ScriptedLocation implements LocationRepository {
+  bool availabilityThrows = false;
+  int listens = 0;
+  StreamController<LocationFix>? _current;
+
+  void emit(LocationFix fix) => _current?.add(fix);
+  void end() => unawaited(_current?.close());
+
+  @override
+  Future<LocationAvailability> availability({bool request = false}) async {
+    if (availabilityThrows) throw StateError('provider crashed');
+    return LocationAvailability.available;
+  }
+
+  @override
+  Stream<LocationFix> watch() {
+    listens++;
+    return (_current = StreamController<LocationFix>()).stream;
+  }
+
+  @override
+  Future<bool> openSettings(LocationAvailability availability) async => false;
 }

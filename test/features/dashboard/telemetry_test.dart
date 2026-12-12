@@ -1,5 +1,7 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:veltrix/core/platform/platform_capabilities.dart';
 import 'package:veltrix/features/dashboard/data/repositories/geolocator_location_repository.dart';
 import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
 import 'package:veltrix/features/dashboard/domain/entities/trip_summary.dart';
@@ -108,6 +110,52 @@ void main() {
       final fix = GeolocatorLocationRepository.toFix(position(speed: -1, heading: -1));
       expect(fix.speedMps, isNull);
       expect(fix.headingDegrees, isNull);
+    });
+  });
+
+  group('GeolocatorLocationRepository.watch', () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const updates = EventChannel('flutter.baseflow.com/geolocator_updates');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    tearDown(() => messenger.setMockStreamHandler(updates, null));
+
+    test('one provider subscription is shared, and late listeners get the latest fix', () async {
+      var listens = 0;
+      var cancels = 0;
+      late MockStreamHandlerEventSink sink;
+      messenger.setMockStreamHandler(
+        updates,
+        MockStreamHandler.inline(
+          onListen: (_, events) {
+            listens++;
+            sink = events;
+          },
+          onCancel: (_) => cancels++,
+        ),
+      );
+      final repository = GeolocatorLocationRepository(
+        const PlatformCapabilities(platform: TargetPlatform.linux),
+        MockAppLogger(),
+      );
+
+      final first = <LocationFix>[];
+      final a = repository.watch().listen(first.add);
+      await pumpEventQueue();
+      sink.success({'latitude': 6.9, 'longitude': 79.8, 'timestamp': 0, 'speed': 10.0});
+      await pumpEventQueue();
+
+      final second = <LocationFix>[];
+      final b = repository.watch().listen(second.add);
+      await pumpEventQueue();
+      expect(listens, 1);
+      expect(first.single.latitude, 6.9);
+      expect(second.single.latitude, 6.9, reason: 'replayed to the late listener');
+
+      await a.cancel();
+      expect(cancels, 0, reason: 'still one listener');
+      await b.cancel();
+      await pumpEventQueue();
+      expect(cancels, 1);
     });
   });
 
