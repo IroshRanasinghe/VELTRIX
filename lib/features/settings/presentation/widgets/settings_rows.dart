@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/responsive/breakpoints.dart';
 
 /// Row and control widgets shared by every Settings pane (spec §5.4,
 /// mockups 17–24: `.set` rows, `.seg` segments and state pills).
@@ -131,9 +132,13 @@ class SettingsNavRow extends StatelessWidget {
   );
 }
 
-/// A labelled single-choice segment (mockup `.seg`). Values in [disabled]
-/// are shown dimmed and can't be picked; [disabledReason] says why, under
-/// the segment. Wraps onto more lines when the pane is narrow.
+/// A labelled single-choice segment (mockup `.seg`). [sublabelOf] adds a
+/// small line under an option's label (mockup: "Auto · Sunset & sunrise").
+/// Values in [disabled] are shown dimmed and can't be picked;
+/// [disabledReason] says why, under the segment. [note] is a further muted
+/// line under it (for example what a choice falls back to). A `null`
+/// [onChanged] dims every option. Wraps onto more lines when the pane is
+/// narrow.
 class SettingsSegment<T> extends StatelessWidget {
   const SettingsSegment({
     required this.label,
@@ -141,8 +146,10 @@ class SettingsSegment<T> extends StatelessWidget {
     required this.selected,
     required this.labelOf,
     required this.onChanged,
+    this.sublabelOf,
     this.disabled = const {},
     this.disabledReason,
+    this.note,
     super.key,
   });
 
@@ -151,14 +158,17 @@ class SettingsSegment<T> extends StatelessWidget {
   final T selected;
   final String Function(T value) labelOf;
   final ValueChanged<T>? onChanged;
+  final String? Function(T value)? sublabelOf;
   final Set<T> disabled;
   final String? disabledReason;
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final text = context.textStyles;
     final reason = disabledReason;
+    final notes = [if (disabled.isNotEmpty && reason != null) reason, ?note];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -180,6 +190,7 @@ class SettingsSegment<T> extends StatelessWidget {
                 for (final value in values)
                   _SegmentOption(
                     label: labelOf(value),
+                    sublabel: sublabelOf?.call(value),
                     selected: value == selected,
                     onTap: onChanged == null || disabled.contains(value)
                         ? null
@@ -189,10 +200,10 @@ class SettingsSegment<T> extends StatelessWidget {
             ),
           ),
         ),
-        if (disabled.isNotEmpty && reason != null) ...[
+        for (final line in notes) ...[
           const SizedBox(height: AppSpacing.xs),
           Text(
-            reason,
+            line,
             style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -204,17 +215,28 @@ class SettingsSegment<T> extends StatelessWidget {
 }
 
 class _SegmentOption extends StatelessWidget {
-  const _SegmentOption({required this.label, required this.selected, required this.onTap});
+  const _SegmentOption({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.sublabel,
+  });
 
   final String label;
+  final String? sublabel;
   final bool selected;
+
+  /// `null` when this option, or the whole segment, can't be picked: it is
+  /// dimmed even when selected, so a locked segment never looks live.
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final enabled = onTap != null || selected;
+    final text = context.textStyles;
+    final enabled = onTap != null;
     final foreground = selected ? colors.onPrimary : colors.onSurfaceVariant;
+    final sublabel = this.sublabel;
     return Semantics(
       button: true,
       selected: selected,
@@ -237,14 +259,27 @@ class _SegmentOption extends StatelessWidget {
                 widthFactor: 1,
                 child: Opacity(
                   opacity: enabled ? 1 : 0.45,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.textStyles.labelLarge?.copyWith(
-                      color: foreground,
-                      fontWeight: selected ? FontWeight.w600 : null,
-                    ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.labelLarge?.copyWith(
+                          color: foreground,
+                          fontWeight: selected ? FontWeight.w600 : null,
+                        ),
+                      ),
+                      if (sublabel != null)
+                        Text(
+                          sublabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.labelSmall?.copyWith(color: foreground),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -254,6 +289,51 @@ class _SegmentOption extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Lays settings out in two columns on wide panes (mockups 17, 18: the
+/// segment pairs and the `.set` row grid) and one column on narrow ones.
+/// Decided from the pane's own width, not the screen's.
+class SettingsColumns extends StatelessWidget {
+  const SettingsColumns({required this.children, super.key});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      const gap = AppSpacing.md;
+      if (constraints.maxWidth < Breakpoints.medium) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, child) in children.indexed) ...[
+              if (i > 0) const SizedBox(height: gap),
+              child,
+            ],
+          ],
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < children.length; i += 2) ...[
+            if (i > 0) const SizedBox(height: gap),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: children[i]),
+                  const SizedBox(width: gap),
+                  Expanded(child: i + 1 < children.length ? children[i + 1] : const SizedBox()),
+                ],
+              ),
+            ),
+          ],
+        ],
+      );
+    },
+  );
 }
 
 /// Small uppercase section label (mockup `.label`).

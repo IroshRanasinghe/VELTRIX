@@ -1,15 +1,19 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:veltrix/core/constants/storage_keys.dart';
 import 'package:veltrix/core/errors/exceptions.dart';
 import 'package:veltrix/core/errors/failures.dart';
+import 'package:veltrix/core/platform/platform_capabilities.dart';
 import 'package:veltrix/core/storage/shared_preferences_key_value_store.dart';
 import 'package:veltrix/core/utils/result.dart';
 import 'package:veltrix/features/settings/data/datasources/settings_local_data_source.dart';
 import 'package:veltrix/features/settings/data/repositories/settings_repository_impl.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
+import 'package:veltrix/features/settings/presentation/bloc/general_settings_cubit.dart';
 import 'package:veltrix/features/settings/presentation/bloc/theme_cubit.dart';
+import 'package:veltrix/features/settings/presentation/bloc/ui_preferences_cubit.dart';
 import 'package:veltrix/shared/models/dashboard_layout.dart';
 import 'package:veltrix/shared/models/theme_options.dart';
 
@@ -176,13 +180,40 @@ void main() {
     });
 
     blocTest<ThemeCubit, ThemePreferences>(
-      'setMode emits and persists',
+      'setDayNight emits and persists',
       build: () => ThemeCubit(repository),
       act: (cubit) => cubit.setDayNight(DayNightMode.alwaysDay),
       expect: () => [const ThemePreferences(dayNight: DayNightMode.alwaysDay)],
       verify: (_) => verify(
         () => repository.saveTheme(const ThemePreferences(dayNight: DayNightMode.alwaysDay)),
       ).called(1),
+    );
+
+    blocTest<ThemeCubit, ThemePreferences>(
+      'setMode emits and persists',
+      build: () => ThemeCubit(repository),
+      act: (cubit) => cubit.setMode(AppThemeMode.dark),
+      expect: () => [const ThemePreferences(mode: AppThemeMode.dark)],
+      verify: (_) => verify(
+        () => repository.saveTheme(const ThemePreferences(mode: AppThemeMode.dark)),
+      ).called(1),
+    );
+
+    blocTest<ThemeCubit, ThemePreferences>(
+      'setMatchVehicle emits and persists',
+      build: () => ThemeCubit(repository),
+      act: (cubit) => cubit.setMatchVehicle(true),
+      expect: () => [const ThemePreferences(matchVehicle: true)],
+      verify: (_) =>
+          verify(() => repository.saveTheme(const ThemePreferences(matchVehicle: true))).called(1),
+    );
+
+    blocTest<ThemeCubit, ThemePreferences>(
+      'setAccent turns match my car off',
+      build: () => ThemeCubit(repository),
+      seed: () => const ThemePreferences(matchVehicle: true),
+      act: (cubit) => cubit.setAccent(AccentColorOption.red),
+      expect: () => [const ThemePreferences(accent: AccentColorOption.red)],
     );
 
     blocTest<ThemeCubit, ThemePreferences>(
@@ -217,5 +248,83 @@ void main() {
       expect(result.isSuccess, isFalse);
       expect(cubit.state.dayNight, DayNightMode.alwaysDay);
     });
+  });
+
+  group('UiPreferencesCubit', () {
+    late MockSettingsRepository repository;
+
+    setUp(() {
+      repository = MockSettingsRepository();
+      when(() => repository.saveUi(any())).thenAnswer((_) async => const Success(null));
+    });
+
+    UiPreferencesCubit build({TargetPlatform platform = TargetPlatform.android}) =>
+        UiPreferencesCubit(repository, PlatformCapabilities(platform: platform));
+
+    blocTest<UiPreferencesCubit, UiPreferences>(
+      'setters emit and persist',
+      build: build,
+      act: (cubit) async {
+        await cubit.setMotion(MotionLevel.off);
+        await cubit.setDensity(DisplayDensity.compact);
+        await cubit.setFullScreen(false);
+      },
+      expect: () => const [
+        UiPreferences(motion: MotionLevel.off),
+        UiPreferences(motion: MotionLevel.off, density: DisplayDensity.compact),
+        UiPreferences(motion: MotionLevel.off, density: DisplayDensity.compact, fullScreen: false),
+      ],
+      verify: (_) => verify(() => repository.saveUi(any())).called(3),
+    );
+
+    blocTest<UiPreferencesCubit, UiPreferences>(
+      'apply does not persist; unchanged value is a no-op',
+      build: build,
+      act: (cubit) async {
+        cubit.apply(const UiPreferences(motion: MotionLevel.reduced));
+        await cubit.setMotion(MotionLevel.reduced);
+      },
+      expect: () => const [UiPreferences(motion: MotionLevel.reduced)],
+      verify: (_) => verifyNever(() => repository.saveUi(any())),
+    );
+
+    test('system bars can be hidden only on Android and iOS', () {
+      expect(build().canHideSystemBars, isTrue);
+      expect(build(platform: TargetPlatform.iOS).canHideSystemBars, isTrue);
+      expect(build(platform: TargetPlatform.macOS).canHideSystemBars, isFalse);
+      expect(build(platform: TargetPlatform.windows).canHideSystemBars, isFalse);
+      expect(build(platform: TargetPlatform.linux).canHideSystemBars, isFalse);
+    });
+  });
+
+  group('GeneralSettingsCubit', () {
+    late MockSettingsRepository repository;
+
+    setUp(() {
+      repository = MockSettingsRepository();
+      when(() => repository.saveGeneral(any())).thenAnswer((_) async => const Success(null));
+    });
+
+    blocTest<GeneralSettingsCubit, GeneralSettings>(
+      'setters emit and persist',
+      build: () => GeneralSettingsCubit(repository),
+      act: (cubit) async {
+        await cubit.setUnits(UnitSystem.imperial);
+        await cubit.setSpeedSource(SpeedSource.gps);
+      },
+      expect: () => const [
+        GeneralSettings(units: UnitSystem.imperial),
+        GeneralSettings(units: UnitSystem.imperial, speedSource: SpeedSource.gps),
+      ],
+      verify: (_) => verify(() => repository.saveGeneral(any())).called(2),
+    );
+
+    blocTest<GeneralSettingsCubit, GeneralSettings>(
+      'apply does not persist',
+      build: () => GeneralSettingsCubit(repository),
+      act: (cubit) => cubit.apply(const GeneralSettings(units: UnitSystem.imperial)),
+      expect: () => const [GeneralSettings(units: UnitSystem.imperial)],
+      verify: (_) => verifyNever(() => repository.saveGeneral(any())),
+    );
   });
 }

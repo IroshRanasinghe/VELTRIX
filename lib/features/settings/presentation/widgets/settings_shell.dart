@@ -7,6 +7,8 @@ import '../../../../app/theme/app_tokens.dart';
 import '../../../../app/theme/app_typography.dart';
 import '../../../../core/driving/driving_state_cubit.dart';
 import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/responsive/breakpoints.dart';
+import '../../../../core/responsive/screen_info.dart';
 import '../settings_routes.dart';
 
 /// The Settings frame (spec §5.4, mockups 17–24): a 64 dp header, then
@@ -26,11 +28,13 @@ class SettingsShell extends StatelessWidget {
   /// The group list's width on wide layouts (mockup: 270 dp).
   static const double groupListWidth = 270;
 
-  /// Narrower than this, or taller than wide, is the portrait flow.
-  static const double _minWideWidth = 600;
-
-  static bool isWide(BoxConstraints constraints) =>
-      constraints.maxWidth > constraints.maxHeight && constraints.maxWidth >= _minWideWidth;
+  /// Landscape and at least the medium width class (the rail layouts);
+  /// anything else is the portrait flow. Shares the [ScreenInfo] rules with
+  /// the rest of the app.
+  static bool isWide(BoxConstraints constraints) {
+    final screen = ScreenInfo(size: constraints.biggest);
+    return screen.isLandscape && screen.isAtLeast(WindowSizeClass.medium);
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(

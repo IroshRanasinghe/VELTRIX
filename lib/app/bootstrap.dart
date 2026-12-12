@@ -10,7 +10,9 @@ import '../core/driving/driving_state_cubit.dart';
 import '../core/utils/app_logger.dart';
 import '../features/media/domain/services/listening_history_recorder.dart';
 import '../features/settings/presentation/bloc/day_night_cubit.dart';
+import '../features/settings/presentation/bloc/general_settings_cubit.dart';
 import '../features/settings/presentation/bloc/theme_cubit.dart';
+import '../features/settings/presentation/bloc/ui_preferences_cubit.dart';
 import '../features/vehicle/presentation/bloc/my_vehicle_cubit.dart';
 import 'app.dart';
 import 'app_bloc_observer.dart';
@@ -70,6 +72,8 @@ Future<void> bootstrap() async {
       child: VeltrixApp(
         router: getIt<AppRouter>().config,
         themeCubit: getIt<ThemeCubit>(),
+        uiPreferencesCubit: getIt<UiPreferencesCubit>(),
+        generalSettingsCubit: getIt<GeneralSettingsCubit>(),
         dayNightCubit: dayNightCubit,
         myVehicleCubit: myVehicleCubit,
         drivingStateCubit: drivingStateCubit,

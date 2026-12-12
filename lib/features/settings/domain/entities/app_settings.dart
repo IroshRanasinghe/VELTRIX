@@ -82,7 +82,9 @@ abstract class UiPreferences with _$UiPreferences {
 
   const UiPreferences._();
 
-  /// True when animation should be cut back, from the new level or the legacy flag.
+  /// True when animation should be cut back: [MotionLevel.reduced] or
+  /// [MotionLevel.off]. The legacy `reduceMotion` flag is migrated into
+  /// [motion] on load and is not read here.
   bool get reducesMotion => motion != MotionLevel.full;
 
   factory UiPreferences.fromJson(Map<String, Object?> json) => _$UiPreferencesFromJson(json);

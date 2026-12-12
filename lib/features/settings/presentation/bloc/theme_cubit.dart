@@ -32,8 +32,13 @@ class ThemeCubit extends Cubit<ThemePreferences> {
   Future<Result<void>> setDayNight(DayNightMode dayNight) =>
       _update(state.copyWith(dayNight: dayNight));
 
+  /// "Match my car": the accent follows the saved vehicle's paint.
+  Future<Result<void>> setMatchVehicle(bool matchVehicle) =>
+      _update(state.copyWith(matchVehicle: matchVehicle));
+
+  /// Picks a fixed accent, which turns "Match my car" off.
   Future<Result<void>> setAccent(AccentColorOption accent) =>
-      _update(state.copyWith(accent: accent));
+      _update(state.copyWith(accent: accent, matchVehicle: false));
 
   /// Applies immediately for responsive UI, then persists. A failed write
   /// keeps the in-memory change and is returned for the caller to surface.

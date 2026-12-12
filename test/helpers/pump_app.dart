@@ -22,7 +22,9 @@ import 'package:veltrix/features/media/presentation/bloc/media_player_cubit.dart
 import 'package:veltrix/features/media/presentation/bloc/volume_cubit.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/bloc/day_night_cubit.dart';
+import 'package:veltrix/features/settings/presentation/bloc/general_settings_cubit.dart';
 import 'package:veltrix/features/settings/presentation/bloc/theme_cubit.dart';
+import 'package:veltrix/features/settings/presentation/bloc/ui_preferences_cubit.dart';
 import 'package:veltrix/features/startup/presentation/bloc/startup_cubit.dart';
 import 'package:veltrix/features/vehicle/presentation/bloc/garage_cubit.dart';
 import 'package:veltrix/features/vehicle/presentation/bloc/my_vehicle_cubit.dart';
@@ -54,6 +56,9 @@ class TestApp {
     /// the clock fallback and at the default test fix (Colombo), so page
     /// tests render the night style whatever the machine's time zone.
     DateTime Function()? now,
+
+    /// The host platform. Android by default (the main target).
+    PlatformCapabilities platform = const PlatformCapabilities(platform: TargetPlatform.android),
   }) : repository = MockSettingsRepository(),
        locationRepository = FakeLocationRepository(current: location),
        weatherRepository = weather ?? FakeWeatherRepository(),
@@ -71,11 +76,15 @@ class TestApp {
     when(() => repository.saveTheme(any())).thenAnswer((_) async => const Success(null));
     when(() => repository.saveDashboard(any())).thenAnswer((_) async => const Success(null));
     when(() => repository.saveFavoriteApps(any())).thenAnswer((_) async => const Success(null));
+    when(() => repository.saveUi(any())).thenAnswer((_) async => const Success(null));
+    when(() => repository.saveGeneral(any())).thenAnswer((_) async => const Success(null));
     themeCubit = ThemeCubit(repository);
+    uiPreferencesCubit = UiPreferencesCubit(repository, platform);
+    generalSettingsCubit = GeneralSettingsCubit(repository);
     dayNightCubit = DayNightCubit(
       themeCubit,
       locationRepository,
-      const PlatformCapabilities(platform: TargetPlatform.android),
+      platform,
       now: now ?? () => DateTime.utc(2026, 12, 12, 20),
     );
     drivingStateCubit = DrivingStateCubit(locationRepository);
@@ -122,6 +131,8 @@ class TestApp {
   final FakeVehicleProfileRepository vehicleProfileRepository;
   final FakeVehiclePhotoRepository vehiclePhotoRepository;
   late final ThemeCubit themeCubit;
+  late final UiPreferencesCubit uiPreferencesCubit;
+  late final GeneralSettingsCubit generalSettingsCubit;
   late final DayNightCubit dayNightCubit;
 
   /// App-wide, as in bootstrap: Home reads this instance.
@@ -140,6 +151,8 @@ class TestApp {
     // same, so a stored style (e.g. Always day) really renders.
     if (initialLocation != null && initialLocation != AppRoutes.startup) {
       themeCubit.apply(stored.theme);
+      uiPreferencesCubit.apply(stored.ui);
+      generalSettingsCubit.apply(stored.general);
     }
     unawaited(dayNightCubit.start());
     unawaited(myVehicleCubit.start());
@@ -149,10 +162,18 @@ class TestApp {
         // Keyed per TestApp: re-pumping another TestApp in the same test
         // disposes (and closes) this one instead of updating it in place.
         key: ObjectKey(this),
-        cubits: [dayNightCubit, myVehicleCubit, drivingStateCubit],
+        cubits: [
+          dayNightCubit,
+          myVehicleCubit,
+          drivingStateCubit,
+          uiPreferencesCubit,
+          generalSettingsCubit,
+        ],
         child: VeltrixApp(
           router: router,
           themeCubit: themeCubit,
+          uiPreferencesCubit: uiPreferencesCubit,
+          generalSettingsCubit: generalSettingsCubit,
           dayNightCubit: dayNightCubit,
           myVehicleCubit: myVehicleCubit,
           drivingStateCubit: drivingStateCubit,
@@ -162,6 +183,22 @@ class TestApp {
     await tester.pumpAndSettle();
     return router;
   }
+}
+
+/// Feeds a 15 m/s (54 km/h) fix so the app-wide [DrivingStateCubit] reports
+/// moving.
+Future<void> startMoving(WidgetTester tester, TestApp app) async {
+  app.locationRepository.emit(
+    LocationFix(
+      latitude: 6.9,
+      longitude: 79.8,
+      timestamp: DateTime.utc(2026, 12, 12),
+      speedMps: 15,
+    ),
+  );
+  await tester.pump();
+  await tester.pump();
+  expect(app.drivingStateCubit.state.moving, isTrue);
 }
 
 /// Closes the app-wide cubits when the test's widget tree is torn down, so

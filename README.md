@@ -84,7 +84,7 @@ lib/
 │   └── widgets/                  PlaceholderPage, ScreenInfoPanel
 └── features/
     ├── startup/                  initialization screen + StartupCubit
-    ├── settings/                 preferences (data/domain/presentation), ThemeCubit, two-pane settings
+    ├── settings/                 preferences (data/domain/presentation), ThemeCubit, UiPreferencesCubit, GeneralSettingsCubit, two-pane settings
                                   (`/settings/<group>`: appearance, driving, my-vehicle, about)
     ├── dashboard/                Home Dashboard (see below)
     ├── media/                    Media Center (see below)
@@ -288,6 +288,9 @@ flutter test --coverage
 | Listening history (10 s rule, skips, several apps), history storage, player/volume/library cubits | `test/features/media/media_state_test.dart` |
 | Routing | `test/app/router/app_router_test.dart` |
 | Settings shell: wide two-pane vs portrait push, URL follows the group, moving banner, every screen × Midnight/Graphite/Daylight, 1.3× text | `test/features/settings/settings_page_test.dart` |
+| Appearance pane: day/night (honest Follow car / clock notes), night style, Match my car (neutral paint → Ion), full screen; locked while moving; fit matrix | `test/features/settings/appearance_pane_test.dart` |
+| Driving pane: units, speed source (Car computer disabled: needs OBD-II), density, motion (Reduced/Off disable animations); persistence; locked while moving; fit matrix | `test/features/settings/driving_pane_test.dart` |
+| Settings row widgets: switch row, segment (sublabels, disabled reason, locked dimming), status pill tones | `test/features/settings/settings_rows_test.dart` |
 | Theme configuration | `test/app/theme/app_theme_test.dart` |
 | Day/night (solar calculator, polar day/night, location loss, clock fallback, Follow car) and the Match-my-car accent | `test/features/settings/day_night_test.dart`; app-level theme wiring in `test/app/app_test.dart` |
 | Responsive utilities | `test/core/responsive/responsive_test.dart` |

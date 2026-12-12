@@ -92,8 +92,12 @@ import 'package:veltrix/features/settings/domain/repositories/settings_repositor
     as _i939;
 import 'package:veltrix/features/settings/presentation/bloc/day_night_cubit.dart'
     as _i358;
+import 'package:veltrix/features/settings/presentation/bloc/general_settings_cubit.dart'
+    as _i769;
 import 'package:veltrix/features/settings/presentation/bloc/theme_cubit.dart'
     as _i66;
+import 'package:veltrix/features/settings/presentation/bloc/ui_preferences_cubit.dart'
+    as _i324;
 import 'package:veltrix/features/startup/presentation/bloc/startup_cubit.dart'
     as _i304;
 import 'package:veltrix/features/vehicle/data/repositories/asset_vehicle_catalogue_repository.dart'
@@ -280,8 +284,17 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i173.VehiclePhotoRepository>(),
       ),
     );
+    gh.lazySingleton<_i769.GeneralSettingsCubit>(
+      () => _i769.GeneralSettingsCubit(gh<_i939.SettingsRepository>()),
+    );
     gh.lazySingleton<_i66.ThemeCubit>(
       () => _i66.ThemeCubit(gh<_i939.SettingsRepository>()),
+    );
+    gh.lazySingleton<_i324.UiPreferencesCubit>(
+      () => _i324.UiPreferencesCubit(
+        gh<_i939.SettingsRepository>(),
+        gh<_i488.PlatformCapabilities>(),
+      ),
     );
     gh.lazySingleton<_i525.ApiClient>(
       () => _i525.ApiClient(gh<_i361.Dio>(), gh<_i991.AppConfig>()),

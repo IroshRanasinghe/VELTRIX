@@ -43,6 +43,10 @@ class PlatformCapabilities {
   /// once a unit-specific source exists.
   bool get canReadCarIllumination => false;
 
+  /// Full screen can hide the status and navigation bars
+  /// (`SystemChrome.setEnabledSystemUIMode`). Desktop windows have none.
+  bool get canHideSystemBars => isMobile;
+
   /// Orientation locking is meaningful only on mobile/head-unit hardware.
   bool get supportsOrientationLock => isMobile;
 }

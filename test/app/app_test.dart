@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:veltrix/app/router/app_routes.dart';
 import 'package:veltrix/app/theme/app_colors.dart';
 import 'package:veltrix/core/di/injection.dart';
+import 'package:veltrix/core/platform/platform_capabilities.dart';
 import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
 import 'package:veltrix/features/dashboard/presentation/pages/home_dashboard_page.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
@@ -129,6 +131,53 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(_activeTheme(tester).colorScheme.primary, const Color(red));
+    });
+  });
+
+  group('Full screen', () {
+    List<Object?> recordSystemUiModes(WidgetTester tester) {
+      final modes = <Object?>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (
+        call,
+      ) async {
+        if (call.method == 'SystemChrome.setEnabledSystemUIMode') modes.add(call.arguments);
+        return null;
+      });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      return modes;
+    }
+
+    testWidgets('on Android it hides the system bars, and shows them when turned off', (
+      tester,
+    ) async {
+      final modes = recordSystemUiModes(tester);
+      final app = TestApp();
+      await app.pump(tester, initialLocation: AppRoutes.settings);
+      expect(modes.last, SystemUiMode.immersiveSticky.toString());
+
+      await app.uiPreferencesCubit.setFullScreen(false);
+      await tester.pumpAndSettle();
+      expect(modes.last, SystemUiMode.edgeToEdge.toString());
+    });
+
+    testWidgets('a stored off value shows the system bars after startup', (tester) async {
+      final modes = recordSystemUiModes(tester);
+      await TestApp(stored: const AppSettings(ui: UiPreferences(fullScreen: false))).pump(tester);
+      expect(modes.last, SystemUiMode.edgeToEdge.toString());
+    });
+
+    testWidgets('desktop never touches the system UI mode', (tester) async {
+      final modes = recordSystemUiModes(tester);
+      final app = TestApp(platform: const PlatformCapabilities(platform: TargetPlatform.macOS));
+      await app.pump(tester, initialLocation: AppRoutes.settings);
+      await app.uiPreferencesCubit.setFullScreen(false);
+      await tester.pumpAndSettle();
+      expect(modes, isEmpty);
     });
   });
 

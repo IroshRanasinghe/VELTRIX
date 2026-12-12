@@ -7,7 +7,9 @@ import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/responsive/responsive_layout.dart';
 import '../../../../shared/components/veltrix_wordmark.dart';
+import '../../../settings/presentation/bloc/general_settings_cubit.dart';
 import '../../../settings/presentation/bloc/theme_cubit.dart';
+import '../../../settings/presentation/bloc/ui_preferences_cubit.dart';
 import '../bloc/startup_cubit.dart';
 
 /// Initial loading route. Applies persisted preferences, then hands over to
@@ -31,6 +33,8 @@ class StartupView extends StatelessWidget {
         listener: (context, state) {
           if (state is StartupReady) {
             context.read<ThemeCubit>().apply(state.settings.theme);
+            context.read<UiPreferencesCubit>().apply(state.settings.ui);
+            context.read<GeneralSettingsCubit>().apply(state.settings.general);
             context.go(AppRoutes.home);
           }
         },
