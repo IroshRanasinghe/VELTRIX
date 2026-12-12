@@ -9,6 +9,7 @@ import '../../bloc/telemetry_cubit.dart';
 import '../../bloc/weather_cubit.dart';
 import '../../formatting/dashboard_format.dart';
 import '../dashboard_panel.dart';
+import '../weather_presentation.dart';
 
 class WeatherCard extends StatelessWidget {
   const WeatherCard({required this.units, super.key});
@@ -28,7 +29,7 @@ class WeatherCard extends StatelessWidget {
       semanticLabel: report == null
           ? 'Weather'
           : 'Weather ${DashboardFormat.temperature(report.temperatureC, units)}, '
-                '${_conditionLabel(report.condition)}',
+                '${weatherConditionLabel(report.condition)}',
       child: LayoutBuilder(
         builder: (context, constraints) => AnimatedSwitcher(
           duration: AppDurations.medium,
@@ -108,7 +109,7 @@ class _Report extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = context.textStyles;
-    final (icon, color) = _iconFor(report, context);
+    final (icon, color) = weatherIcon(report, context);
     final temperature = FittedValue(
       DashboardFormat.temperature(report.temperatureC, units),
       style: text.displayLarge?.copyWith(fontSize: 120, fontWeight: FontWeight.w200, height: 1),
@@ -118,7 +119,7 @@ class _Report extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          _conditionLabel(report.condition),
+          weatherConditionLabel(report.condition),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: text.titleMedium,
@@ -156,7 +157,7 @@ class _Report extends StatelessWidget {
               ],
             ),
           ),
-          TileCaption(_conditionLabel(report.condition)),
+          TileCaption(weatherConditionLabel(report.condition)),
         ],
       );
     }
@@ -216,35 +217,4 @@ class _Details extends StatelessWidget {
       ],
     );
   }
-}
-
-String _conditionLabel(WeatherCondition condition) => switch (condition) {
-  WeatherCondition.clear => 'Clear',
-  WeatherCondition.partlyCloudy => 'Partly cloudy',
-  WeatherCondition.cloudy => 'Cloudy',
-  WeatherCondition.fog => 'Fog',
-  WeatherCondition.drizzle => 'Drizzle',
-  WeatherCondition.rain => 'Rain',
-  WeatherCondition.freezingRain => 'Freezing rain',
-  WeatherCondition.snow => 'Snow',
-  WeatherCondition.thunderstorm => 'Thunderstorm',
-  WeatherCondition.unknown => '—',
-};
-
-(IconData, Color) _iconFor(WeatherReport report, BuildContext context) {
-  final semantic = context.semanticColors;
-  return switch (report.condition) {
-    WeatherCondition.clear when report.isDay => (Icons.wb_sunny_rounded, semantic.warning),
-    WeatherCondition.clear => (Icons.nightlight_round, semantic.info),
-    WeatherCondition.partlyCloudy when report.isDay => (Icons.wb_cloudy_rounded, semantic.warning),
-    WeatherCondition.partlyCloudy => (Icons.nights_stay_rounded, semantic.info),
-    WeatherCondition.cloudy => (Icons.cloud_rounded, context.colors.onSurfaceVariant),
-    WeatherCondition.fog => (Icons.foggy, context.colors.onSurfaceVariant),
-    WeatherCondition.drizzle => (Icons.grain_rounded, semantic.info),
-    WeatherCondition.rain => (Icons.water_drop_rounded, semantic.info),
-    WeatherCondition.freezingRain => (Icons.ac_unit_rounded, semantic.info),
-    WeatherCondition.snow => (Icons.ac_unit_rounded, context.colors.onSurface),
-    WeatherCondition.thunderstorm => (Icons.thunderstorm_rounded, semantic.warning),
-    WeatherCondition.unknown => (Icons.cloud_rounded, context.colors.onSurfaceVariant),
-  };
 }

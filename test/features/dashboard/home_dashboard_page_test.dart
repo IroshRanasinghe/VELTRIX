@@ -4,13 +4,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:veltrix/app/router/app_routes.dart';
 import 'package:veltrix/core/di/injection.dart';
+import 'package:veltrix/core/responsive/screen_info.dart';
 import 'package:veltrix/core/utils/result.dart';
 import 'package:veltrix/features/dashboard/domain/entities/dashboard_catalog.dart';
 import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
 import 'package:veltrix/features/dashboard/domain/entities/power_status.dart';
 import 'package:veltrix/features/dashboard/presentation/bloc/dashboard_cubit.dart';
+import 'package:veltrix/features/dashboard/presentation/layout/home_layout.dart';
 import 'package:veltrix/features/dashboard/presentation/pages/home_dashboard_page.dart';
-import 'package:veltrix/features/dashboard/presentation/widgets/cards/compass_card.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/cards/weather_card.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/dashboard_tile.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/hero/destination_bar.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/launcher_navigation.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/tile_area.dart';
 import 'package:veltrix/features/media/domain/entities/media_session.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/shared/models/dashboard_layout.dart';
@@ -45,9 +51,9 @@ void setScreen(WidgetTester tester, Size size) {
   addTearDown(tester.view.reset);
 }
 
-/// Every widget at the [variant]-th of its allowed sizes.
+/// Every tile kind at the [variant]-th of its allowed sizes.
 List<DashboardWidgetPlacement> layoutVariant(int variant) => [
-  for (final kind in DashboardWidgetKind.values)
+  for (final kind in DashboardCatalog.tileKinds)
     DashboardWidgetPlacement(
       kind: kind,
       size: DashboardCatalog.sizesOf(kind)[variant % DashboardCatalog.sizesOf(kind).length],
@@ -70,23 +76,60 @@ Future<void> drive(WidgetTester tester, TestApp app) async {
 DashboardCubit dashboardCubit(WidgetTester tester) =>
     tester.element(find.byType(HomeDashboardView)).read<DashboardCubit>();
 
-/// Layout on screen in the customization tests (1280x720 → 6 columns).
+/// Tile layout on screen (the tile area is a 2-column grid).
 List<DashboardWidgetPlacement> displayed(WidgetTester tester) =>
-    dashboardCubit(tester).state.placementsFor(6);
+    dashboardCubit(tester).state.placementsFor(2);
 
 void main() {
   tearDown(getIt.reset);
 
+  group('layout selection', () {
+    HomeLayout layoutFor(Size size) => HomeLayout.of(ScreenInfo(size: size));
+
+    test('each screen class gets its own composition', () {
+      expect(layoutFor(const Size(390, 844)), HomeLayout.phone);
+      expect(layoutFor(const Size(768, 1024)), HomeLayout.tabletPortrait);
+      expect(layoutFor(const Size(844, 390)), HomeLayout.compactLandscape);
+      expect(layoutFor(const Size(1280, 480)), HomeLayout.compactLandscape);
+      expect(layoutFor(const Size(800, 480)), HomeLayout.compactLandscape);
+      expect(layoutFor(const Size(1024, 600)), HomeLayout.wide);
+      expect(layoutFor(const Size(1920, 720)), HomeLayout.wide);
+      expect(layoutFor(const Size(1024, 768)), HomeLayout.wide);
+      expect(layoutFor(const Size(2560, 1440)), HomeLayout.wide);
+    });
+
+    testWidgets('landscape uses the rail, portrait the bottom bar', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      await TestApp().pump(tester);
+      expect(find.byType(LauncherRail), findsOneWidget);
+      expect(find.byType(LauncherBottomBar), findsNothing);
+
+      await getIt.reset();
+      setScreen(tester, const Size(390, 844));
+      await TestApp().pump(tester);
+      expect(find.byType(LauncherBottomBar), findsOneWidget);
+      expect(find.byType(LauncherRail), findsNothing);
+    });
+
+    testWidgets('short head units show tiles as a chip strip', (tester) async {
+      setScreen(tester, const Size(1280, 480));
+      await liveDataApp().pump(tester);
+      expect(find.byType(TileChipStrip), findsOneWidget);
+      expect(find.byType(TileArea), findsNothing);
+      expect(find.text('82%'), findsOneWidget); // battery chip
+    });
+  });
+
   group('renders without overflow', () {
     for (final MapEntry(key: name, value: size) in screens.entries) {
-      testWidgets('$name · default layout, waiting for data', (tester) async {
+      testWidgets('$name · waiting for data, location denied', (tester) async {
         setScreen(tester, size);
         await TestApp(location: LocationAvailability.denied).pump(tester);
         expect(find.byType(HomeDashboardPage), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('$name · every widget at every size, live data', (tester) async {
+      testWidgets('$name · every tile at every size, live data', (tester) async {
         setScreen(tester, size);
         for (var variant = 0; variant < 4; variant++) {
           await getIt.reset();
@@ -97,6 +140,14 @@ void main() {
           await drive(tester, app);
           expect(tester.takeException(), isNull, reason: 'layout variant $variant');
         }
+      });
+
+      testWidgets('$name · edit mode', (tester) async {
+        setScreen(tester, size);
+        await liveDataApp().pump(tester);
+        dashboardCubit(tester).setEditing(editing: true);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
       });
     }
 
@@ -112,72 +163,57 @@ void main() {
       await app.pump(tester);
       await drive(tester, app);
       expect(find.text('56'), findsOneWidget); // 25 m/s in mph
-      expect(find.text('85°'), findsOneWidget); // 29.4 °C in °F
+      expect(find.text('mph'), findsOneWidget);
+      expect(find.text('85°'), findsWidgets); // 29.4 °C in °F
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('large text (1.3x) on a short head unit', (tester) async {
-      setScreen(tester, const Size(1024, 600));
-      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final app = liveDataApp();
-      await app.pump(tester);
-      await drive(tester, app);
-      expect(tester.takeException(), isNull);
-    });
+    for (final size in const [Size(1024, 600), Size(1280, 480), Size(390, 844)]) {
+      testWidgets('large text (1.3x) at $size', (tester) async {
+        setScreen(tester, size);
+        tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final app = liveDataApp();
+        await app.pump(tester);
+        await drive(tester, app);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
-  group('real data', () {
-    testWidgets('speed, heading, weather and battery appear once data flows', (tester) async {
+  group('real data only', () {
+    testWidgets('speed, heading, trip, weather, battery and media appear once data flows', (
+      tester,
+    ) async {
       setScreen(tester, const Size(1280, 720));
       final app = liveDataApp();
       await app.pump(tester);
 
-      expect(find.text('Searching for GPS…'), findsWidgets);
-      await drive(tester, app);
+      // Before a fix: no number, and the reason.
+      expect(find.text('—'), findsWidgets);
+      expect(find.text('Searching for GPS…'), findsOneWidget);
+      expect(find.text('90'), findsNothing);
 
+      await drive(tester, app);
       expect(find.text('90'), findsOneWidget); // 25 m/s = 90 km/h
-      expect(find.text('090°'), findsOneWidget);
+      expect(find.text('km/h'), findsOneWidget);
       expect(find.text('E'), findsOneWidget);
-      expect(find.text('29°'), findsOneWidget);
+      expect(find.text('090°'), findsOneWidget);
+      expect(find.text('0.0 km'), findsOneWidget); // first fix adds no distance
+      expect(find.text('29°'), findsWidgets);
+      expect(find.text('Partly cloudy'), findsWidgets);
       expect(find.text('82%'), findsOneWidget);
       expect(find.text('Midnight Drive (Extended Mix)'), findsOneWidget);
+      expect(find.text('Searching for GPS…'), findsNothing);
       expect(app.weatherRepository.requests, hasLength(1));
     });
 
-    testWidgets('vehicle voltage replaces device battery when available', (tester) async {
+    testWidgets('no demo badge without demo data', (tester) async {
       setScreen(tester, const Size(1280, 720));
-      await TestApp(
-        power: FakePowerRepository(
-          device: const DeviceBattery(levelPercent: 50, charging: false),
-          voltage: 12.1,
-        ),
-      ).pump(tester);
-      expect(find.text('12.1 V'), findsOneWidget);
-      expect(find.text('Vehicle battery low'), findsOneWidget);
-      expect(find.text('50%'), findsNothing);
-    });
-
-    testWidgets('mini player controls reach the media session', (tester) async {
-      setScreen(tester, const Size(1280, 720));
-      final media = FakeMediaSessionRepository(samplePlaying);
-      await TestApp(
-        stored: const AppSettings(
-          dashboard: DashboardPreferences(
-            layout: [
-              DashboardWidgetPlacement(
-                kind: DashboardWidgetKind.media,
-                size: DashboardWidgetSize.large,
-              ),
-            ],
-          ),
-        ),
-        media: media,
-      ).pump(tester);
-      await tester.tap(find.byTooltip('Pause'));
-      await tester.tap(find.byTooltip('Next'));
-      expect(media.commands.map((c) => c.$2), [MediaCommand.pause, MediaCommand.next]);
-      expect(media.commands.first.$1, sampleSession.id);
+      final app = liveDataApp();
+      await app.pump(tester);
+      await drive(tester, app);
+      expect(find.text('DEMO DATA'), findsNothing);
     });
 
     testWidgets('denied location explains itself and asks again on tap', (tester) async {
@@ -186,12 +222,71 @@ void main() {
       await app.pump(tester);
       final requestsAtStart = app.locationRepository.requestCount;
 
-      expect(find.text('Tap to allow location'), findsWidgets);
-      await tester.tap(find.text('Tap to allow location').first);
+      expect(find.text('Tap to allow location'), findsOneWidget);
+      expect(find.text('Weather needs location'), findsOneWidget);
+      await tester.tap(find.text('Tap to allow location'));
       await tester.pumpAndSettle();
       expect(app.locationRepository.requestCount, requestsAtStart + 1);
     });
 
+    testWidgets('the vehicle is labelled as a generic illustration', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final router = await TestApp().pump(tester);
+      expect(find.text('Not set up'), findsOneWidget);
+      expect(find.textContaining('GENERIC ILLUSTRATION'), findsOneWidget);
+      await tester.tap(find.text('Not set up'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, FeatureDestination.vehicle.path);
+    });
+
+    testWidgets('saved destinations say they are not set and show no ETA', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      await TestApp().pump(tester);
+      expect(find.text('Not set'), findsNWidgets(2));
+      // No ETA anywhere in the destination bar.
+      expect(
+        find.descendant(of: find.byType(DestinationBar), matching: find.textContaining('min')),
+        findsNothing,
+      );
+    });
+  });
+
+  group('media panel', () {
+    testWidgets('controls reach the media session', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final media = FakeMediaSessionRepository(samplePlaying);
+      await TestApp(media: media).pump(tester);
+      await tester.tap(find.byTooltip('Pause'));
+      await tester.tap(find.byTooltip('Next'));
+      expect(media.commands.map((c) => c.$2), [MediaCommand.pause, MediaCommand.next]);
+      expect(media.commands.first.$1, sampleSession.id);
+    });
+
+    testWidgets('nothing playing: no controls, offers to open Media', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final router = await TestApp().pump(tester);
+      expect(find.text('Nothing playing'), findsOneWidget);
+      expect(find.byTooltip('Play'), findsNothing);
+      expect(find.byTooltip('Pause'), findsNothing);
+      await tester.tap(find.text('Open Media'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, FeatureDestination.media.path);
+    });
+
+    testWidgets('without notification access it asks for it', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final media = FakeMediaSessionRepository(
+        const MediaSessionsSnapshot(access: MediaAccess.needsPermission),
+      );
+      await TestApp(media: media).pump(tester);
+      expect(find.text('Connect your music'), findsOneWidget);
+      await tester.tap(find.text('Allow access'));
+      await tester.pumpAndSettle();
+      expect(media.accessRequests, 1);
+    });
+  });
+
+  group('hero actions', () {
     testWidgets('tapping the clock toggles 12/24-hour and saves', (tester) async {
       setScreen(tester, const Size(1280, 720));
       final app = TestApp();
@@ -204,10 +299,93 @@ void main() {
       verify(() => app.repository.saveDashboard(any())).called(1);
     });
 
-    testWidgets('navigation tile opens the navigation module', (tester) async {
+    testWidgets('"Where to?" opens the navigation module', (tester) async {
       setScreen(tester, const Size(1280, 720));
       final router = await TestApp().pump(tester);
-      await tester.tap(find.text('Navigate'));
+      await tester.tap(find.text('Where to?'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, FeatureDestination.navigation.path);
+    });
+
+    testWidgets('the speed opens driving mode', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final app = liveDataApp();
+      final router = await app.pump(tester);
+      await drive(tester, app);
+      await tester.tap(find.text('90'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, FeatureDestination.drivingMode.path);
+    });
+
+    testWidgets('reset trip asks first', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      await TestApp().pump(tester);
+      await tester.tap(find.byTooltip('Reset trip'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reset trip?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Reset'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reset trip?'), findsNothing);
+    });
+  });
+
+  group('navigation', () {
+    testWidgets('rail opens modules and settings', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final router = await TestApp().pump(tester);
+      await tester.tap(find.descendant(of: find.byType(LauncherRail), matching: find.text('Apps')));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, FeatureDestination.apps.path);
+
+      router.go(AppRoutes.home);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: find.byType(LauncherRail), matching: find.text('Settings')),
+      );
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, AppRoutes.settings);
+    });
+
+    testWidgets('long-pressing a rail module customizes the dock', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final app = TestApp();
+      await app.pump(tester);
+
+      await tester.longPress(
+        find.descendant(of: find.byType(LauncherRail), matching: find.text('Apps')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Navigation'), findsWidgets);
+      await tester.tap(find.widgetWithText(CheckboxListTile, 'Apps'));
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(dashboardCubit(tester).state.dock, isNot(contains('apps')));
+      expect(
+        find.descendant(of: find.byType(LauncherRail), matching: find.text('Apps')),
+        findsNothing,
+      );
+      verify(() => app.repository.saveDashboard(any())).called(1);
+    });
+
+    testWidgets('the dock holds at most five modules', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      await TestApp().pump(tester);
+      await tester.longPress(
+        find.descendant(of: find.byType(LauncherRail), matching: find.text('Media')),
+      );
+      await tester.pumpAndSettle();
+      // Five are pinned by default, so unpinned modules cannot be ticked.
+      final voice = tester.widget<CheckboxListTile>(find.widgetWithText(CheckboxListTile, 'Voice'));
+      expect(voice.onChanged, isNull);
+    });
+
+    testWidgets('phone bottom bar shows Home, three modules and Settings', (tester) async {
+      setScreen(tester, const Size(390, 844));
+      final router = await TestApp().pump(tester);
+      final bar = find.byType(NavigationBar);
+      expect(tester.widget<NavigationBar>(bar).destinations, hasLength(5));
+      await tester.tap(find.descendant(of: bar, matching: find.text('Navigation')));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, FeatureDestination.navigation.path);
     });
@@ -223,58 +401,85 @@ void main() {
       return app;
     }
 
-    testWidgets('long-pressing a widget enters edit mode', (tester) async {
+    testWidgets('layouts saved before the hero keep only tile widgets', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      await TestApp(
+        stored: const AppSettings(
+          dashboard: DashboardPreferences(
+            layout: [
+              DashboardWidgetPlacement(
+                kind: DashboardWidgetKind.speedometer,
+                size: DashboardWidgetSize.large,
+              ),
+              DashboardWidgetPlacement(kind: DashboardWidgetKind.weather),
+              DashboardWidgetPlacement(kind: DashboardWidgetKind.compass),
+            ],
+          ),
+        ),
+      ).pump(tester);
+      expect(dashboardCubit(tester).state.placements, const [
+        DashboardWidgetPlacement(kind: DashboardWidgetKind.weather),
+      ]);
+      expect(find.byType(DashboardTile), findsOneWidget);
+    });
+
+    testWidgets('long-pressing a tile enters edit mode', (tester) async {
       setScreen(tester, const Size(1280, 720));
       await TestApp().pump(tester);
-      await tester.longPress(find.text('Navigate'));
+      await tester.longPress(find.byType(WeatherCard));
       await tester.pumpAndSettle();
       expect(find.text('Done'), findsOneWidget);
       expect(dashboardCubit(tester).state.editing, isTrue);
     });
 
-    testWidgets('remove a widget, then add it back from the sheet', (tester) async {
+    testWidgets('remove a tile, then add it back from the sheet', (tester) async {
       final app = await editing(tester);
 
-      await tester.tap(find.byTooltip('Remove Compass'));
+      await tester.tap(find.byTooltip('Remove Weather'));
       await tester.pumpAndSettle();
-      expect(find.byType(CompassCard), findsNothing);
+      expect(find.byType(WeatherCard), findsNothing);
       verify(() => app.repository.saveDashboard(any())).called(1);
 
       await tester.tap(find.text('Add'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Compass'));
+      // Only tile kinds are offered.
+      expect(find.text('Speedometer'), findsNothing);
+      await tester.tap(find.text('Weather'));
       await tester.pumpAndSettle();
-      expect(find.byType(CompassCard), findsOneWidget);
+      expect(find.byType(WeatherCard), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('resize cycles the widget size', (tester) async {
+    testWidgets('resize cycles the tile size', (tester) async {
       await editing(tester);
-      final before = displayed(tester).firstWhere((p) => p.kind == DashboardWidgetKind.clock);
-      await tester.tap(find.byTooltip(RegExp('^Resize to')).at(1)); // clock is second
+      final before = displayed(tester).firstWhere((p) => p.kind == DashboardWidgetKind.weather);
+      await tester.tap(find.byTooltip(RegExp('^Resize to')).at(1)); // weather is second
       await tester.pumpAndSettle();
-      final after = displayed(tester).firstWhere((p) => p.kind == DashboardWidgetKind.clock);
-      expect(after.size, DashboardCatalog.nextSize(DashboardWidgetKind.clock, before.size));
+      final after = displayed(tester).firstWhere((p) => p.kind == DashboardWidgetKind.weather);
+      expect(after.size, DashboardCatalog.nextSize(DashboardWidgetKind.weather, before.size));
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('dragging a widget onto another moves it there', (tester) async {
+    testWidgets('dragging a tile onto another moves it there', (tester) async {
       await editing(tester);
       final kinds = displayed(tester).map((p) => p.kind).toList();
-      final from = find.byTooltip('Remove Compass');
-      final to = find.byTooltip('Remove Clock');
+      Rect tileOf(String label) => tester.getRect(
+        find.ancestor(of: find.byTooltip('Remove $label'), matching: find.byType(DashboardTile)),
+      );
+      final from = tileOf('Battery');
+      final to = tileOf('Favorites');
 
-      final gesture = await tester.startGesture(tester.getCenter(from) - const Offset(0, 40));
+      final gesture = await tester.startGesture(from.topCenter + const Offset(0, 14));
       await tester.pump(const Duration(milliseconds: 400)); // long-press delay
-      await gesture.moveTo(tester.getCenter(to) - const Offset(0, 40));
+      await gesture.moveTo(to.topCenter + const Offset(0, 14));
       await tester.pump();
       await gesture.up();
       await tester.pumpAndSettle();
 
       final reordered = displayed(tester).map((p) => p.kind).toList();
       expect(
-        reordered.indexOf(DashboardWidgetKind.compass),
-        kinds.indexOf(DashboardWidgetKind.clock),
+        reordered.indexOf(DashboardWidgetKind.battery),
+        kinds.indexOf(DashboardWidgetKind.favorites),
       );
     });
 
@@ -292,7 +497,7 @@ void main() {
 
     testWidgets('reset asks first, then restores the default layout', (tester) async {
       await editing(tester);
-      await tester.tap(find.byTooltip('Remove Compass'));
+      await tester.tap(find.byTooltip('Remove Weather'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Reset'));
@@ -302,7 +507,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(dashboardCubit(tester).state.isDefaultLayout, isTrue);
-      expect(displayed(tester), DashboardCatalog.defaultWideLayout);
+      expect(displayed(tester), DashboardCatalog.defaultLayout);
     });
 
     testWidgets('system back leaves edit mode instead of the launcher', (tester) async {
@@ -313,7 +518,7 @@ void main() {
       expect(find.byType(HomeDashboardPage), findsOneWidget);
     });
 
-    testWidgets('an empty dashboard offers to add a widget', (tester) async {
+    testWidgets('an empty tile area offers to add a widget', (tester) async {
       setScreen(tester, const Size(1280, 720));
       await TestApp(
         stored: const AppSettings(dashboard: DashboardPreferences(layout: [])),
@@ -321,9 +526,30 @@ void main() {
       expect(find.text('Your dashboard is empty'), findsOneWidget);
       await tester.tap(find.text('Add widget'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Speedometer'));
+      await tester.tap(find.text('Battery'));
       await tester.pumpAndSettle();
       expect(dashboardCubit(tester).state.placements, hasLength(1));
+    });
+
+    testWidgets('short head units customize through the Edit chip', (tester) async {
+      setScreen(tester, const Size(1280, 480));
+      final app = liveDataApp();
+      await app.pump(tester);
+      expect(find.text('82%'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Customize home'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Show battery'));
+      await tester.pump();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('82%'), findsNothing);
+      expect(
+        dashboardCubit(tester).state.placements.map((p) => p.kind),
+        isNot(contains(DashboardWidgetKind.battery)),
+      );
+      verify(() => app.repository.saveDashboard(any())).called(1);
     });
   });
 

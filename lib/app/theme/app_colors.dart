@@ -30,21 +30,23 @@ class SurfacePalette {
 }
 
 abstract final class AppColors {
-  /// Near-black with a cool tint: minimises glare at night and blends with
-  /// dashboard bezels on head units.
+  /// "Midnight": deep midnight-navy layers tuned for night driving. Low
+  /// glare, and blends with head-unit bezels. Spec tokens: bg #060A12,
+  /// s1 #0B111C, s2 #111A28, s3 #182335, line #22304A.
   static const automotive = SurfacePalette(
-    surface: Color(0xFF05070A),
-    containerLowest: Color(0xFF000000),
-    containerLow: Color(0xFF0B0F14),
-    container: Color(0xFF111720),
-    containerHigh: Color(0xFF18202A),
-    containerHighest: Color(0xFF212B37),
-    onSurface: Color(0xFFE8EEF5),
-    onSurfaceVariant: Color(0xFF93A1B2),
-    outline: Color(0xFF3A4757),
-    outlineVariant: Color(0xFF222C38),
+    surface: Color(0xFF060A12),
+    containerLowest: Color(0xFF03060B),
+    containerLow: Color(0xFF0B111C),
+    container: Color(0xFF111A28),
+    containerHigh: Color(0xFF182335),
+    containerHighest: Color(0xFF203047),
+    onSurface: Color(0xFFE8EEF7),
+    onSurfaceVariant: Color(0xFF8A9AB3),
+    outline: Color(0xFF34476A),
+    outlineVariant: Color(0xFF22304A),
   );
 
+  /// "Graphite": neutral charcoal for drivers who prefer less blue.
   static const dark = SurfacePalette(
     surface: Color(0xFF121316),
     containerLowest: Color(0xFF0D0E10),

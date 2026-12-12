@@ -3,32 +3,30 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_routes.dart';
-import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/responsive/responsive_layout.dart';
-import '../../../../core/utils/result.dart';
-import '../../../../shared/components/veltrix_wordmark.dart';
-import '../../../../shared/models/dashboard_layout.dart';
+import '../../../../core/responsive/screen_info.dart';
 import '../../../media/presentation/bloc/media_player_cubit.dart';
+import '../../../media/presentation/bloc/volume_cubit.dart';
 import '../bloc/dashboard_cubit.dart';
 import '../bloc/power_cubit.dart';
 import '../bloc/telemetry_cubit.dart';
 import '../bloc/weather_cubit.dart';
-import '../widgets/cards/battery_card.dart';
-import '../widgets/cards/clock_card.dart';
-import '../widgets/cards/compass_card.dart';
-import '../widgets/cards/favorites_card.dart';
-import '../widgets/cards/media_card.dart';
-import '../widgets/cards/navigation_card.dart';
-import '../widgets/cards/speedometer_card.dart';
-import '../widgets/cards/trip_card.dart';
-import '../widgets/cards/weather_card.dart';
-import '../widgets/dashboard_grid_view.dart';
-import '../widgets/dashboard_sheets.dart';
-import '../widgets/dashboard_tile.dart';
-import '../widgets/dashboard_widget_info.dart';
+import '../layout/home_layout.dart';
+import '../widgets/dashboard_actions.dart';
+import '../widgets/hero/destination_bar.dart';
+import '../widgets/hero/hero_header.dart';
+import '../widgets/hero/hero_panel.dart';
+import '../widgets/launcher_navigation.dart';
+import '../widgets/media_panel.dart';
+import '../widgets/tile_area.dart';
 
-/// The launcher's home screen.
+/// The launcher's home screen: the Smart Dashboard.
+///
+/// Composition (see [HomeLayout]): a fixed hero (greeting, clock, weather,
+/// vehicle, GPS speed, heading, trip and destinations), an always-visible
+/// media panel, and a small area of user tiles, arranged differently for
+/// wide and short head units, phones, tablets and desktops.
 class HomeDashboardPage extends StatelessWidget {
   const HomeDashboardPage({super.key});
 
@@ -40,6 +38,7 @@ class HomeDashboardPage extends StatelessWidget {
       BlocProvider(create: (_) => getIt<WeatherCubit>()),
       BlocProvider(create: (_) => getIt<PowerCubit>()..start()),
       BlocProvider(create: (_) => getIt<MediaPlayerCubit>()..start()),
+      BlocProvider(create: (_) => getIt<VolumeCubit>()..start()),
     ],
     child: const HomeDashboardView(),
   );
@@ -58,8 +57,14 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
   @override
   void initState() {
     super.initState();
-    // The user may have enabled location in system settings meanwhile.
-    _lifecycle = AppLifecycleListener(onResume: () => context.read<TelemetryCubit>().refresh());
+    // The user may have granted location or notification access in system
+    // settings meanwhile.
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        context.read<TelemetryCubit>().refresh();
+        context.read<MediaPlayerCubit>().refresh();
+      },
+    );
   }
 
   @override
@@ -81,20 +86,23 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
         listenWhen: (previous, current) =>
             previous.fix != current.fix || previous.availability != current.availability,
         listener: _feedWeather,
-        child: Scaffold(
-          body: SafeArea(
-            child: ResponsiveBuilder(
-              builder: (context, screen) => ResponsiveContent(
-                child: Column(
-                  children: [
-                    _TopBar(compact: screen.isShortLandscape || screen.height < 520),
-                    SizedBox(height: screen.height < 520 ? AppSpacing.sm : AppSpacing.md),
-                    const Expanded(child: _DashboardBody()),
-                  ],
+        child: ResponsiveBuilder(
+          builder: (context, screen) {
+            final layout = HomeLayout.of(screen);
+            return Scaffold(
+              bottomNavigationBar: layout.usesRail ? null : const _BottomBar(),
+              body: SafeArea(
+                child: ResponsiveBuilder(
+                  builder: (context, safe) => switch (layout) {
+                    HomeLayout.wide => _WideLayout(screen: safe),
+                    HomeLayout.compactLandscape => _CompactLandscapeLayout(screen: safe),
+                    HomeLayout.tabletPortrait => _TabletPortraitLayout(screen: safe),
+                    HomeLayout.phone => _PhoneLayout(screen: safe),
+                  },
                 ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
@@ -110,183 +118,282 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
   }
 }
 
-class _TopBar extends StatelessWidget {
-  const _TopBar({required this.compact});
+void _open(BuildContext context, String route) => context.push(route);
 
-  final bool compact;
+HeroActions _heroActions(BuildContext context) {
+  final state = context.watch<DashboardCubit>().state;
+  final cubit = context.read<DashboardCubit>();
+  return HeroActions(
+    units: state.units,
+    use24Hour: state.use24HourClock,
+    onToggleClock: () =>
+        saveDashboardChange(context, () => cubit.setUse24HourClock(value: !state.use24HourClock)),
+    onOpenGarage: () => _open(context, FeatureDestination.vehicle.path),
+    onOpenDrivingMode: () => _open(context, FeatureDestination.drivingMode.path),
+    onOpenNavigation: () => _open(context, FeatureDestination.navigation.path),
+  );
+}
+
+Widget _rail(BuildContext context, HomeLayout layout, ScreenInfo screen) {
+  final dock = context.select((DashboardCubit c) => c.state.dock);
+  return LauncherRail(
+    dock: resolveDock(dock),
+    labelled: HomeMetrics.railLabelled(layout, screen),
+    width: HomeMetrics.railWidth(layout, screen),
+    onOpen: (destination) => _open(context, destination.path),
+    onOpenSettings: () => _open(context, AppRoutes.settings),
+    onCustomize: () => editDock(context),
+  );
+}
+
+/// Wide head units, landscape tablets, POS, laptops and desktops:
+/// labelled rail │ chamfered hero │ media over tiles.
+class _WideLayout extends StatelessWidget {
+  const _WideLayout({required this.screen});
+
+  final ScreenInfo screen;
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.read<DashboardCubit>();
-    final editing = context.select((DashboardCubit c) => c.state.editing);
-    final hasHidden = context.select((DashboardCubit c) => c.state.hiddenKinds.isNotEmpty);
-    return SizedBox(
-      height: compact ? 48 : AppSpacing.minTouchTarget,
-      child: Row(
-        children: [
-          VeltrixWordmark(fontSize: compact ? 16 : 20),
-          const Spacer(),
-          AnimatedSwitcher(
-            duration: AppDurations.medium,
-            transitionBuilder: (child, animation) => FadeTransition(
-              opacity: animation,
-              child: SizeTransition(
-                sizeFactor: animation,
-                axis: Axis.horizontal,
-                axisAlignment: 1,
-                child: child,
+    final gap = HomeMetrics.gap(screen);
+    final side = HomeMetrics.sideColumnWidth(screen.width);
+    final heroWidth =
+        screen.width - HomeMetrics.railWidth(HomeLayout.wide, screen) - side - gap * 4;
+    final speedFont = switch (heroWidth) {
+      < 620 => 96.0,
+      < 1000 => 124.0,
+      _ => 156.0,
+    };
+    // Desktop monitors: cap the composition instead of stretching it. Wide
+    // head units (≥ 2:1) always use the full width.
+    final maxWidth = screen.isUltraWide ? double.infinity : 1880.0;
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: Padding(
+          padding: EdgeInsets.all(gap),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _rail(context, HomeLayout.wide, screen),
+              SizedBox(width: gap),
+              Expanded(
+                child: HeroPanel(
+                  actions: _heroActions(context),
+                  speedFontSize: speedFont,
+                  padding: EdgeInsets.all(screen.height < 640 ? 18 : 24),
+                ),
               ),
-            ),
-            child: editing
-                ? Row(
-                    key: const ValueKey('editing'),
-                    mainAxisSize: MainAxisSize.min,
+              SizedBox(width: gap),
+              SizedBox(
+                width: side,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      flex: 5,
+                      child: HomeMediaPanel(
+                        onOpenMedia: () => _open(context, FeatureDestination.media.path),
+                      ),
+                    ),
+                    SizedBox(height: gap),
+                    Expanded(
+                      flex: 4,
+                      child: TileArea(onOpenRoute: (route) => _open(context, route)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Short landscape (1280×480, 800×480 units; phones on their side):
+/// icon rail │ status line over hero + narrow media, chip strip below.
+class _CompactLandscapeLayout extends StatelessWidget {
+  const _CompactLandscapeLayout({required this.screen});
+
+  final ScreenInfo screen;
+
+  @override
+  Widget build(BuildContext context) {
+    final gap = HomeMetrics.gap(screen);
+    final state = context.watch<DashboardCubit>().state;
+    final cubit = context.read<DashboardCubit>();
+    return Padding(
+      padding: EdgeInsets.all(gap),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _rail(context, HomeLayout.compactLandscape, screen),
+          SizedBox(width: gap),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: 44,
+                  child: HeroHeader(
+                    compact: true,
+                    units: state.units,
+                    use24Hour: state.use24HourClock,
+                    showWeather: false, // a chip in the strip below
+                    onToggleClock: () => saveDashboardChange(
+                      context,
+                      () => cubit.setUse24HourClock(value: !state.use24HourClock),
+                    ),
+                  ),
+                ),
+                SizedBox(height: gap),
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (hasHidden)
-                        TextButton.icon(
-                          onPressed: () => _addWidget(context),
-                          icon: const Icon(Icons.add_rounded),
-                          label: const Text('Add'),
+                      Expanded(
+                        child: HeroPanel(
+                          actions: _heroActions(context),
+                          showHeader: false,
+                          speedFontSize: 84,
+                          destinationHeight: 48,
+                          padding: const EdgeInsets.all(14),
                         ),
-                      TextButton(
-                        onPressed: () => _confirmReset(context),
-                        child: const Text('Reset'),
                       ),
-                      const SizedBox(width: AppSpacing.sm),
-                      FilledButton(
-                        onPressed: () => cubit.setEditing(editing: false),
-                        child: const Text('Done'),
-                      ),
-                    ],
-                  )
-                : Row(
-                    key: const ValueKey('idle'),
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: 'Customize dashboard',
-                        icon: const Icon(Icons.dashboard_customize_rounded),
-                        onPressed: () => cubit.setEditing(editing: true),
-                      ),
-                      IconButton(
-                        tooltip: 'Settings',
-                        icon: const Icon(Icons.settings_rounded),
-                        onPressed: () => context.push(AppRoutes.settings),
+                      SizedBox(width: gap),
+                      SizedBox(
+                        width: HomeMetrics.compactMediaWidth(screen.width),
+                        child: HomeMediaPanel(
+                          onOpenMedia: () => _open(context, FeatureDestination.media.path),
+                        ),
                       ),
                     ],
                   ),
+                ),
+                SizedBox(height: gap),
+                SizedBox(
+                  height: 52,
+                  child: TileChipStrip(columns: 2, onOpenRoute: (route) => _open(context, route)),
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
-
-  Future<void> _confirmReset(BuildContext context) async {
-    final cubit = context.read<DashboardCubit>();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Reset dashboard?'),
-        content: const Text('Widgets return to their default positions and sizes.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Reset')),
-        ],
-      ),
-    );
-    if ((confirmed ?? false) && context.mounted) await _save(context, cubit.resetLayout);
-  }
 }
 
-Future<void> _addWidget(BuildContext context) async {
-  final cubit = context.read<DashboardCubit>();
-  final kind = await showAddWidgetSheet(context, cubit.state.hiddenKinds);
-  if (kind != null && context.mounted) await _save(context, () => cubit.add(kind));
-}
+/// Portrait tablets and POS: a full-width hero over media and tiles side
+/// by side, with the bottom bar.
+class _TabletPortraitLayout extends StatelessWidget {
+  const _TabletPortraitLayout({required this.screen});
 
-/// Runs a dashboard change and tells the user if it could not be saved
-/// (the change still applies for this session).
-Future<void> _save(BuildContext context, Future<Result<void>> Function() change) async {
-  final messenger = ScaffoldMessenger.of(context);
-  final result = await change();
-  if (result.isSuccess) return;
-  messenger.showSnackBar(const SnackBar(content: Text('Could not save the dashboard layout')));
-}
-
-class _DashboardBody extends StatelessWidget {
-  const _DashboardBody();
+  final ScreenInfo screen;
 
   @override
   Widget build(BuildContext context) {
+    final gap = HomeMetrics.gap(screen);
+    return Padding(
+      padding: EdgeInsets.all(gap),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            flex: 6,
+            child: HeroPanel(
+              actions: _heroActions(context),
+              speedFontSize: screen.width >= 900 ? 132 : 112,
+            ),
+          ),
+          SizedBox(height: gap),
+          Expanded(
+            flex: 4,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: HomeMediaPanel(
+                    onOpenMedia: () => _open(context, FeatureDestination.media.path),
+                  ),
+                ),
+                SizedBox(width: gap),
+                Expanded(child: TileArea(onOpenRoute: (route) => _open(context, route))),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Phones: header, hero, "Where to?", media and tiles stacked and
+/// scrolling, with the bottom bar.
+class _PhoneLayout extends StatelessWidget {
+  const _PhoneLayout({required this.screen});
+
+  final ScreenInfo screen;
+
+  @override
+  Widget build(BuildContext context) {
+    final gap = HomeMetrics.gap(screen);
     final state = context.watch<DashboardCubit>().state;
-    if (!state.loaded) return const SizedBox.shrink();
-    return DashboardGridView(
-      placementsFor: state.placementsFor,
-      onAddWidget: () => _addWidget(context),
-      tileBuilder: (context, placement, index, displayed) =>
-          _tile(context, state, placement, index, displayed),
+    final cubit = context.read<DashboardCubit>();
+    final actions = _heroActions(context);
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(gap),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          HeroHeader(
+            units: state.units,
+            use24Hour: state.use24HourClock,
+            showWeather: false, // the weather tile below has the details
+            onToggleClock: () => saveDashboardChange(
+              context,
+              () => cubit.setUse24HourClock(value: !state.use24HourClock),
+            ),
+          ),
+          SizedBox(height: gap),
+          SizedBox(
+            height: (screen.width * 0.95).clamp(300.0, 420.0),
+            child: HeroPanel(
+              actions: actions,
+              showHeader: false,
+              showDestinations: false,
+              stacked: true,
+              speedFontSize: 96,
+              padding: const EdgeInsets.all(16),
+            ),
+          ),
+          SizedBox(height: gap),
+          DestinationBar(onOpenNavigation: actions.onOpenNavigation),
+          SizedBox(height: gap),
+          SizedBox(
+            height: 248,
+            child: HomeMediaPanel(onOpenMedia: () => _open(context, FeatureDestination.media.path)),
+          ),
+          SizedBox(height: gap),
+          TileArea(shrinkWrap: true, onOpenRoute: (route) => _open(context, route)),
+        ],
+      ),
     );
   }
+}
 
-  Widget _tile(
-    BuildContext context,
-    DashboardState state,
-    DashboardWidgetPlacement placement,
-    int index,
-    List<DashboardWidgetPlacement> displayed,
-  ) {
-    final cubit = context.read<DashboardCubit>();
-    final kind = placement.kind!;
-    return DashboardTile(
-      placement: placement,
-      index: index,
-      editing: state.editing,
-      onEnterEditMode: () => cubit.setEditing(editing: true),
-      onDropped: (dragged) => _save(context, () => cubit.move(dragged, index, from: displayed)),
-      onResize: () => _save(context, () => cubit.cycleSize(kind, from: displayed)),
-      onRemove: () => _save(context, () => cubit.remove(kind, from: displayed)),
-      onEditFavorites: kind == DashboardWidgetKind.favorites
-          ? () async {
-              final ids = await showFavoritesSheet(context, state.favoriteIds);
-              if (ids != null && context.mounted) {
-                await _save(context, () => cubit.setFavorites(ids));
-              }
-            }
-          : null,
-      child: _card(context, state, kind),
+class _BottomBar extends StatelessWidget {
+  const _BottomBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final dock = context.select((DashboardCubit c) => c.state.dock);
+    return LauncherBottomBar(
+      dock: resolveDock(dock),
+      onOpen: (destination) => _open(context, destination.path),
+      onOpenSettings: () => _open(context, AppRoutes.settings),
     );
-  }
-
-  Widget _card(BuildContext context, DashboardState state, DashboardWidgetKind kind) {
-    void open(String route) => context.push(route);
-    final cubit = context.read<DashboardCubit>();
-    return switch (kind) {
-      DashboardWidgetKind.clock => ClockCard(
-        use24Hour: state.use24HourClock,
-        showSeconds: state.showSeconds,
-        onTap: () => cubit.setUse24HourClock(value: !state.use24HourClock),
-      ),
-      DashboardWidgetKind.weather => WeatherCard(units: state.units),
-      DashboardWidgetKind.speedometer => SpeedometerCard(
-        units: state.units,
-        onOpen: () => open(FeatureDestination.drivingMode.path),
-      ),
-      DashboardWidgetKind.compass => const CompassCard(),
-      DashboardWidgetKind.vehicle => TripCard(
-        units: state.units,
-        onOpenVehicle: () => open(FeatureDestination.vehicle.path),
-      ),
-      DashboardWidgetKind.favorites => FavoritesCard(
-        shortcuts: DashboardShortcut.resolve(state.favoriteIds),
-        onLaunch: (shortcut) => open(shortcut.route),
-      ),
-      DashboardWidgetKind.media => MediaCard(onOpen: () => open(FeatureDestination.media.path)),
-      DashboardWidgetKind.navigation => NavigationCard(
-        onOpen: () => open(FeatureDestination.navigation.path),
-      ),
-      DashboardWidgetKind.battery => BatteryCard(
-        onOpenVehicle: () => open(FeatureDestination.vehicle.path),
-      ),
-    };
   }
 }

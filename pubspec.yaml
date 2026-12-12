@@ -80,9 +80,17 @@ flutter:
     - assets/images/
     - assets/icons/
     - assets/wallpapers/
+    # SIL Open Font License of the bundled display font (shown in About).
+    - assets/fonts/OFL.txt
 
-  # Custom fonts live in assets/fonts/. Declare families here once added, e.g.
-  # fonts:
-  #   - family: Veltrix
-  #     fonts:
-  #       - asset: assets/fonts/Veltrix-Regular.ttf
+  # Condensed display face for large numerals (speed, clock, trip).
+  # Barlow Condensed, SIL Open Font License 1.1 (assets/fonts/OFL.txt).
+  fonts:
+    - family: BarlowCondensed
+      fonts:
+        - asset: assets/fonts/BarlowCondensed-Light.ttf
+          weight: 300
+        - asset: assets/fonts/BarlowCondensed-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/BarlowCondensed-SemiBold.ttf
+          weight: 600

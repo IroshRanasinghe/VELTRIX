@@ -26,13 +26,15 @@ class AppConfig {
     this.sendTimeout = const Duration(seconds: 15),
     this.receiveTimeout = const Duration(seconds: 30),
     this.enableNetworkLogging = kDebugMode,
-  });
+    bool demoData = false,
+  }) : _demoData = demoData;
 
   factory AppConfig.fromEnvironment() => AppConfig(
     environment: AppEnvironment.parse(
       const String.fromEnvironment('APP_ENV', defaultValue: 'development'),
     ),
     apiBaseUrl: const String.fromEnvironment('API_BASE_URL'),
+    demoData: const bool.fromEnvironment('VELTRIX_DEMO_DATA'),
   );
 
   final AppEnvironment environment;
@@ -45,6 +47,14 @@ class AppConfig {
 
   /// Request/response logging. Defaults to debug builds only.
   final bool enableNetworkLogging;
+
+  final bool _demoData;
+
+  /// Replace device data sources (GPS, weather, media, battery) with
+  /// simulated ones, for development on emulators and desktops. Enabled
+  /// with `--dart-define=VELTRIX_DEMO_DATA=true`; never in production.
+  /// Every panel fed by demo data shows a DEMO DATA badge.
+  bool get useDemoData => _demoData && !isProduction;
 
   bool get hasApiBaseUrl => apiBaseUrl.trim().isNotEmpty;
   bool get isProduction => environment == AppEnvironment.production;

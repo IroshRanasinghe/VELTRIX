@@ -36,6 +36,11 @@ abstract class DashboardPreferences with _$DashboardPreferences {
     /// Widgets in placement order. `null` means the default layout; an empty
     /// list is a deliberately empty dashboard.
     List<DashboardWidgetPlacement>? layout,
+
+    /// Modules pinned to the navigation rail / bottom bar, by
+    /// `FeatureDestination` name, in order. `null` means the default dock.
+    /// Home and Settings are always present and are not stored here.
+    List<String>? dock,
   }) = _DashboardPreferences;
 
   factory DashboardPreferences.fromJson(Map<String, Object?> json) =>

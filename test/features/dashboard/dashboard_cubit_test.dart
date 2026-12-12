@@ -10,12 +10,12 @@ import 'package:veltrix/shared/models/dashboard_layout.dart';
 
 import '../../helpers/mocks.dart';
 
-const clockLarge = DashboardWidgetPlacement(
-  kind: DashboardWidgetKind.clock,
+const favoritesLarge = DashboardWidgetPlacement(
+  kind: DashboardWidgetKind.favorites,
   size: DashboardWidgetSize.large,
 );
 const weather = DashboardWidgetPlacement(kind: DashboardWidgetKind.weather);
-const compass = DashboardWidgetPlacement(kind: DashboardWidgetKind.compass);
+const battery = DashboardWidgetPlacement(kind: DashboardWidgetKind.battery);
 
 void main() {
   setUpAll(registerTestFallbacks);
@@ -55,19 +55,19 @@ void main() {
     test('restores a stored layout, favorites, clock format and units', () async {
       stored(
         const AppSettings(
-          dashboard: DashboardPreferences(use24HourClock: false, layout: [clockLarge, weather]),
+          dashboard: DashboardPreferences(use24HourClock: false, layout: [favoritesLarge, weather]),
           favoriteApps: FavoriteAppsPreferences(appIds: ['module:media']),
           general: GeneralSettings(units: UnitSystem.imperial),
         ),
       );
       final cubit = DashboardCubit(repository);
       await cubit.load();
-      expect(cubit.state.placements, [clockLarge, weather]);
+      expect(cubit.state.placements, [favoritesLarge, weather]);
       expect(cubit.state.favoriteIds, ['module:media']);
       expect(cubit.state.use24HourClock, isFalse);
       expect(cubit.state.units, UnitSystem.imperial);
-      expect(cubit.state.hiddenKinds, isNot(contains(DashboardWidgetKind.clock)));
-      expect(cubit.state.hiddenKinds, contains(DashboardWidgetKind.speedometer));
+      expect(cubit.state.hiddenKinds, isNot(contains(DashboardWidgetKind.favorites)));
+      expect(cubit.state.hiddenKinds, [DashboardWidgetKind.battery]);
     });
 
     test('a failed load still shows the default dashboard', () async {
@@ -81,37 +81,38 @@ void main() {
 
   group('customization', () {
     test('move reorders and persists', () async {
-      final cubit = await loaded([clockLarge, weather, compass]);
-      await cubit.move(DashboardWidgetKind.compass, 0);
-      expect(cubit.state.placements, [compass, clockLarge, weather]);
-      expect(savedLayout(), [compass, clockLarge, weather]);
+      final cubit = await loaded([favoritesLarge, weather, battery]);
+      await cubit.move(DashboardWidgetKind.battery, 0);
+      expect(cubit.state.placements, [battery, favoritesLarge, weather]);
+      expect(savedLayout(), [battery, favoritesLarge, weather]);
     });
 
     test('move to the same place does not write', () async {
-      final cubit = await loaded([clockLarge, weather]);
-      await cubit.move(DashboardWidgetKind.clock, 0);
+      final cubit = await loaded([favoritesLarge, weather]);
+      await cubit.move(DashboardWidgetKind.favorites, 0);
       verifyNever(() => repository.saveDashboard(any()));
     });
 
     test('cycleSize switches to the next allowed size', () async {
-      final cubit = await loaded([clockLarge]);
-      await cubit.cycleSize(DashboardWidgetKind.clock);
-      expect(cubit.state.placements.single.size, DashboardWidgetSize.small);
-      expect(savedLayout()!.single.size, DashboardWidgetSize.small);
+      final cubit = await loaded([favoritesLarge]);
+      await cubit.cycleSize(DashboardWidgetKind.favorites);
+      // Favorites: wide → tall → large → wide.
+      expect(cubit.state.placements.single.size, DashboardWidgetSize.wide);
+      expect(savedLayout()!.single.size, DashboardWidgetSize.wide);
     });
 
     test('remove hides a widget; add brings it back at the end, default size', () async {
-      final cubit = await loaded([clockLarge, weather]);
-      await cubit.remove(DashboardWidgetKind.clock);
+      final cubit = await loaded([favoritesLarge, weather]);
+      await cubit.remove(DashboardWidgetKind.favorites);
       expect(cubit.state.placements, [weather]);
-      expect(cubit.state.hiddenKinds, contains(DashboardWidgetKind.clock));
+      expect(cubit.state.hiddenKinds, contains(DashboardWidgetKind.favorites));
 
-      await cubit.add(DashboardWidgetKind.clock);
+      await cubit.add(DashboardWidgetKind.favorites);
       expect(cubit.state.placements, [
         weather,
         DashboardWidgetPlacement(
-          kind: DashboardWidgetKind.clock,
-          size: DashboardCatalog.defaultSizeOf(DashboardWidgetKind.clock),
+          kind: DashboardWidgetKind.favorites,
+          size: DashboardCatalog.defaultSizeOf(DashboardWidgetKind.favorites),
         ),
       ]);
     });
@@ -134,41 +135,78 @@ void main() {
       when(
         () => repository.saveDashboard(any()),
       ).thenAnswer((_) async => const Failed(StorageFailure()));
-      final cubit = await loaded([clockLarge, weather]);
+      final cubit = await loaded([favoritesLarge, weather]);
       final result = await cubit.remove(DashboardWidgetKind.weather);
       expect(result.isSuccess, isFalse);
-      expect(cubit.state.placements, [clockLarge]);
+      expect(cubit.state.placements, [favoritesLarge]);
     });
 
     test('later saves keep earlier preference changes', () async {
-      final cubit = await loaded([clockLarge, weather]);
+      final cubit = await loaded([favoritesLarge, weather]);
       await cubit.setUse24HourClock(value: false);
       await cubit.remove(DashboardWidgetKind.weather);
       final saved =
           verify(() => repository.saveDashboard(captureAny())).captured.last
               as DashboardPreferences;
       expect(saved.use24HourClock, isFalse);
-      expect(saved.layout, [clockLarge]);
+      expect(saved.layout, [favoritesLarge]);
     });
   });
 
-  test('the first edit on a wide grid starts from the wide default on screen', () async {
+  test('the default tile layout is the same on every tile-area width', () async {
     final cubit = await loaded();
     expect(cubit.state.isDefaultLayout, isTrue);
-    expect(cubit.state.placementsFor(6), DashboardCatalog.defaultWideLayout);
+    expect(cubit.state.placementsFor(2), DashboardCatalog.defaultLayout);
     expect(cubit.state.placementsFor(4), DashboardCatalog.defaultLayout);
 
-    await cubit.remove(DashboardWidgetKind.compass, from: cubit.state.placementsFor(6));
+    await cubit.remove(DashboardWidgetKind.battery, from: cubit.state.placementsFor(2));
     expect(cubit.state.isDefaultLayout, isFalse);
     expect(cubit.state.placements, [
-      for (final p in DashboardCatalog.defaultWideLayout)
-        if (p.kind != DashboardWidgetKind.compass) p,
+      for (final p in DashboardCatalog.defaultLayout)
+        if (p.kind != DashboardWidgetKind.battery) p,
     ]);
-    // Customized layouts no longer depend on the column count.
-    expect(cubit.state.placementsFor(4), cubit.state.placementsFor(6));
 
     await cubit.resetLayout();
     expect(cubit.state.isDefaultLayout, isTrue);
+  });
+
+  test('hero-owned kinds cannot be added to the tile area', () async {
+    final cubit = await loaded([weather]);
+    await cubit.add(DashboardWidgetKind.speedometer);
+    expect(cubit.state.placements, [weather]);
+    expect(cubit.state.hiddenKinds, isNot(contains(DashboardWidgetKind.speedometer)));
+    verifyNever(() => repository.saveDashboard(any()));
+  });
+
+  group('dock', () {
+    test('defaults until the user pins modules', () async {
+      final cubit = await loaded();
+      expect(cubit.state.dock, DashboardCatalog.defaultDock);
+    });
+
+    test('setDock persists the order, capped at the maximum', () async {
+      final cubit = await loaded();
+      await cubit.setDock([
+        'apps',
+        'media',
+        'navigation',
+        'vehicle',
+        'connectivity',
+        'drivingMode',
+      ]);
+      expect(cubit.state.dock, ['apps', 'media', 'navigation', 'vehicle', 'connectivity']);
+      final saved =
+          verify(() => repository.saveDashboard(captureAny())).captured.last
+              as DashboardPreferences;
+      expect(saved.dock, cubit.state.dock);
+    });
+
+    test('restores a stored dock', () async {
+      stored(const AppSettings(dashboard: DashboardPreferences(dock: ['apps'])));
+      final cubit = DashboardCubit(repository);
+      await cubit.load();
+      expect(cubit.state.dock, ['apps']);
+    });
   });
 
   blocTest<DashboardCubit, DashboardState>(

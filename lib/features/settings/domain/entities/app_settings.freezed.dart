@@ -283,7 +283,10 @@ mixin _$DashboardPreferences {
 
  bool get use24HourClock; bool get showSeconds;/// Widgets in placement order. `null` means the default layout; an empty
 /// list is a deliberately empty dashboard.
- List<DashboardWidgetPlacement>? get layout;
+ List<DashboardWidgetPlacement>? get layout;/// Modules pinned to the navigation rail / bottom bar, by
+/// `FeatureDestination` name, in order. `null` means the default dock.
+/// Home and Settings are always present and are not stored here.
+ List<String>? get dock;
 /// Create a copy of DashboardPreferences
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -296,16 +299,16 @@ $DashboardPreferencesCopyWith<DashboardPreferences> get copyWith => _$DashboardP
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DashboardPreferences&&(identical(other.use24HourClock, use24HourClock) || other.use24HourClock == use24HourClock)&&(identical(other.showSeconds, showSeconds) || other.showSeconds == showSeconds)&&const DeepCollectionEquality().equals(other.layout, layout));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DashboardPreferences&&(identical(other.use24HourClock, use24HourClock) || other.use24HourClock == use24HourClock)&&(identical(other.showSeconds, showSeconds) || other.showSeconds == showSeconds)&&const DeepCollectionEquality().equals(other.layout, layout)&&const DeepCollectionEquality().equals(other.dock, dock));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,use24HourClock,showSeconds,const DeepCollectionEquality().hash(layout));
+int get hashCode => Object.hash(runtimeType,use24HourClock,showSeconds,const DeepCollectionEquality().hash(layout),const DeepCollectionEquality().hash(dock));
 
 @override
 String toString() {
-  return 'DashboardPreferences(use24HourClock: $use24HourClock, showSeconds: $showSeconds, layout: $layout)';
+  return 'DashboardPreferences(use24HourClock: $use24HourClock, showSeconds: $showSeconds, layout: $layout, dock: $dock)';
 }
 
 
@@ -316,7 +319,7 @@ abstract mixin class $DashboardPreferencesCopyWith<$Res>  {
   factory $DashboardPreferencesCopyWith(DashboardPreferences value, $Res Function(DashboardPreferences) _then) = _$DashboardPreferencesCopyWithImpl;
 @useResult
 $Res call({
- bool use24HourClock, bool showSeconds, List<DashboardWidgetPlacement>? layout
+ bool use24HourClock, bool showSeconds, List<DashboardWidgetPlacement>? layout, List<String>? dock
 });
 
 
@@ -333,12 +336,13 @@ class _$DashboardPreferencesCopyWithImpl<$Res>
 
 /// Create a copy of DashboardPreferences
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? use24HourClock = null,Object? showSeconds = null,Object? layout = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? use24HourClock = null,Object? showSeconds = null,Object? layout = freezed,Object? dock = freezed,}) {
   return _then(_self.copyWith(
 use24HourClock: null == use24HourClock ? _self.use24HourClock : use24HourClock // ignore: cast_nullable_to_non_nullable
 as bool,showSeconds: null == showSeconds ? _self.showSeconds : showSeconds // ignore: cast_nullable_to_non_nullable
 as bool,layout: freezed == layout ? _self.layout : layout // ignore: cast_nullable_to_non_nullable
-as List<DashboardWidgetPlacement>?,
+as List<DashboardWidgetPlacement>?,dock: freezed == dock ? _self.dock : dock // ignore: cast_nullable_to_non_nullable
+as List<String>?,
   ));
 }
 
@@ -423,10 +427,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool use24HourClock,  bool showSeconds,  List<DashboardWidgetPlacement>? layout)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool use24HourClock,  bool showSeconds,  List<DashboardWidgetPlacement>? layout,  List<String>? dock)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _DashboardPreferences() when $default != null:
-return $default(_that.use24HourClock,_that.showSeconds,_that.layout);case _:
+return $default(_that.use24HourClock,_that.showSeconds,_that.layout,_that.dock);case _:
   return orElse();
 
 }
@@ -444,10 +448,10 @@ return $default(_that.use24HourClock,_that.showSeconds,_that.layout);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool use24HourClock,  bool showSeconds,  List<DashboardWidgetPlacement>? layout)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool use24HourClock,  bool showSeconds,  List<DashboardWidgetPlacement>? layout,  List<String>? dock)  $default,) {final _that = this;
 switch (_that) {
 case _DashboardPreferences():
-return $default(_that.use24HourClock,_that.showSeconds,_that.layout);case _:
+return $default(_that.use24HourClock,_that.showSeconds,_that.layout,_that.dock);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -464,10 +468,10 @@ return $default(_that.use24HourClock,_that.showSeconds,_that.layout);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool use24HourClock,  bool showSeconds,  List<DashboardWidgetPlacement>? layout)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool use24HourClock,  bool showSeconds,  List<DashboardWidgetPlacement>? layout,  List<String>? dock)?  $default,) {final _that = this;
 switch (_that) {
 case _DashboardPreferences() when $default != null:
-return $default(_that.use24HourClock,_that.showSeconds,_that.layout);case _:
+return $default(_that.use24HourClock,_that.showSeconds,_that.layout,_that.dock);case _:
   return null;
 
 }
@@ -479,7 +483,7 @@ return $default(_that.use24HourClock,_that.showSeconds,_that.layout);case _:
 @JsonSerializable()
 
 class _DashboardPreferences implements DashboardPreferences {
-  const _DashboardPreferences({this.use24HourClock = true, this.showSeconds = false, final  List<DashboardWidgetPlacement>? layout}): _layout = layout;
+  const _DashboardPreferences({this.use24HourClock = true, this.showSeconds = false, final  List<DashboardWidgetPlacement>? layout, final  List<String>? dock}): _layout = layout,_dock = dock;
   factory _DashboardPreferences.fromJson(Map<String, dynamic> json) => _$DashboardPreferencesFromJson(json);
 
 @override@JsonKey() final  bool use24HourClock;
@@ -493,6 +497,21 @@ class _DashboardPreferences implements DashboardPreferences {
   final value = _layout;
   if (value == null) return null;
   if (_layout is EqualUnmodifiableListView) return _layout;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(value);
+}
+
+/// Modules pinned to the navigation rail / bottom bar, by
+/// `FeatureDestination` name, in order. `null` means the default dock.
+/// Home and Settings are always present and are not stored here.
+ final  List<String>? _dock;
+/// Modules pinned to the navigation rail / bottom bar, by
+/// `FeatureDestination` name, in order. `null` means the default dock.
+/// Home and Settings are always present and are not stored here.
+@override List<String>? get dock {
+  final value = _dock;
+  if (value == null) return null;
+  if (_dock is EqualUnmodifiableListView) return _dock;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(value);
 }
@@ -511,16 +530,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _DashboardPreferences&&(identical(other.use24HourClock, use24HourClock) || other.use24HourClock == use24HourClock)&&(identical(other.showSeconds, showSeconds) || other.showSeconds == showSeconds)&&const DeepCollectionEquality().equals(other._layout, _layout));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _DashboardPreferences&&(identical(other.use24HourClock, use24HourClock) || other.use24HourClock == use24HourClock)&&(identical(other.showSeconds, showSeconds) || other.showSeconds == showSeconds)&&const DeepCollectionEquality().equals(other._layout, _layout)&&const DeepCollectionEquality().equals(other._dock, _dock));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,use24HourClock,showSeconds,const DeepCollectionEquality().hash(_layout));
+int get hashCode => Object.hash(runtimeType,use24HourClock,showSeconds,const DeepCollectionEquality().hash(_layout),const DeepCollectionEquality().hash(_dock));
 
 @override
 String toString() {
-  return 'DashboardPreferences(use24HourClock: $use24HourClock, showSeconds: $showSeconds, layout: $layout)';
+  return 'DashboardPreferences(use24HourClock: $use24HourClock, showSeconds: $showSeconds, layout: $layout, dock: $dock)';
 }
 
 
@@ -531,7 +550,7 @@ abstract mixin class _$DashboardPreferencesCopyWith<$Res> implements $DashboardP
   factory _$DashboardPreferencesCopyWith(_DashboardPreferences value, $Res Function(_DashboardPreferences) _then) = __$DashboardPreferencesCopyWithImpl;
 @override @useResult
 $Res call({
- bool use24HourClock, bool showSeconds, List<DashboardWidgetPlacement>? layout
+ bool use24HourClock, bool showSeconds, List<DashboardWidgetPlacement>? layout, List<String>? dock
 });
 
 
@@ -548,12 +567,13 @@ class __$DashboardPreferencesCopyWithImpl<$Res>
 
 /// Create a copy of DashboardPreferences
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? use24HourClock = null,Object? showSeconds = null,Object? layout = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? use24HourClock = null,Object? showSeconds = null,Object? layout = freezed,Object? dock = freezed,}) {
   return _then(_DashboardPreferences(
 use24HourClock: null == use24HourClock ? _self.use24HourClock : use24HourClock // ignore: cast_nullable_to_non_nullable
 as bool,showSeconds: null == showSeconds ? _self.showSeconds : showSeconds // ignore: cast_nullable_to_non_nullable
 as bool,layout: freezed == layout ? _self._layout : layout // ignore: cast_nullable_to_non_nullable
-as List<DashboardWidgetPlacement>?,
+as List<DashboardWidgetPlacement>?,dock: freezed == dock ? _self._dock : dock // ignore: cast_nullable_to_non_nullable
+as List<String>?,
   ));
 }
 

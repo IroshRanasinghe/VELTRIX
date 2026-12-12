@@ -8,6 +8,27 @@ abstract final class AppTypography {
   /// `pubspec.yaml`. `null` uses the platform default.
   static const String? fontFamily = null;
 
+  /// Condensed display face for large numerals: speed, clock, trip.
+  /// Barlow Condensed (SIL OFL 1.1), bundled in `assets/fonts`.
+  static const String displayFontFamily = 'BarlowCondensed';
+
+  /// Large numeric readout in the display face, with tabular figures so
+  /// changing values do not jitter.
+  static TextStyle numeral({
+    required double fontSize,
+    FontWeight fontWeight = FontWeight.w500,
+    Color? color,
+    double height = 1,
+  }) => TextStyle(
+    fontFamily: displayFontFamily,
+    fontSize: fontSize,
+    fontWeight: fontWeight,
+    height: height,
+    color: color,
+    letterSpacing: fontSize * -0.01,
+    fontFeatures: _tabular,
+  );
+
   static const _tabular = [FontFeature.tabularFigures()];
 
   static TextTheme textTheme(Color color, Color mutedColor) => TextTheme(

@@ -56,10 +56,10 @@ void main() {
   });
 
   group('DashboardCatalog', () {
-    test('default layout uses only allowed sizes and every kind once', () {
+    test('default layout uses only allowed sizes and every tile kind once', () {
       final kinds = DashboardCatalog.defaultLayout.map((p) => p.kind).toList();
       expect(kinds.toSet().length, kinds.length);
-      expect(kinds.toSet(), DashboardWidgetKind.values.toSet());
+      expect(kinds.toSet(), DashboardCatalog.tileKinds.toSet());
       for (final p in DashboardCatalog.defaultLayout) {
         expect(DashboardCatalog.sizesOf(p.kind!), contains(p.size), reason: '${p.kind}');
       }
@@ -68,13 +68,14 @@ void main() {
     test('default layouts fill their grids without gaps', () {
       int cells(List<DashboardWidgetPlacement> layout) =>
           layout.fold(0, (sum, p) => sum + p.size.columnSpan * p.size.rowSpan);
-      for (final columns in [4, 6]) {
+      // The tile area is 2 columns wide, or 4 on very wide side columns.
+      for (final columns in [2, 4]) {
         final layout = DashboardCatalog.defaultLayoutFor(columns);
         final packing = packGrid([
           for (final p in layout) span(p.size.columnSpan, p.size.rowSpan),
         ], columns: columns);
         expect(cells(layout), packing.rowCount * columns, reason: '$columns columns');
-        expect(layout.map((p) => p.kind).toSet(), DashboardWidgetKind.values.toSet());
+        expect(layout.map((p) => p.kind).toSet(), DashboardCatalog.tileKinds.toSet());
       }
     });
 
@@ -89,16 +90,46 @@ void main() {
     test('normalize drops unknown kinds and duplicates, fixes unsupported sizes', () {
       final result = DashboardCatalog.normalize(const [
         DashboardWidgetPlacement(kind: null),
-        DashboardWidgetPlacement(kind: DashboardWidgetKind.clock, size: DashboardWidgetSize.large),
-        DashboardWidgetPlacement(kind: DashboardWidgetKind.clock),
         DashboardWidgetPlacement(
-          kind: DashboardWidgetKind.navigation,
-          size: DashboardWidgetSize.large, // not supported by navigation
+          kind: DashboardWidgetKind.weather,
+          size: DashboardWidgetSize.large,
+        ),
+        DashboardWidgetPlacement(kind: DashboardWidgetKind.weather),
+        DashboardWidgetPlacement(
+          kind: DashboardWidgetKind.battery,
+          size: DashboardWidgetSize.large, // not supported by battery
         ),
       ]);
       expect(result, const [
-        DashboardWidgetPlacement(kind: DashboardWidgetKind.clock, size: DashboardWidgetSize.large),
-        DashboardWidgetPlacement(kind: DashboardWidgetKind.navigation),
+        DashboardWidgetPlacement(
+          kind: DashboardWidgetKind.weather,
+          size: DashboardWidgetSize.large,
+        ),
+        DashboardWidgetPlacement(kind: DashboardWidgetKind.battery),
+      ]);
+    });
+
+    test('normalize migrates layouts saved before the hero: hero-owned kinds drop out', () {
+      final result = DashboardCatalog.normalize(const [
+        DashboardWidgetPlacement(
+          kind: DashboardWidgetKind.speedometer,
+          size: DashboardWidgetSize.large,
+        ),
+        DashboardWidgetPlacement(kind: DashboardWidgetKind.battery),
+        DashboardWidgetPlacement(kind: DashboardWidgetKind.clock, size: DashboardWidgetSize.wide),
+        DashboardWidgetPlacement(kind: DashboardWidgetKind.media, size: DashboardWidgetSize.wide),
+        DashboardWidgetPlacement(
+          kind: DashboardWidgetKind.favorites,
+          size: DashboardWidgetSize.large,
+        ),
+        DashboardWidgetPlacement(kind: DashboardWidgetKind.compass),
+      ]);
+      expect(result, const [
+        DashboardWidgetPlacement(kind: DashboardWidgetKind.battery),
+        DashboardWidgetPlacement(
+          kind: DashboardWidgetKind.favorites,
+          size: DashboardWidgetSize.large,
+        ),
       ]);
     });
 
@@ -109,7 +140,7 @@ void main() {
     });
 
     test('nextSize cycles through allowed sizes', () {
-      const kind = DashboardWidgetKind.speedometer;
+      const kind = DashboardWidgetKind.weather;
       var size = DashboardWidgetSize.small;
       final seen = <DashboardWidgetSize>[];
       for (var i = 0; i < DashboardCatalog.sizesOf(kind).length; i++) {
@@ -144,7 +175,21 @@ void main() {
     });
 
     test('phone portrait scrolls with comfortable rows', () {
-      final metrics = metricsFor(const Size(358, 600));
+      final metrics = DashboardGridMetrics.compute(
+        space: const Size(358, 480),
+        placements: const [
+          DashboardWidgetPlacement(
+            kind: DashboardWidgetKind.favorites,
+            size: DashboardWidgetSize.large,
+          ),
+          DashboardWidgetPlacement(
+            kind: DashboardWidgetKind.weather,
+            size: DashboardWidgetSize.tall,
+          ),
+          DashboardWidgetPlacement(kind: DashboardWidgetKind.battery),
+          DashboardWidgetPlacement(kind: DashboardWidgetKind.battery),
+        ],
+      );
       expect(metrics.scrolls, isTrue);
       expect(metrics.rowHeight, greaterThanOrEqualTo(DashboardGridMetrics.minScrollRowHeight));
     });

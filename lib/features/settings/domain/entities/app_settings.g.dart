@@ -52,6 +52,7 @@ _DashboardPreferences _$DashboardPreferencesFromJson(Map<String, dynamic> json) 
       layout: (json['layout'] as List<dynamic>?)
           ?.map((e) => DashboardWidgetPlacement.fromJson(e as Map<String, dynamic>))
           .toList(),
+      dock: (json['dock'] as List<dynamic>?)?.map((e) => e as String).toList(),
     );
 
 Map<String, dynamic> _$DashboardPreferencesToJson(_DashboardPreferences instance) =>
@@ -59,6 +60,7 @@ Map<String, dynamic> _$DashboardPreferencesToJson(_DashboardPreferences instance
       'use24HourClock': instance.use24HourClock,
       'showSeconds': instance.showSeconds,
       'layout': ?instance.layout?.map((e) => e.toJson()).toList(),
+      'dock': ?instance.dock,
     };
 
 _UiPreferences _$UiPreferencesFromJson(Map<String, dynamic> json) => _UiPreferences(

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/di/injection.dart';
@@ -9,6 +10,7 @@ import '../features/settings/presentation/bloc/theme_cubit.dart';
 import 'app.dart';
 import 'app_bloc_observer.dart';
 import 'config/app_config.dart';
+import 'demo/demo_data.dart';
 import 'fatal_error_app.dart';
 import 'lifecycle/app_lifecycle_observer.dart';
 import 'router/app_router.dart';
@@ -33,8 +35,16 @@ Future<void> bootstrap() async {
     return;
   }
 
-  // "Recently played" records real listening app-wide, whichever screen is open.
-  getIt<ListeningHistoryRecorder>().start();
+  _registerFontLicense();
+
+  if (config.useDemoData) {
+    registerDemoRepositories(getIt);
+    logger.warning('DEMO DATA: GPS, weather, media and battery are simulated');
+  } else {
+    // "Recently played" records real listening app-wide, whichever screen
+    // is open. Not in demo mode: simulated tracks must not be persisted.
+    getIt<ListeningHistoryRecorder>().start();
+  }
 
   logger.info(
     'VELTRIX starting · ${config.environment.name}'
@@ -42,13 +52,23 @@ Future<void> bootstrap() async {
   );
 
   runApp(
-    VeltrixApp(
-      router: getIt<AppRouter>().config,
-      themeCubit: getIt<ThemeCubit>(),
-      lifecycleObserver: getIt<AppLifecycleObserver>(),
+    DemoDataScope(
+      enabled: config.useDemoData,
+      child: VeltrixApp(
+        router: getIt<AppRouter>().config,
+        themeCubit: getIt<ThemeCubit>(),
+        lifecycleObserver: getIt<AppLifecycleObserver>(),
+      ),
     ),
   );
 }
+
+/// Shows the bundled display font's licence in the app's licence page.
+void _registerFontLicense() => LicenseRegistry.addLicense(() async* {
+  yield LicenseEntryWithLineBreaks(const [
+    'Barlow Condensed',
+  ], await rootBundle.loadString('assets/fonts/OFL.txt'));
+});
 
 void _installErrorHandlers(AppLogger logger) {
   // Errors thrown during build, layout and paint.

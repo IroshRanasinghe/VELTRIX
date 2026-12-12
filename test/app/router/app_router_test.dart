@@ -4,6 +4,7 @@ import 'package:veltrix/app/router/app_router.dart';
 import 'package:veltrix/app/router/app_routes.dart';
 import 'package:veltrix/core/di/injection.dart';
 import 'package:veltrix/features/dashboard/presentation/pages/home_dashboard_page.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/cards/favorites_card.dart';
 import 'package:veltrix/features/media/presentation/pages/media_center_page.dart';
 import 'package:veltrix/features/settings/presentation/pages/settings_page.dart';
 import 'package:veltrix/shared/widgets/placeholder_page.dart';
@@ -65,7 +66,13 @@ void main() {
     addTearDown(tester.view.reset);
 
     final router = await TestApp().pump(tester, initialLocation: AppRoutes.home);
-    await tester.tap(find.text(FeatureDestination.media.label));
+    // The favorites tile (the rail shows the same module too).
+    await tester.tap(
+      find.descendant(
+        of: find.byType(FavoritesCard),
+        matching: find.text(FeatureDestination.media.label),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(router.state.uri.path, FeatureDestination.media.path);
 
