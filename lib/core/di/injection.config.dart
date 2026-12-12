@@ -84,6 +84,12 @@ import 'package:veltrix/features/media/presentation/bloc/media_player_cubit.dart
     as _i237;
 import 'package:veltrix/features/media/presentation/bloc/volume_cubit.dart'
     as _i147;
+import 'package:veltrix/features/places/data/local_places_repository.dart'
+    as _i63;
+import 'package:veltrix/features/places/domain/repositories/places_repository.dart'
+    as _i783;
+import 'package:veltrix/features/places/presentation/bloc/places_cubit.dart'
+    as _i754;
 import 'package:veltrix/features/settings/data/datasources/settings_local_data_source.dart'
     as _i189;
 import 'package:veltrix/features/settings/data/repositories/settings_repository_impl.dart'
@@ -246,6 +252,12 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i361.Dio>(instanceName: 'weatherDio'),
       ),
     );
+    gh.lazySingleton<_i783.PlacesRepository>(
+      () => _i63.LocalPlacesRepository(
+        gh<_i85.KeyValueStore>(),
+        gh<_i762.AppLogger>(),
+      ),
+    );
     gh.lazySingleton<_i659.RecentTracksRepository>(
       () => _i585.LocalRecentTracksRepository(
         gh<_i85.KeyValueStore>(),
@@ -298,6 +310,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i525.ApiClient>(
       () => _i525.ApiClient(gh<_i361.Dio>(), gh<_i991.AppConfig>()),
+    );
+    gh.factory<_i754.PlacesCubit>(
+      () => _i754.PlacesCubit(gh<_i783.PlacesRepository>()),
     );
     gh.factory<_i944.MediaLibraryCubit>(
       () => _i944.MediaLibraryCubit(

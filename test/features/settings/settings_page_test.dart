@@ -51,12 +51,14 @@ void main() {
       '/settings/appearance',
       '/settings/driving',
       '/settings/my-vehicle',
+      '/settings/places',
       '/settings/about',
     ]);
     expect(SettingsGroup.values.map((g) => g.label), [
       'Appearance',
       'Driving',
       'My vehicle',
+      'Places',
       'About',
     ]);
   });

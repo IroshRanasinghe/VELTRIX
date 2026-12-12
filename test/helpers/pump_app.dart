@@ -20,6 +20,7 @@ import 'package:veltrix/features/dashboard/presentation/bloc/weather_cubit.dart'
 import 'package:veltrix/features/media/presentation/bloc/media_library_cubit.dart';
 import 'package:veltrix/features/media/presentation/bloc/media_player_cubit.dart';
 import 'package:veltrix/features/media/presentation/bloc/volume_cubit.dart';
+import 'package:veltrix/features/places/presentation/bloc/places_cubit.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/bloc/day_night_cubit.dart';
 import 'package:veltrix/features/settings/presentation/bloc/general_settings_cubit.dart';
@@ -32,6 +33,7 @@ import 'package:veltrix/features/vehicle/presentation/bloc/my_vehicle_cubit.dart
 import 'dashboard_fakes.dart';
 import 'media_fakes.dart';
 import 'mocks.dart';
+import 'places_fakes.dart';
 import 'vehicle_fakes.dart';
 
 /// Wires the real app with a mocked [SettingsRepository] and fake device
@@ -51,6 +53,7 @@ class TestApp {
     FakeVehicleCatalogueRepository? vehicleCatalogue,
     FakeVehicleProfileRepository? vehicleProfiles,
     FakeVehiclePhotoRepository? vehiclePhotos,
+    FakePlacesRepository? places,
 
     /// The day/night clock. The default is late evening in UTC: night by
     /// the clock fallback and at the default test fix (Colombo), so page
@@ -70,7 +73,8 @@ class TestApp {
        mediaPreferencesRepository = mediaPreferences ?? FakeMediaPreferencesRepository(),
        vehicleCatalogueRepository = vehicleCatalogue ?? FakeVehicleCatalogueRepository(),
        vehicleProfileRepository = vehicleProfiles ?? FakeVehicleProfileRepository(),
-       vehiclePhotoRepository = vehiclePhotos ?? FakeVehiclePhotoRepository() {
+       vehiclePhotoRepository = vehiclePhotos ?? FakeVehiclePhotoRepository(),
+       placesRepository = places ?? FakePlacesRepository() {
     registerTestFallbacks();
     // Like the real repository: a saved dashboard group is what the next load returns.
     var current = stored;
@@ -95,6 +99,7 @@ class TestApp {
       now: now ?? () => DateTime.utc(2026, 12, 12, 20),
     );
     drivingStateCubit = DrivingStateCubit(locationRepository);
+    placesCubit = PlacesCubit(placesRepository);
     myVehicleCubit = MyVehicleCubit(vehicleCatalogueRepository, vehicleProfileRepository);
     getIt
       ..registerFactory<StartupCubit>(
@@ -137,6 +142,7 @@ class TestApp {
   final FakeVehicleCatalogueRepository vehicleCatalogueRepository;
   final FakeVehicleProfileRepository vehicleProfileRepository;
   final FakeVehiclePhotoRepository vehiclePhotoRepository;
+  final FakePlacesRepository placesRepository;
   late final ThemeCubit themeCubit;
   late final UiPreferencesCubit uiPreferencesCubit;
   late final GeneralSettingsCubit generalSettingsCubit;
@@ -147,6 +153,9 @@ class TestApp {
 
   /// App-wide; fed by [locationRepository] speeds.
   late final DrivingStateCubit drivingStateCubit;
+
+  /// App-wide; fed by [placesRepository].
+  late final PlacesCubit placesCubit;
 
   Future<GoRouter> pump(WidgetTester tester, {String? initialLocation}) async {
     final router = initialLocation == null
@@ -164,6 +173,7 @@ class TestApp {
     unawaited(dayNightCubit.start());
     unawaited(myVehicleCubit.start());
     unawaited(drivingStateCubit.start());
+    unawaited(placesCubit.start());
     await tester.pumpWidget(
       _ClosesOnDispose(
         // Keyed per TestApp: re-pumping another TestApp in the same test
@@ -173,6 +183,7 @@ class TestApp {
           dayNightCubit,
           myVehicleCubit,
           drivingStateCubit,
+          placesCubit,
           uiPreferencesCubit,
           generalSettingsCubit,
         ],
@@ -184,6 +195,7 @@ class TestApp {
           dayNightCubit: dayNightCubit,
           myVehicleCubit: myVehicleCubit,
           drivingStateCubit: drivingStateCubit,
+          placesCubit: placesCubit,
         ),
       ),
     );
