@@ -39,6 +39,20 @@ const _firstPaint = VehicleProfile(
   paintId: 'super-white-ii',
 );
 
+Future<void> _startMoving(WidgetTester tester, TestApp app) async {
+  app.locationRepository.emit(
+    LocationFix(
+      latitude: 6.9,
+      longitude: 79.8,
+      timestamp: DateTime.utc(2026, 12, 12),
+      speedMps: 15,
+    ),
+  );
+  await tester.pump();
+  await tester.pump();
+  expect(app.drivingStateCubit.state.moving, isTrue);
+}
+
 void main() {
   tearDown(getIt.reset);
 
@@ -297,25 +311,35 @@ void main() {
     final app = TestApp(vehicleProfiles: FakeVehicleProfileRepository(_saved));
     await app.pump(tester, initialLocation: FeatureDestination.vehicle.path);
     final cubit = tester.element(find.byType(GarageView)).read<GarageCubit>();
-    final before = cubit.state.draft.paintId;
+    final initial = cubit.state.draft.paintId;
     expect(find.bySemanticsLabel(RegExp('Locked while driving')), findsNothing);
 
-    app.locationRepository.emit(
-      LocationFix(
-        latitude: 6.9,
-        longitude: 79.8,
-        timestamp: DateTime.utc(2026, 12, 12),
-        speedMps: 15,
-      ),
-    );
+    // Parked: the same tap changes the paint, so the locked check below
+    // isn't vacuous.
+    await tester.ensureVisible(find.byType(GaragePaintMedallion).at(1));
+    await tester.tap(find.byType(GaragePaintMedallion).at(1));
     await tester.pump();
-    await tester.pump();
-    expect(app.drivingStateCubit.state.moving, isTrue);
-    expect(find.bySemanticsLabel(RegExp('Locked while driving')), findsOneWidget);
+    final picked = cubit.state.draft.paintId;
+    expect(picked, isNot(initial));
 
-    await tester.tap(find.byType(GaragePaintMedallion).at(1), warnIfMissed: false);
+    await _startMoving(tester, app);
+    expect(find.bySemanticsLabel(RegExp('Locked while driving')), findsOneWidget);
+    await tester.tap(find.byType(GaragePaintMedallion).at(2), warnIfMissed: false);
     await tester.pump();
-    expect(cubit.state.draft.paintId, before);
+    expect(cubit.state.draft.paintId, picked);
+  });
+
+  testWidgets('the model search closes when the car starts moving', (tester) async {
+    setMediaScreen(tester, const Size(1280, 720));
+    final app = TestApp(vehicleProfiles: FakeVehicleProfileRepository(_saved));
+    await app.pump(tester, initialLocation: FeatureDestination.vehicle.path);
+    await tester.tap(find.byType(ModelSelector));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+
+    await _startMoving(tester, app);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
   });
 
   testWidgets('leaving with unsaved changes asks first', (tester) async {

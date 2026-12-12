@@ -46,3 +46,19 @@ class MovingLock extends StatelessWidget {
     );
   }
 }
+
+/// Closes the dialog or sheet it wraps as soon as the car starts moving.
+/// For overlays that need typing or setup, which are separate routes above
+/// any [MovingLock] (spec §8).
+class PopWhenMoving extends StatelessWidget {
+  const PopWhenMoving({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => BlocListener<DrivingStateCubit, DrivingState>(
+    listenWhen: (previous, current) => !previous.moving && current.moving,
+    listener: (context, _) => Navigator.of(context).maybePop(),
+    child: child,
+  );
+}

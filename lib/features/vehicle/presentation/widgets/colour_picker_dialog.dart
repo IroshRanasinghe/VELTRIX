@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/extensions/context_extensions.dart';
+import '../../../../shared/components/moving_lock.dart';
 import '../../domain/entities/vehicle_profile.dart';
 
 /// "Custom colour": pick any colour (saturation/brightness square and a
@@ -9,7 +10,7 @@ import '../../domain/entities/vehicle_profile.dart';
 Future<Color?> showColourPicker(BuildContext context, {required Color initial}) =>
     showDialog<Color>(
       context: context,
-      builder: (_) => _ColourPickerDialog(initial: initial),
+      builder: (_) => PopWhenMoving(child: _ColourPickerDialog(initial: initial)),
     );
 
 class _ColourPickerDialog extends StatefulWidget {
