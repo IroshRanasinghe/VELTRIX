@@ -35,12 +35,6 @@ enum FeatureDestination {
     'Choose your vehicle and its colour',
   ),
   apps('/apps', 'Apps', Icons.apps_rounded, 'Installed and favorite applications'),
-  customization(
-    '/customization',
-    'Customization',
-    Icons.palette_rounded,
-    'Wallpapers, layouts and widgets',
-  ),
   voiceAssistant('/voice-assistant', 'Voice', Icons.mic_rounded, 'Hands-free voice assistant'),
   drivingMode(
     '/driving-mode',

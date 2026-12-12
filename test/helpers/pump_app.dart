@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:veltrix/app/app.dart';
 import 'package:veltrix/app/router/app_router.dart';
+import 'package:veltrix/app/router/app_routes.dart';
 import 'package:veltrix/core/di/injection.dart';
 import 'package:veltrix/core/driving/driving_state_cubit.dart';
 import 'package:veltrix/core/platform/platform_capabilities.dart';
@@ -36,7 +37,7 @@ import 'vehicle_fakes.dart';
 /// resolve from [getIt].
 class TestApp {
   TestApp({
-    AppSettings stored = const AppSettings(),
+    this.stored = const AppSettings(),
     LocationAvailability location = LocationAvailability.available,
     FakeWeatherRepository? weather,
     FakePowerRepository? power,
@@ -106,6 +107,8 @@ class TestApp {
       );
   }
 
+  /// What the mocked repository loads.
+  final AppSettings stored;
   final MockSettingsRepository repository;
   final FakeLocationRepository locationRepository;
   final FakeWeatherRepository weatherRepository;
@@ -133,6 +136,11 @@ class TestApp {
         : createAppRouter(initialLocation: initialLocation);
     addTearDown(router.dispose);
     addTearDown(themeCubit.close);
+    // Startup applies the stored theme; a test that starts past it gets the
+    // same, so a stored style (e.g. Always day) really renders.
+    if (initialLocation != null && initialLocation != AppRoutes.startup) {
+      themeCubit.apply(stored.theme);
+    }
     unawaited(dayNightCubit.start());
     unawaited(myVehicleCubit.start());
     unawaited(drivingStateCubit.start());

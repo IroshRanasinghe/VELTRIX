@@ -84,10 +84,11 @@ lib/
 │   └── widgets/                  PlaceholderPage, ScreenInfoPanel
 └── features/
     ├── startup/                  initialization screen + StartupCubit
-    ├── settings/                 preferences (data/domain/presentation), ThemeCubit, settings page
+    ├── settings/                 preferences (data/domain/presentation), ThemeCubit, two-pane settings
+                                  (`/settings/<group>`: appearance, driving, my-vehicle, about)
     ├── dashboard/                Home Dashboard (see below)
     ├── media/                    Media Center (see below)
-    └── navigation, connectivity, vehicle, apps, customization,
+    └── navigation, connectivity, vehicle, apps,
         voice_assistant, driving_mode, screen_saver   (empty, to be built)
 assets/  images/ icons/ fonts/ wallpapers/
 config/  env.example.json
@@ -286,6 +287,7 @@ flutter test --coverage
 | Media platform channel: payload parsing, method contract, error handling, artwork cache, one shared native listener, non-Android behaviour | `test/features/media/media_platform_test.dart` |
 | Listening history (10 s rule, skips, several apps), history storage, player/volume/library cubits | `test/features/media/media_state_test.dart` |
 | Routing | `test/app/router/app_router_test.dart` |
+| Settings shell: wide two-pane vs portrait push, URL follows the group, moving banner, every screen × Midnight/Graphite/Daylight, 1.3× text | `test/features/settings/settings_page_test.dart` |
 | Theme configuration | `test/app/theme/app_theme_test.dart` |
 | Day/night (solar calculator, polar day/night, location loss, clock fallback, Follow car) and the Match-my-car accent | `test/features/settings/day_night_test.dart`; app-level theme wiring in `test/app/app_test.dart` |
 | Responsive utilities | `test/core/responsive/responsive_test.dart` |

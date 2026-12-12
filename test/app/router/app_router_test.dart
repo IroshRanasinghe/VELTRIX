@@ -7,6 +7,7 @@ import 'package:veltrix/features/dashboard/presentation/pages/home_dashboard_pag
 import 'package:veltrix/features/dashboard/presentation/widgets/cards/favorites_card.dart';
 import 'package:veltrix/features/media/presentation/pages/media_center_page.dart';
 import 'package:veltrix/features/settings/presentation/pages/settings_page.dart';
+import 'package:veltrix/features/settings/presentation/settings_routes.dart';
 import 'package:veltrix/shared/widgets/placeholder_page.dart';
 
 import '../../helpers/pump_app.dart';
@@ -23,6 +24,21 @@ void main() {
   testWidgets('settings route renders the settings page', (tester) async {
     await TestApp().pump(tester, initialLocation: AppRoutes.settings);
     expect(find.byType(SettingsPage), findsOneWidget);
+  });
+
+  testWidgets('every settings group has a route', (tester) async {
+    final router = await TestApp().pump(tester, initialLocation: AppRoutes.settings);
+    for (final group in SettingsGroup.values) {
+      router.go(group.path);
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, group.path);
+      expect(tester.widget<SettingsPage>(find.byType(SettingsPage)).group, group);
+    }
+  });
+
+  testWidgets('customization folds into Settings › Appearance', (tester) async {
+    await TestApp().pump(tester, initialLocation: '/customization');
+    expect(find.text('Not found'), findsWidgets);
   });
 
   testWidgets('media route renders the Media Center', (tester) async {
@@ -50,6 +66,7 @@ void main() {
       AppRoutes.startup,
       AppRoutes.home,
       AppRoutes.settings,
+      ...SettingsGroup.values.map((g) => g.path),
       ...FeatureDestination.values.map((d) => d.path),
     ];
     expect(paths.toSet().length, paths.length);
