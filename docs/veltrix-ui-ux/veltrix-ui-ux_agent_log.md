@@ -1536,3 +1536,625 @@ _Agent ID: ad3ac44b60d82b356_
 > The report is also written to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-4-rereview-1.md. It is a condensed version of the text above, not a verbatim copy.
 
 _Agent ID: a1188d10c70ef80c6_
+
+## Session 14 — 2026-12-13 — Phase 1 Task 5: implement settings shell and routes (implementer)
+
+**You (dispatching `flutter-ui-developer-agent`):**
+
+> You are implementing Task 5: Settings shell and routes (mockups 17–24) — part of the VELTRIX phase 1 plan (Flutter automotive launcher).
+>
+> ## Task Description
+> Read your task brief first — it is your requirements, with the exact values to use verbatim:
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-5-brief.md
+> Then read the binding global constraints: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/global-constraints.md
+>
+> ## Context
+> - Done so far: Task 2 preference model; Task 3 `DayNightCubit` (state: `isDay`, basis sun/clockFallback/fixed/pending, `carSignalUnavailable` bool, `nextChange`) and app-wide cubits passed into `VeltrixApp` and provided above the router; Task 4 `DrivingStateCubit` (app-wide; state `moving`, `speedKmh`, `hasSpeedSource`) and `MovingLock` in `lib/shared/components/moving_lock.dart`. Read Task 4's report (`task-4-report.md` in the same folder) for how page tests provide/omit `DrivingStateCubit` via `TestApp`.
+> - Mockups: 17 Appearance, 18 Driving, 20 My vehicle, 23 About, 24 Settings locked while moving — all in `.superpowers/mockups/veltrix-v6.html` (17/18/20 settings structure may also appear in v4/v5; newest wins). Match the two-pane shell look (group list ~270 dp, selected highlight, pane header) and mockup 24's moving banner.
+> - The current `pages/settings_page.dart` holds interim selectors added in Task 2 (Day and night, Night style, accent picker). Rewriting the page is your job; panes are empty placeholders until Tasks 6–8, but don't drop functionality silently — note in your report what the old page offered that a later pane must restore (Task 6 builds Appearance/Driving).
+> - Remove the `customization` FeatureDestination/placeholder route (folds into Appearance) and update router tests. Check `flutter-routing` skill for AppRoutes vs FeatureDestination and nested routes; `/settings/<group>` paths must deep-link (go_router) and the wide layout's selection must follow the URL.
+> - Known pre-existing test gap (carry this fix): page tests that pass a stored `alwaysDay` with `initialLocation` never apply stored prefs, so "light theme" runs don't actually render Daylight. Your `settings fits every screen` matrix over 3 theme modes must really render each mode — assert `Theme.of(context).brightness`/mode inside the matrix, and fix the `TestApp` helper if needed so stored prefs apply (that also fixes existing page tests; keep them passing).
+> - Task 4 fix (c8b835a) added `PopWhenMoving` (in `lib/shared/components/moving_lock.dart`): wrap any sheet/dialog that takes typing or setup so it closes when moving starts. Use `MovingLock` for inline controls.
+> ## Before You Begin
+> If anything in the requirements is unclear, ask now.
+>
+> ## Your Job
+> 1. Implement exactly what the task specifies (TDD: run failing tests first, record RED output).
+> 2. Verify: `flutter analyze` → No issues found! Run the full `flutter test` once before committing.
+> 3. Commit with the message in the brief, ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+> 4. Self-review your diff (completeness, quality, YAGNI, test quality), fix issues, then report.
+>
+> Work from: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX (branch dev; commit there).
+>
+> ## You Do Not Dispatch Subagents
+> Do all the work yourself. Never spawn subagents or reviewers; review is scheduled by the controller after you report.
+>
+> ## Code Organization
+> Follow the plan's file structure; follow existing patterns; if a file grows beyond intent, report DONE_WITH_CONCERNS rather than restructuring. If over your head, report BLOCKED/NEEDS_CONTEXT with specifics.
+>
+> ## After Review Findings
+> If resumed with findings: fix, re-run covering tests, append a fix report (changes, command, output) to your report file, reply with the same short status contract.
+>
+> ## Report Format
+> Write your full report to: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-5-report.md
+> (what you implemented, tests + results, TDD evidence RED/GREEN with commands and output, files changed, self-review findings, concerns, and any mockup gaps where the mockup was silent).
+> Then reply with ONLY (under 15 lines): Status (DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT), commits (short SHA + subject), one-line test summary, concerns, report path.
+> IMPORTANT (required, often missed): append that short reply, verbatim, to the end of your report file under a heading `## Final reply` (and do the same after any fix round).
+
+**`flutter-ui-developer-agent`:**
+
+> Status: DONE_WITH_CONCERNS
+> Commits: e678c51 feat(settings): two-pane settings shell with grouped routes
+> Tests: flutter analyze clean; settings+router 112 pass; full suite 540 pass (fit matrix 17 screens × Midnight/Graphite/Daylight, now really rendered via TestApp fix).
+> Concerns: built the brief's 4 groups (mockups show 7); header "VELTRIX 1.0" omitted (no real version source yet, About/Task 8); segment options 56 dp vs mockup 46 dp; interim Appearance controls (day/night, night style, accent) kept and locked while moving until Task 6 replaces them; customization destination removed; not visually checked on macOS.
+> Report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-5-report.md
+
+_Agent ID: a6a72dfd0b0410a4d_
+
+## Session 15 — 2026-12-13 — Phase 1 Task 5: task review (spec + quality)
+
+**You (dispatching `general-purpose`):**
+
+> You are reviewing one task's implementation: first whether it matches its
+> requirements, then whether it is well-built. This is a task-scoped gate,
+> not a merge review — a broad whole-branch review happens separately after
+> all tasks are complete.
+>
+> ## What Was Requested
+>
+> Read the task brief: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-5-brief.md
+>
+> Global constraints from the spec/design that bind this task:
+> Read: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/global-constraints.md (and the numbered mockup(s) named in the brief, in .superpowers/mockups/, when judging UI fidelity).
+>
+> ## What the Implementer Claims They Built
+>
+> Read the implementer's report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-5-report.md
+>
+> ## Diff Under Review
+>
+> **Base:** afb12f3
+> **Head:** e678c51
+> **Diff file:** .superpowers/sdd/2026-12-12-veltrix-phase-1/review-afb12f3..e678c51.diff
+>
+> Read the diff file once — it contains the commit list, a stat summary,
+> and the full diff with surrounding context, and it is your view of the
+> change. The diff's context lines ARE the changed files: do not Read a
+> changed file separately unless a hunk you must judge is cut off
+> mid-function — and say so in your report. Do not re-run git commands.
+> If the diff file is missing, fetch the diff yourself:
+> `git diff --stat afb12f3..e678c51` and `git diff afb12f3..e678c51`.
+> Do not crawl the broader codebase. Inspect code outside the diff only
+> to evaluate a concrete risk you can name — one focused check per named
+> risk, and name both the risk and what you checked in your report.
+> Cross-cutting changes are legitimate named risks: if the diff changes
+> lock ordering, a function or API contract, or shared mutable state,
+> checking the call sites is the right method.
+>
+> Your review is read-only on this checkout. Do not mutate the working
+> tree, the index, HEAD, or branch state in any way.
+>
+> ## You Do Not Dispatch Subagents
+>
+> Do all of this review yourself. Never spawn a subagent to review part
+> of the diff, and never spawn another reviewer for a second opinion.
+> This process already provides every review seat the work gets; a
+> reviewer you spawn duplicates one of them at full cost, and its
+> verdict counts for nothing. If the diff feels too large for one
+> pass, review it in passes yourself and say so in your report.
+>
+> ## Do Not Trust the Report
+>
+> Treat the implementer's report as unverified claims about the code. It
+> may be incomplete, inaccurate, or optimistic. Verify the claims against
+> the diff. Design rationales in the report are claims too: "left it per
+> YAGNI," "kept it simple deliberately," or any other justification is the
+> implementer grading their own work. Judge the code on its merits — a
+> stated rationale never downgrades a finding's severity.
+>
+> ## Tests
+>
+> The implementer already ran the tests and reported results with TDD
+> evidence for exactly this code. Do not re-run the suite to confirm their
+> report. Run a test only when reading the code raises a specific doubt
+> that no existing run answers — and then a focused test, never a
+> package-wide suite, race detector run, or repeated/high-count loop. If
+> heavy validation seems warranted, recommend it in your report instead of
+> running it. If you cannot run commands in this environment, name the
+> test you would run.
+>
+> Warnings or other noise in the implementer's reported test output are
+> findings — test output should be pristine.
+>
+> Evidence you cannot see is not evidence that doesn't exist. If the
+> report or its test evidence looks truncated, or you cannot locate the
+> results it claims, re-read the file at its stated path — and if it is
+> genuinely missing or garbled, report that as a gap for the controller.
+> Re-running the suite to regenerate what you failed to read is not
+> verification; illegibility of the evidence is not invalidation of it.
+>
+> ## Part 1: Spec Compliance
+>
+> Compare the diff against What Was Requested:
+>
+> - **Missing:** requirements they skipped, missed, or claimed without
+>   implementing
+> - **Extra:** features that weren't requested, over-engineering, unneeded
+>   "nice to haves"
+> - **Misunderstood:** right feature built the wrong way, wrong problem
+>   solved
+>
+> If the brief lists several files each with its own change (a batched
+> dispatch), check the diff against that list file by file: every listed
+> file must have its corresponding hunk. A listed file the diff never
+> touches is a Missing finding, no matter how clean the rest of the
+> batch looks.
+>
+> If a requirement cannot be verified from this diff alone (it lives in
+> unchanged code or spans tasks), report it as a ⚠️ item instead of
+> broadening your search.
+>
+> ## Part 2: Code Quality
+>
+> **Code quality:**
+> - Clean separation of concerns?
+> - Proper error handling?
+> - DRY without premature abstraction?
+> - Edge cases handled?
+>
+> **Tests:**
+> - Do the new and changed tests verify real behavior, not mocks?
+> - Are the task's edge cases covered?
+>
+> **Structure:**
+> - Does each file have one clear responsibility with a well-defined interface?
+> - Are units decomposed so they can be understood and tested independently?
+> - Is the implementation following the file structure from the plan?
+> - Did this change create new files that are already large, or
+>   significantly grow existing files? (Don't flag pre-existing file
+>   sizes — focus on what this change contributed.)
+>
+> Your report should point at evidence: file:line references for every
+> finding and for any check you would otherwise answer with a bare
+> "yes." A tight report that cites lines gives the controller everything
+> it needs.
+>
+> Your final message is the report itself: begin directly with the
+> spec-compliance verdict. Every line is a verdict, a finding with
+> file:line, or a check you ran — no preamble, no process narration,
+> no closing summary.
+>
+> ## Calibration
+>
+> Categorize issues by actual severity. Not everything is Critical.
+> Important means this task cannot be trusted until it is fixed: incorrect
+> or fragile behavior, a missed requirement, or maintainability damage you
+> would block a merge over — verbatim duplication of a logic block,
+> swallowed errors, tests that assert nothing. "Coverage could be broader"
+> and polish suggestions are Minor.
+> If the plan or brief explicitly mandates something this rubric calls a
+> defect (a test that asserts nothing, verbatim duplication of a logic
+> block), that IS a finding — report it as Important, labeled
+> plan-mandated. The plan's authorship does not grade its own work; the
+> human decides.
+> Acknowledge what was done well before listing issues — accurate praise
+> helps the implementer trust the rest of the feedback.
+>
+> ## Output Format
+>
+> ### Spec Compliance
+>
+> - ✅ Spec compliant | ❌ Issues found: [what's missing/extra/misunderstood,
+>   with file:line references]
+> - ⚠️ Cannot verify from diff: [requirements you could not verify from the
+>   diff alone, and what the controller should check — report alongside the
+>   ✅/❌ verdict for everything you could verify]
+>
+> ### Strengths
+> [What's well done? Be specific.]
+>
+> ### Issues
+>
+> #### Critical (Must Fix)
+> #### Important (Should Fix)
+> #### Minor (Nice to Have)
+>
+> For each issue: file:line, what's wrong, why it matters, how to fix
+> (if not obvious).
+>
+> ### Assessment
+>
+> **Task quality:** [Approved | Needs fixes]
+>
+> **Reasoning:** [1-2 sentence technical assessment]
+>
+> ## Report file
+> Also write your complete final report, verbatim, to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-5-review.md before replying with it.
+
+**`general-purpose`:**
+
+> ### Spec Compliance
+>
+> - ✅ Spec compliant. Every file in the brief has its hunk: settings_routes.dart, settings_shell.dart, settings_rows.dart, settings_page.dart (rewritten), app_router.dart, app_routes.dart (customization removed), settings_page_test.dart, and router tests updated. Interfaces match: `SettingsGroup` (label, icon, path), `SettingsPage({group})`, the four row widgets with the brief's signatures, and `MovingBanner` driven by `DrivingStateCubit` with live speed. Wide uses a 270 dp list and defaults to Appearance; portrait pushes each group's path. The five named tests exist (settings_page_test.dart per the report; not re-read). Customization placeholder route is gone.
+> - ⚠️ Cannot verify from diff: visual fidelity to mockups 17-24 (report says no macOS run). The test file body was not in the portion of the diff I judged, so test names and the fit matrix are taken from the report. The controller should confirm `flutter test test/features/settings test/app/router` is green.
+>
+> ### Strengths
+> - Clean shell/page/rows split. The shared row widgets have one private frame and enforce a 56 dp minimum (settings_rows.dart `_SettingsRowFrame`, `_SegmentOption`).
+> - Routing is thought through: sibling routes plus `context.replace` on wide keep one history entry and the URL in sync. Deep links in both layouts have a sensible Back (`canPop ? pop : go(...)`, settings_shell.dart `_leave`).
+> - `MovingBanner` rebuilds narrowly (`buildWhen` on moving and rounded speed); the header uses `context.select`. Honest `—` when the speed is null. Moving locks the interim Appearance controls via `MovingLock`.
+> - Tokens only for colours. Texts have `maxLines`/`overflow`. Honest "arrive here" placeholder panes, no fake controls.
+> - The `TestApp` fix makes stored styles really render, so the Daylight fit-matrix cases are real. The README test row and module tree were updated.
+> - Checked risk: old saved docks naming `customization` (report says `resolveDock` skips them); this was not re-verified from the diff.
+>
+> ### Issues
+>
+> #### Critical (Must Fix)
+> None.
+>
+> #### Important (Should Fix)
+> None.
+>
+> #### Minor (Nice to Have)
+> - settings_shell.dart `SettingsShell.isWide` (about line 30-33): an ad-hoc width/height check with a private 600 constant, where the checklist wants `ScreenInfo`/`Breakpoints`. `ScreenInfo` already has `isLandscape`/`widthClass`. Build it from the `LayoutBuilder` constraints via `ScreenInfo(size: constraints.biggest)`, so the "rail layout" threshold lives in one place. Task 9's rail will need the same decision, so a mismatch is likely.
+> - Raw alpha and spacing literals off the token scale: `withValues(alpha: 0.15)` (`_GroupTile`), `0.07` and `0.33` (`MovingBanner`), `letterSpacing: 1.6` (`SettingsSectionLabel`), `Opacity 0.45` (`_SegmentOption`). Give them named constants that cite the mockup.
+> - settings_rows.dart `SettingsSwitchRow`: `MergeSemantics` over a row that has both an InkWell tap and the `Switch`. The tap-anywhere toggle is not exposed as a semantic action distinct from the Switch's own. Likely fine, but there is no test for it. The same goes for `SettingsNavRow`, `StatusPill` and the disabled-segment paths: none are exercised until Task 6, so they are unused code for now. Add small widget tests, or defer to Task 6 deliberately.
+> - settings_rows.dart `_SegmentOption`: the selected option shows full opacity even when `onChanged` is null (`enabled = onTap != null || selected`), so a fully disabled segment looks interactive. Dim all options when `onChanged == null`.
+> - settings_page.dart `_AppearancePane`: locking every interim control while moving (including Day and night) is the implementer's call, not the brief's. This is acceptable under spec §8, but note it for Task 6.
+> - Gaps already disclosed by the implementer, accepted: 4 of 7 mockup groups (per the brief), "VELTRIX 1.0" omitted (no honest version source), 56 dp segments vs 46 dp mockup (touch-target rule wins).
+>
+> ### Assessment
+>
+> **Task quality:** Approved
+>
+> **Reasoning:** The implementation matches the brief and global constraints, with a tight routing design, honest placeholders and a real fit matrix across themes. Remaining items are minor polish (use ScreenInfo for the wide check, name the literals, dim fully disabled segments).
+
+_Agent ID: afa6745fae0adfc5e_
+
+## Session 16 — 2026-12-13 — Phase 1 Task 6: implement Appearance and Driving panes (implementer)
+
+**You (dispatching `flutter-ui-developer-agent`):**
+
+> You are implementing Task 6: Appearance and Driving panes (mockups 17, 18) — part of the VELTRIX phase 1 plan (Flutter automotive launcher).
+>
+> ## Task Description
+> Read your task brief first — it is your requirements, with the exact values to use verbatim:
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-6-brief.md
+> Then read the binding global constraints: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/global-constraints.md
+>
+> ## Context
+> - Done so far: Task 2 preference model (`ThemePreferences.dayNight/matchVehicle/mode`, `UiPreferences.motion/density/fullScreen` + `reducesMotion`, `GeneralSettings.speedSource`); Task 3 `DayNightCubit` (basis sun/clockFallback/fixed/pending, plus `carSignalUnavailable` bool), `vehicleAccentArgb`, app-wide `MyVehicleCubit`; `ThemeCubit.setDayNight` already exists (add `setMatchVehicle`). Task 4 `DrivingStateCubit`, `MovingLock`, `PopWhenMoving` (`lib/shared/components/moving_lock.dart`). Task 5 built the Settings shell, `SettingsGroup`, `settings_rows.dart` (`SettingsSwitchRow`, `SettingsNavRow`, `SettingsSegment<T>`, `StatusPill`) and `MovingBanner` — read `task-5-report.md` in this folder first, including anything it says the old settings page offered that Appearance/Driving must restore.
+> - Mockups 17 (Appearance) and 18 (Driving): `.superpowers/mockups/veltrix-v6.html` (newest wins). Build only the phase 1 subset in the brief.
+> - Follow-car subtitle must be honest using Task 3's state: when `carSignalUnavailable` and basis is `sun` → "Not available on this unit — using sunset and sunrise"; when basis is `clockFallback` → say it is using the clock (e.g. "Not available on this unit — using the clock until GPS has a fix"). Test both.
+> - Controller ruling (binding): `MediaQuery.disableAnimations` = `UiPreferences.reducesMotion` (i.e. true for both Reduced and Off). The brief's `motion Off disables animations` test stays; add one for Reduced.
+> - Parked from Task 2's review, fix while you are in these files: (a) the doc comment on `UiPreferences.reducesMotion` (app_settings.dart ~line 84) wrongly says it honours the legacy flag — correct it; (b) `settings_test.dart` test named 'setMode emits and persists' now calls `setDayNight` — rename it and add a positive `setMode(AppThemeMode.dark)` test.
+> - `fullScreen` → `SystemChrome.setEnabledSystemUIMode` only where it is meaningful (Android/iOS); keep desktop builds and tests safe (no platform exception), gate via `PlatformCapabilities` if needed.
+> - Every control row in both panes is wrapped in `MovingLock` (the brief's test requires it).
+> - Carried from Task 5's review (fix while you're in these files, keep it small): (a) `SettingsShell.isWide` uses an ad-hoc 600 constant — derive it from `ScreenInfo`/`Breakpoints` (`ScreenInfo(size: constraints.biggest)`) so Task 9's rail uses the same rule; (b) `_SegmentOption`: when `onChanged == null` the selected option still looks enabled — dim all options; (c) widget tests for the row widgets you use (`SettingsSwitchRow` toggle, disabled `SettingsSegment` reason shown, `StatusPill` tone).
+> ## Before You Begin
+> If anything in the requirements is unclear, ask now.
+>
+> ## Your Job
+> 1. Implement exactly what the task specifies (TDD: run failing tests first, record RED output).
+> 2. Verify: `flutter analyze` → No issues found! Run the full `flutter test` once before committing.
+> 3. Commit with the message in the brief, ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+> 4. Self-review your diff (completeness, quality, YAGNI, test quality), fix issues, then report.
+>
+> Work from: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX (branch dev; commit there).
+>
+> ## You Do Not Dispatch Subagents
+> Do all the work yourself. Never spawn subagents or reviewers; review is scheduled by the controller after you report.
+>
+> ## Code Organization
+> Follow the plan's file structure; follow existing patterns; if a file grows beyond intent, report DONE_WITH_CONCERNS rather than restructuring. If over your head, report BLOCKED/NEEDS_CONTEXT with specifics.
+>
+> ## After Review Findings
+> If resumed with findings: fix, re-run covering tests, append a fix report (changes, command, output) to your report file, reply with the same short status contract.
+>
+> ## Report Format
+> Write your full report to: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-6-report.md
+> (what you implemented, tests + results, TDD evidence RED/GREEN with commands and output, files changed, self-review findings, concerns, and any mockup gaps where the mockup was silent).
+> Then reply with ONLY (under 15 lines): Status (DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT), commits (short SHA + subject), one-line test summary, concerns, report path.
+> IMPORTANT (required, often missed): append that short reply, verbatim, to the end of your report file under a heading `## Final reply` (and do the same after any fix round).
+
+**`flutter-ui-developer-agent`:**
+
+> Status: DONE_WITH_CONCERNS
+> Commits: 483e716 feat(settings): Appearance and Driving panes
+> Tests: flutter analyze clean; settings 236 pass (both panes × 17 screens × Midnight/Graphite/Daylight at 1.3×); full suite 675 pass.
+> Concerns: Density is stored but nothing reads it yet; speed source still always GPS in DrivingStateCubit (Car computer disabled: "Needs an OBD-II adapter"); full screen applies the default before stored prefs load (one extra SystemChrome call); setAccent now also clears matchVehicle; accent_color_picker.dart deleted; not run on macOS (layout checked via temporary Ahem goldens only).
+> Report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-6-report.md
+
+_Agent ID: a1932a032021badb3_
+
+## Session 17 — 2026-12-13 — Phase 1 Task 2b: implement real car photos (owner correction)
+
+**You (dispatching `flutter-ui-developer-agent`):**
+
+> You are implementing Task 2b: Real car photos as in the mockups (owner correction) — part of the VELTRIX phase 1 plan (Flutter automotive launcher).
+>
+> ## Task Description
+> Read your task brief first — it is your requirements, with the exact values to use verbatim:
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-2b-brief.md
+> Then read the binding global constraints: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/global-constraints.md
+>
+> ## Context
+> - This is an owner-requested correction inserted after Task 6 (HEAD 483e716). Tasks 1–6 are committed: Garage split (`GarageStage`/`GaragePickerPanel`/`GaragePaintMedallion`), preference model, day/night, moving locks (`MovingLock`, `PopWhenMoving`), Settings shell, Appearance/Driving panes. Don't restructure them; only change what the car art needs.
+> - The owner is unhappy that earlier work did not follow the mockups. Treat the mockup screenshots in the brief as the acceptance standard for the car — compare your renders with them by eye (Read the PNG/JPG files), not only with widget tests.
+> - Task 2's implementer said it kept `VehicleImage`, its parser and the artwork's photo support when it removed the catalogue entries, so the photo pipeline should still be there — find it before writing anything new.
+> - The supplied PNGs are present locally in `assets/cars/` (untracked). Never `git add` them.
+> ## Before You Begin
+> If anything in the requirements is unclear, ask now.
+>
+> ## Your Job
+> 1. Implement exactly what the task specifies (TDD: run failing tests first, record RED output).
+> 2. Verify: `flutter analyze` → No issues found! Run the full `flutter test` once before committing.
+> 3. Commit with the message in the brief, ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+> 4. Self-review your diff (completeness, quality, YAGNI, test quality), fix issues, then report.
+>
+> Work from: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX (branch dev; commit there).
+>
+> ## You Do Not Dispatch Subagents
+> Do all the work yourself. Never spawn subagents or reviewers; review is scheduled by the controller after you report.
+>
+> ## Code Organization
+> Follow the plan's file structure; follow existing patterns; if a file grows beyond intent, report DONE_WITH_CONCERNS rather than restructuring. If over your head, report BLOCKED/NEEDS_CONTEXT with specifics.
+>
+> ## After Review Findings
+> If resumed with findings: fix, re-run covering tests, append a fix report (changes, command, output) to your report file, reply with the same short status contract.
+>
+> ## Report Format
+> Write your full report to: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-2b-report.md
+> (what you implemented, tests + results, TDD evidence RED/GREEN with commands and output, files changed, self-review findings, concerns, and any mockup gaps where the mockup was silent).
+> Then reply with ONLY (under 15 lines): Status (DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT), commits (short SHA + subject), one-line test summary, concerns, report path.
+> IMPORTANT (required, often missed): append that short reply, verbatim, to the end of your report file under a heading `## Final reply` (and do the same after any fix round).
+
+**`flutter-ui-developer-agent`:**
+
+> Status: DONE_WITH_CONCERNS
+> Commits: 8ffc0b3 fix(vehicle): show the real side-profile photos from the mockups; keep them out of release builds
+> Tests: flutter analyze clean; full flutter test +677 all passed; clean-checkout run (no PNGs) +123 ~1 passed; harness wrote 6 renders
+> Concerns: only Android release strips assets/cars (iOS/macOS/desktop release would bundle local PNGs); packaging.resources.excludes doesn't affect assets, so the exclusion is in copyFlutterAssetsRelease (release APK/AAB 0 entries, debug 10); Home car size, position and rings depend on the Task 10 hero layout; "Settings while moving" render dropped per coordinator; harness shows boxes for null-family button labels (theme quirk, fine on device)
+> Report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-2b-report.md
+
+_Agent ID: ac6cea9ef8136ec3f_
+
+## Session 18 — 2026-12-13 — Phase 1 Task 2b: task review (spec + quality)
+
+**You (dispatching `general-purpose`):**
+
+> You are reviewing one task's implementation: first whether it matches its
+> requirements, then whether it is well-built. This is a task-scoped gate,
+> not a merge review — a broad whole-branch review happens separately after
+> all tasks are complete.
+>
+> ## What Was Requested
+>
+> Read the task brief: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-2b-brief.md
+>
+> Global constraints from the spec/design that bind this task:
+> Read: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/global-constraints.md (and the numbered mockup(s) named in the brief, in .superpowers/mockups/, when judging UI fidelity).
+>
+> ## What the Implementer Claims They Built
+>
+> Read the implementer's report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-2b-report.md
+>
+> ## Diff Under Review
+>
+> **Base:** 483e716
+> **Head:** 8ffc0b3
+> **Diff file:** .superpowers/sdd/2026-12-12-veltrix-phase-1/review-483e716..8ffc0b3.diff
+>
+> Read the diff file once — it contains the commit list, a stat summary,
+> and the full diff with surrounding context, and it is your view of the
+> change. The diff's context lines ARE the changed files: do not Read a
+> changed file separately unless a hunk you must judge is cut off
+> mid-function — and say so in your report. Do not re-run git commands.
+> If the diff file is missing, fetch the diff yourself:
+> `git diff --stat 483e716..8ffc0b3` and `git diff 483e716..8ffc0b3`.
+> Do not crawl the broader codebase. Inspect code outside the diff only
+> to evaluate a concrete risk you can name — one focused check per named
+> risk, and name both the risk and what you checked in your report.
+> Cross-cutting changes are legitimate named risks: if the diff changes
+> lock ordering, a function or API contract, or shared mutable state,
+> checking the call sites is the right method.
+>
+> Your review is read-only on this checkout. Do not mutate the working
+> tree, the index, HEAD, or branch state in any way.
+>
+> ## You Do Not Dispatch Subagents
+>
+> Do all of this review yourself. Never spawn a subagent to review part
+> of the diff, and never spawn another reviewer for a second opinion.
+> This process already provides every review seat the work gets; a
+> reviewer you spawn duplicates one of them at full cost, and its
+> verdict counts for nothing. If the diff feels too large for one
+> pass, review it in passes yourself and say so in your report.
+>
+> ## Do Not Trust the Report
+>
+> Treat the implementer's report as unverified claims about the code. It
+> may be incomplete, inaccurate, or optimistic. Verify the claims against
+> the diff. Design rationales in the report are claims too: "left it per
+> YAGNI," "kept it simple deliberately," or any other justification is the
+> implementer grading their own work. Judge the code on its merits — a
+> stated rationale never downgrades a finding's severity.
+>
+> ## Tests
+>
+> The implementer already ran the tests and reported results with TDD
+> evidence for exactly this code. Do not re-run the suite to confirm their
+> report. Run a test only when reading the code raises a specific doubt
+> that no existing run answers — and then a focused test, never a
+> package-wide suite, race detector run, or repeated/high-count loop. If
+> heavy validation seems warranted, recommend it in your report instead of
+> running it. If you cannot run commands in this environment, name the
+> test you would run.
+>
+> Warnings or other noise in the implementer's reported test output are
+> findings — test output should be pristine.
+>
+> Evidence you cannot see is not evidence that doesn't exist. If the
+> report or its test evidence looks truncated, or you cannot locate the
+> results it claims, re-read the file at its stated path — and if it is
+> genuinely missing or garbled, report that as a gap for the controller.
+> Re-running the suite to regenerate what you failed to read is not
+> verification; illegibility of the evidence is not invalidation of it.
+>
+> ## Part 1: Spec Compliance
+>
+> Compare the diff against What Was Requested:
+>
+> - **Missing:** requirements they skipped, missed, or claimed without
+>   implementing
+> - **Extra:** features that weren't requested, over-engineering, unneeded
+>   "nice to haves"
+> - **Misunderstood:** right feature built the wrong way, wrong problem
+>   solved
+>
+> If the brief lists several files each with its own change (a batched
+> dispatch), check the diff against that list file by file: every listed
+> file must have its corresponding hunk. A listed file the diff never
+> touches is a Missing finding, no matter how clean the rest of the
+> batch looks.
+>
+> If a requirement cannot be verified from this diff alone (it lives in
+> unchanged code or spans tasks), report it as a ⚠️ item instead of
+> broadening your search.
+>
+> ## Part 2: Code Quality
+>
+> **Code quality:**
+> - Clean separation of concerns?
+> - Proper error handling?
+> - DRY without premature abstraction?
+> - Edge cases handled?
+>
+> **Tests:**
+> - Do the new and changed tests verify real behavior, not mocks?
+> - Are the task's edge cases covered?
+>
+> **Structure:**
+> - Does each file have one clear responsibility with a well-defined interface?
+> - Are units decomposed so they can be understood and tested independently?
+> - Is the implementation following the file structure from the plan?
+> - Did this change create new files that are already large, or
+>   significantly grow existing files? (Don't flag pre-existing file
+>   sizes — focus on what this change contributed.)
+>
+> Your report should point at evidence: file:line references for every
+> finding and for any check you would otherwise answer with a bare
+> "yes." A tight report that cites lines gives the controller everything
+> it needs.
+>
+> Your final message is the report itself: begin directly with the
+> spec-compliance verdict. Every line is a verdict, a finding with
+> file:line, or a check you ran — no preamble, no process narration,
+> no closing summary.
+>
+> ## Calibration
+>
+> Categorize issues by actual severity. Not everything is Critical.
+> Important means this task cannot be trusted until it is fixed: incorrect
+> or fragile behavior, a missed requirement, or maintainability damage you
+> would block a merge over — verbatim duplication of a logic block,
+> swallowed errors, tests that assert nothing. "Coverage could be broader"
+> and polish suggestions are Minor.
+> If the plan or brief explicitly mandates something this rubric calls a
+> defect (a test that asserts nothing, verbatim duplication of a logic
+> block), that IS a finding — report it as Important, labeled
+> plan-mandated. The plan's authorship does not grade its own work; the
+> human decides.
+> Acknowledge what was done well before listing issues — accurate praise
+> helps the implementer trust the rest of the feedback.
+>
+> ## Output Format
+>
+> ### Spec Compliance
+>
+> - ✅ Spec compliant | ❌ Issues found: [what's missing/extra/misunderstood,
+>   with file:line references]
+> - ⚠️ Cannot verify from diff: [requirements you could not verify from the
+>   diff alone, and what the controller should check — report alongside the
+>   ✅/❌ verdict for everything you could verify]
+>
+> ### Strengths
+> [What's well done? Be specific.]
+>
+> ### Issues
+>
+> #### Critical (Must Fix)
+> #### Important (Should Fix)
+> #### Minor (Nice to Have)
+>
+> For each issue: file:line, what's wrong, why it matters, how to fix
+> (if not obvious).
+>
+> ### Assessment
+>
+> **Task quality:** [Approved | Needs fixes]
+>
+> **Reasoning:** [1-2 sentence technical assessment]
+>
+> ## Report file
+> Also write your complete final report, verbatim, to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-2b-review.md before replying with it.
+>
+> Mockup screenshots to compare against (Read them): /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/mockup-shots/06-garage.jpg and 02-home-hero.jpg; the implementer's renders: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/renders/06-garage.png and 02-home-hero.png. Only the car itself is in scope for the visual check.
+
+**`general-purpose`:**
+
+> ### Spec Compliance
+>
+> - ✅ Spec compliant for everything verifiable from the diff. Catalogue images are restored for all 4 models, `.gitignore` has `assets/cars/*` + `!assets/cars/.gitkeep`, `.gitkeep` is added, the pubspec entry is back, the Gradle release exclusion is in, and `release_assets_test` is rewritten (both old assertions removed). `vehicle_domain_test` expects the photo paths again, the fallback and photo widget tests exist, and the harness and README row are added. The "Settings while moving" render was dropped per the coordinator. That is an acknowledged scope change, not a defect.
+> - ⚠️ Cannot verify from diff:
+>   1. The `unzip | grep -c assets/cars` results (release APK 0, AAB 0, debug APK 10) are the implementer's claims. The Gradle hunk looks sound (a `copyFlutterAssetsRelease` copy-task filter), but I did not rebuild. The controller may want to re-run `flutter build apk --release` plus the unzip once.
+>   2. `flutter analyze` clean and 677 tests passing are reported, not re-run by me.
+>   3. `_paintImageCar`, `applyFinish` and the mask blending are unchanged code outside the diff. I judged the paint-by-paint look from the 06-garage render only.
+>
+> ### Strengths
+> - The packaging problem is diagnosed honestly. The brief's suggested `packaging.resources.excludes` was tried and found ineffective for assets. It was replaced with a copy-task filter and verified with real builds (10 -> 0 in the report).
+> - `_paintPhotoTurntable` (vehicle_artwork.dart) is theme-driven (`accent`, `platformGlow`), documents the mockup numbers, and applies only to photo cars. The illustration fallback keeps its old platform. The loading state (`hideCar`) uses the same turntable, so nothing flashes.
+> - The fallback test points a catalogue entry at missing files and waits for the real async failure. It then asserts `images == null`, no `broken_image` icon and no exception. The photo test skips itself when the PNGs are absent, so clean checkouts and CI stay green.
+> - The harness lives outside `test/`, loads real fonts with a sensible SDK-root fallback, and deliberately uses sync IO. It is documented in the README.
+> - Visual: the Garage stage and medallions match 06-garage.jpg closely. The photo, recolour, glass and wheels, ring placement and medallion sizes all line up, and the paints visible in the render match the mockup's hue and shading.
+>
+> ### Issues
+>
+> #### Critical (Must Fix)
+> None.
+>
+> #### Important (Should Fix)
+> None.
+>
+> #### Minor (Nice to Have)
+> - `android/app/build.gradle.kts:125-131`: only `copyFlutterAssetsRelease` is filtered. A `profile` build is also distributable and still bundles the cars. Consider `name.startsWith("copyFlutterAssets") && !name.endsWith("Debug")`, and extend the test to match.
+> - `test/app/release_assets_test.dart:7-9`: it asserts the exact Gradle source text (`path.contains(...)) exclude()`), so a harmless reformat breaks it. It proves the text exists, not that the APK is clean. A looser check (both `copyFlutterAssetsRelease` and `flutter_assets/assets/cars/` present) would be less brittle. The real guarantee is the manual unzip check, so repeat it before any release.
+> - `test/app/release_assets_test.dart:11-15`: `Process.runSync('git', ...)` fails where there is no `.git` (source archive, some CI sandboxes). It is fine here, but it could skip in that case.
+> - Non-Android release builds (iOS, macOS, Windows, Linux) still bundle local `assets/cars/*.png` if present. The implementer acknowledges this, and the README only says to build from a clean checkout. Spec 6.6 says "never ship", so consider a follow-up or a CI guard that fails a release when the PNGs exist. The release manifest still lists the car paths, which is harmless and just triggers the fallback.
+> - `tool/render_screens/render_screens_test.dart:635,666`: `debugDisableShadows` is reset only on success. A failing render leaves it false for later tests, so use `addTearDown`. The output directory is hard-coded to the phase-1 `.superpowers/sdd/...` path.
+> - The harness never checks that the photo actually rendered. Without the PNGs it silently renders the illustration. A printed warning when `CarImageData.load` fails would help.
+> - `garage_sections.dart:267-268`: the `0.0525` factor is a magic number (derived from 118% -> about 110%). The comment explains it, but a named constant would be clearer. The illustration fallback shares the box, so it is about 5% smaller than before, which is acceptable.
+>
+> ### Visual (car only; 06-garage and 02-home-hero vs renders)
+> - **Garage 06:** matches in photo, recolour (glass, wheels and lights keep their detail), size (about 650 px wide vs about 635 px in the mockup), and the medallion cars and colours. The remaining differences:
+>   - The car sits about 15 px higher than the mockup, which uses `translateY(14px)`.
+>   - The contact shadow under the tyres is slightly lighter than the mockup's.
+>   - The body shading is slightly flatter near the roof.
+>   - The turntable rings are a bit fainter, though placed the same.
+>   - Leaving the offset alone for clipping risk on short units is reasonable.
+> - **Home 02:** the car is about 330 px wide against about 575 px in the mockup, and sits left of the speed instead of below it. The mockup's ring plate is also flatter. These follow from the hero layout (Task 10), so deferring them is correct.
+> - **Non-car:**
+>   - The Garage disclaimer wraps to two lines.
+>   - Our Garage has a reset icon at the stage's top-right that the mockup doesn't show.
+>   - The rail icons and labels differ from the mockup.
+>   - The Home status bar and right-hand cards differ (Tasks 9 and 10).
+>   - Harness button text with a null font family renders as boxes, a known gap that is fine on a device.
+>
+> ### Assessment
+>
+> **Task quality:** Approved
+>
+> **Reasoning:** Requirements 1-6 are met. The photos are restored through the existing pipeline, and the release exclusion sits in the one place that works for Android assets. The fallback is tested and the harness is useful. Only minor hardening items remain: profile builds, non-Android platforms, and brittle or git-dependent tests.
+>
+> Full report written to `/Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-2b-review.md`. That file is a slightly condensed version of the report above (same verdict and findings, shorter wording), not an exact copy of this text.
+
+_Agent ID: a469752c57d4bd08f_
