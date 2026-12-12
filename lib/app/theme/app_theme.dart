@@ -1,0 +1,178 @@
+import 'package:flutter/material.dart';
+
+import '../../shared/models/theme_options.dart';
+import 'app_colors.dart';
+import 'app_semantic_colors.dart';
+import 'app_tokens.dart';
+import 'app_typography.dart';
+
+/// Builds [ThemeData] for every [AppThemeMode] × accent combination.
+///
+/// All component themes are defined here so features get consistent
+/// buttons, cards and inputs without styling widgets individually.
+abstract final class AppTheme {
+  static ThemeData build({
+    AppThemeMode mode = AppThemeMode.automotive,
+    AccentColorOption accent = AccentColorOption.cyan,
+  }) {
+    final accentColor = Color(accent.argb);
+    final isLight = mode == AppThemeMode.light;
+    final palette = switch (mode) {
+      AppThemeMode.automotive => AppColors.automotive,
+      AppThemeMode.dark => AppColors.dark,
+      AppThemeMode.light => AppColors.light,
+    };
+    final scheme = _colorScheme(palette, accentColor, isLight: isLight);
+    final textTheme = AppTypography.textTheme(palette.onSurface, palette.onSurfaceVariant);
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: scheme.brightness,
+      colorScheme: scheme,
+      textTheme: textTheme,
+      fontFamily: AppTypography.fontFamily,
+      scaffoldBackgroundColor: palette.surface,
+      canvasColor: palette.surface,
+      visualDensity: VisualDensity.standard,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      splashFactory: InkSparkle.splashFactory,
+      extensions: [
+        AppSemanticColors(
+          success: AppColors.success,
+          warning: AppColors.warning,
+          danger: AppColors.danger,
+          info: AppColors.info,
+          accentGlow: accentColor.withValues(alpha: isLight ? 0.18 : 0.28),
+        ),
+      ],
+      appBarTheme: AppBarTheme(
+        backgroundColor: palette.surface,
+        foregroundColor: palette.onSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleTextStyle: textTheme.titleLarge,
+      ),
+      filledButtonTheme: FilledButtonThemeData(style: _buttonBase(textTheme)),
+      elevatedButtonTheme: ElevatedButtonThemeData(style: _buttonBase(textTheme)),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: _buttonBase(
+          textTheme,
+        ).copyWith(side: WidgetStatePropertyAll(BorderSide(color: palette.outline))),
+      ),
+      textButtonTheme: TextButtonThemeData(style: _buttonBase(textTheme)),
+      iconButtonTheme: const IconButtonThemeData(
+        style: ButtonStyle(
+          minimumSize: WidgetStatePropertyAll(Size.square(AppSpacing.minTouchTarget)),
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: palette.container,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.lgAll,
+          side: BorderSide(color: palette.outlineVariant),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: palette.containerHigh,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
+        ),
+        border: const OutlineInputBorder(
+          borderRadius: AppRadius.mdAll,
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: AppRadius.mdAll,
+          borderSide: BorderSide(color: palette.outlineVariant),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: AppRadius.mdAll,
+          borderSide: BorderSide(color: scheme.primary, width: 2),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: AppRadius.mdAll,
+          borderSide: BorderSide(color: scheme.error),
+        ),
+        hintStyle: textTheme.bodyMedium?.copyWith(color: palette.onSurfaceVariant),
+      ),
+      listTileTheme: ListTileThemeData(
+        minTileHeight: AppSpacing.minTouchTarget + AppSpacing.sm,
+        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
+        iconColor: palette.onSurfaceVariant,
+        titleTextStyle: textTheme.titleSmall,
+        subtitleTextStyle: textTheme.bodySmall,
+      ),
+      dividerTheme: DividerThemeData(color: palette.outlineVariant, thickness: 1, space: 1),
+      dialogTheme: DialogThemeData(
+        backgroundColor: palette.containerHigh,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.xlAll),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: palette.containerHighest,
+        contentTextStyle: textTheme.bodyMedium,
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.mdAll),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll(Size(0, AppSpacing.minTouchTarget)),
+          textStyle: WidgetStatePropertyAll(textTheme.labelLarge),
+        ),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: scheme.primary,
+        linearTrackColor: palette.containerHighest,
+        circularTrackColor: Colors.transparent,
+      ),
+    );
+  }
+
+  static ColorScheme _colorScheme(SurfacePalette palette, Color accent, {required bool isLight}) {
+    final seeded = ColorScheme.fromSeed(
+      seedColor: accent,
+      brightness: isLight ? Brightness.light : Brightness.dark,
+    );
+    // On dark surfaces the exact accent is used for brand fidelity. On light
+    // surfaces the seed-derived tone is kept because vivid accents (cyan,
+    // amber) fail text contrast against white.
+    final primary = isLight ? seeded.primary : accent;
+    final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.dark
+        ? Colors.white
+        : Colors.black;
+
+    return seeded.copyWith(
+      primary: primary,
+      onPrimary: onPrimary,
+      surface: palette.surface,
+      onSurface: palette.onSurface,
+      onSurfaceVariant: palette.onSurfaceVariant,
+      surfaceContainerLowest: palette.containerLowest,
+      surfaceContainerLow: palette.containerLow,
+      surfaceContainer: palette.container,
+      surfaceContainerHigh: palette.containerHigh,
+      surfaceContainerHighest: palette.containerHighest,
+      outline: palette.outline,
+      outlineVariant: palette.outlineVariant,
+      error: AppColors.danger,
+    );
+  }
+
+  static ButtonStyle _buttonBase(TextTheme textTheme) => ButtonStyle(
+    minimumSize: const WidgetStatePropertyAll(Size(88, AppSpacing.minTouchTarget)),
+    padding: const WidgetStatePropertyAll(
+      EdgeInsets.symmetric(horizontal: AppSpacing.xl, vertical: AppSpacing.md),
+    ),
+    shape: const WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: AppRadius.mdAll)),
+    textStyle: WidgetStatePropertyAll(textTheme.labelLarge),
+  );
+}

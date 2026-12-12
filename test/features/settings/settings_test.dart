@@ -1,0 +1,193 @@
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:veltrix/core/constants/storage_keys.dart';
+import 'package:veltrix/core/errors/exceptions.dart';
+import 'package:veltrix/core/errors/failures.dart';
+import 'package:veltrix/core/storage/shared_preferences_key_value_store.dart';
+import 'package:veltrix/core/utils/result.dart';
+import 'package:veltrix/features/settings/data/datasources/settings_local_data_source.dart';
+import 'package:veltrix/features/settings/data/repositories/settings_repository_impl.dart';
+import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
+import 'package:veltrix/features/settings/presentation/bloc/theme_cubit.dart';
+import 'package:veltrix/shared/models/dashboard_layout.dart';
+import 'package:veltrix/shared/models/theme_options.dart';
+
+import '../../helpers/mocks.dart';
+
+void main() {
+  setUpAll(registerTestFallbacks);
+
+  group('preference entities', () {
+    test('defaults: automotive theme with cyan accent', () {
+      const settings = AppSettings();
+      expect(settings.theme.mode, AppThemeMode.automotive);
+      expect(settings.theme.accent, AccentColorOption.cyan);
+      expect(settings.favoriteApps.appIds, isEmpty);
+    });
+
+    test('unknown enum values fall back instead of throwing', () {
+      final prefs = ThemePreferences.fromJson({'mode': 'neon', 'accent': 'gold'});
+      expect(prefs, const ThemePreferences());
+    });
+
+    test('missing fields use defaults (forward/backward compatible)', () {
+      expect(GeneralSettings.fromJson({}), const GeneralSettings());
+    });
+  });
+
+  group('SettingsLocalDataSource (real store, in-memory platform)', () {
+    late SettingsLocalDataSource dataSource;
+
+    setUp(() async {
+      dataSource = SettingsLocalDataSource(
+        SharedPreferencesKeyValueStore(await inMemoryPreferences()),
+        MockAppLogger(),
+      );
+    });
+
+    test('returns defaults when nothing is stored', () {
+      expect(dataSource.read(), const AppSettings());
+    });
+
+    test('persists every preference group', () async {
+      const theme = ThemePreferences(mode: AppThemeMode.light, accent: AccentColorOption.amber);
+      const dashboard = DashboardPreferences(
+        use24HourClock: false,
+        layout: [
+          DashboardWidgetPlacement(
+            kind: DashboardWidgetKind.clock,
+            size: DashboardWidgetSize.large,
+          ),
+        ],
+      );
+      const ui = UiPreferences(textScale: 1.2, reduceMotion: true);
+      const favorites = FavoriteAppsPreferences(appIds: ['com.example.maps']);
+      const general = GeneralSettings(units: UnitSystem.imperial, localeTag: 'en-GB');
+
+      await dataSource.writeTheme(theme);
+      await dataSource.writeDashboard(dashboard);
+      await dataSource.writeUi(ui);
+      await dataSource.writeFavoriteApps(favorites);
+      await dataSource.writeGeneral(general);
+
+      expect(
+        dataSource.read(),
+        const AppSettings(
+          theme: theme,
+          dashboard: dashboard,
+          ui: ui,
+          favoriteApps: favorites,
+          general: general,
+        ),
+      );
+    });
+
+    test('clear restores defaults', () async {
+      await dataSource.writeTheme(const ThemePreferences(mode: AppThemeMode.light));
+      await dataSource.clear();
+      expect(dataSource.read(), const AppSettings());
+    });
+  });
+
+  group('SettingsLocalDataSource (mocked store)', () {
+    test('a corrupted group falls back to defaults and logs', () {
+      final store = MockKeyValueStore();
+      final logger = MockAppLogger();
+      when(() => store.readJson(any())).thenReturn(null);
+      when(
+        () => store.readJson(StorageKeys.themePreferences),
+      ).thenThrow(const AppException(StorageFailure('corrupt')));
+
+      final settings = SettingsLocalDataSource(store, logger).read();
+
+      expect(settings.theme, const ThemePreferences());
+      verify(() => logger.warning(any(), any(), any())).called(1);
+    });
+  });
+
+  group('SettingsRepositoryImpl', () {
+    late MockKeyValueStore store;
+    late SettingsRepositoryImpl repository;
+
+    setUp(() {
+      store = MockKeyValueStore();
+      repository = SettingsRepositoryImpl(SettingsLocalDataSource(store, MockAppLogger()));
+    });
+
+    test('save returns Success', () async {
+      when(() => store.writeJson(any(), any())).thenAnswer((_) async {});
+      expect(await repository.saveTheme(const ThemePreferences()), isA<Success<void>>());
+    });
+
+    test('maps storage errors to StorageFailure', () async {
+      when(() => store.writeJson(any(), any())).thenThrow(Exception('disk full'));
+      final result = await repository.saveUi(const UiPreferences());
+      expect(result.failureOrNull, isA<StorageFailure>());
+    });
+
+    test('passes through AppException failures', () async {
+      when(
+        () => store.writeJson(any(), any()),
+      ).thenThrow(const AppException(StorageFailure('locked')));
+      final result = await repository.saveGeneral(const GeneralSettings());
+      expect(result.failureOrNull, const StorageFailure('locked'));
+    });
+  });
+
+  group('ThemeCubit', () {
+    late MockSettingsRepository repository;
+
+    setUp(() {
+      repository = MockSettingsRepository();
+      when(() => repository.saveTheme(any())).thenAnswer((_) async => const Success(null));
+    });
+
+    test('starts with defaults', () {
+      expect(ThemeCubit(repository).state, const ThemePreferences());
+    });
+
+    blocTest<ThemeCubit, ThemePreferences>(
+      'setMode emits and persists',
+      build: () => ThemeCubit(repository),
+      act: (cubit) => cubit.setMode(AppThemeMode.light),
+      expect: () => [const ThemePreferences(mode: AppThemeMode.light)],
+      verify: (_) => verify(
+        () => repository.saveTheme(const ThemePreferences(mode: AppThemeMode.light)),
+      ).called(1),
+    );
+
+    blocTest<ThemeCubit, ThemePreferences>(
+      'setAccent emits and persists',
+      build: () => ThemeCubit(repository),
+      act: (cubit) => cubit.setAccent(AccentColorOption.red),
+      expect: () => [const ThemePreferences(accent: AccentColorOption.red)],
+    );
+
+    blocTest<ThemeCubit, ThemePreferences>(
+      'apply does not persist',
+      build: () => ThemeCubit(repository),
+      act: (cubit) => cubit.apply(const ThemePreferences(mode: AppThemeMode.dark)),
+      expect: () => [const ThemePreferences(mode: AppThemeMode.dark)],
+      verify: (_) => verifyNever(() => repository.saveTheme(any())),
+    );
+
+    blocTest<ThemeCubit, ThemePreferences>(
+      'unchanged value is a no-op',
+      build: () => ThemeCubit(repository),
+      act: (cubit) => cubit.setMode(AppThemeMode.automotive),
+      expect: () => <ThemePreferences>[],
+      verify: (_) => verifyNever(() => repository.saveTheme(any())),
+    );
+
+    test('keeps the change in memory when persisting fails', () async {
+      when(
+        () => repository.saveTheme(any()),
+      ).thenAnswer((_) async => const Failed(StorageFailure()));
+      final cubit = ThemeCubit(repository);
+      final result = await cubit.setMode(AppThemeMode.light);
+      expect(result.isSuccess, isFalse);
+      expect(cubit.state.mode, AppThemeMode.light);
+    });
+  });
+}

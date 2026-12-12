@@ -1,0 +1,67 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:veltrix/app/router/app_routes.dart';
+import 'package:veltrix/core/di/injection.dart';
+import 'package:veltrix/features/dashboard/presentation/pages/home_dashboard_page.dart';
+import 'package:veltrix/features/settings/presentation/pages/settings_page.dart';
+import 'package:veltrix/shared/widgets/placeholder_page.dart';
+
+import '../../helpers/pump_app.dart';
+
+void main() {
+  tearDown(getIt.reset);
+
+  testWidgets('initial route is startup, which hands over to the entry route', (tester) async {
+    final router = await TestApp().pump(tester);
+    expect(router.state.uri.path, AppRoutes.home);
+    expect(find.byType(HomeDashboardPage), findsOneWidget);
+  });
+
+  testWidgets('settings route renders the settings page', (tester) async {
+    await TestApp().pump(tester, initialLocation: AppRoutes.settings);
+    expect(find.byType(SettingsPage), findsOneWidget);
+  });
+
+  testWidgets('every planned module has a placeholder route', (tester) async {
+    final router = await TestApp().pump(tester, initialLocation: AppRoutes.home);
+    for (final destination in FeatureDestination.values) {
+      router.go(destination.path);
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(PlaceholderPage, destination.label),
+        findsWidgets,
+        reason: destination.path,
+      );
+    }
+  });
+
+  testWidgets('route paths are unique', (tester) async {
+    final paths = [
+      AppRoutes.startup,
+      AppRoutes.home,
+      AppRoutes.settings,
+      ...FeatureDestination.values.map((d) => d.path),
+    ];
+    expect(paths.toSet().length, paths.length);
+  });
+
+  testWidgets('unknown routes show the not-found page', (tester) async {
+    await TestApp().pump(tester, initialLocation: '/does-not-exist');
+    expect(find.text('Not found'), findsWidgets);
+  });
+
+  testWidgets('tapping a favorite shortcut pushes its route and back returns home', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final router = await TestApp().pump(tester, initialLocation: AppRoutes.home);
+    await tester.tap(find.text(FeatureDestination.media.label));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, FeatureDestination.media.path);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.home);
+  });
+}

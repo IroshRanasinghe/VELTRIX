@@ -1,0 +1,24 @@
+/// Every persisted key in one place, to avoid collisions between features.
+///
+/// Keys are versioned (`.v1`) so a breaking schema change can migrate by
+/// reading the old key and writing a new one.
+abstract final class StorageKeys {
+  // Preferences (SharedPreferences).
+  static const themePreferences = 'settings.theme.v1';
+  static const dashboardPreferences = 'settings.dashboard.v1';
+  static const uiPreferences = 'settings.ui.v1';
+  static const favoriteApps = 'settings.favorite_apps.v1';
+  static const generalSettings = 'settings.general.v1';
+
+  static const preferenceKeys = {
+    themePreferences,
+    dashboardPreferences,
+    uiPreferences,
+    favoriteApps,
+    generalSettings,
+  };
+
+  // Secure storage.
+  static const accessToken = 'auth.access_token';
+  static const refreshToken = 'auth.refresh_token';
+}

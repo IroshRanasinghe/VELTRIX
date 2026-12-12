@@ -1,0 +1,181 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// dart format width=80
+
+// **************************************************************************
+// InjectableConfigGenerator
+// **************************************************************************
+
+// ignore_for_file: type=lint
+// coverage:ignore-file
+
+// ignore_for_file: no_leading_underscores_for_library_prefixes
+
+import 'package:dio/dio.dart' as _i361;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart' as _i558;
+import 'package:get_it/get_it.dart' as _i174;
+import 'package:injectable/injectable.dart' as _i526;
+import 'package:shared_preferences/shared_preferences.dart' as _i460;
+import 'package:veltrix/app/config/app_config.dart' as _i991;
+import 'package:veltrix/app/lifecycle/app_lifecycle_observer.dart' as _i903;
+import 'package:veltrix/app/router/app_router.dart' as _i754;
+import 'package:veltrix/core/di/register_module.dart' as _i463;
+import 'package:veltrix/core/network/api_client.dart' as _i525;
+import 'package:veltrix/core/network/auth_token_provider.dart' as _i356;
+import 'package:veltrix/core/network/interceptors/auth_interceptor.dart'
+    as _i104;
+import 'package:veltrix/core/platform/platform_capabilities.dart' as _i488;
+import 'package:veltrix/core/storage/key_value_store.dart' as _i85;
+import 'package:veltrix/core/storage/secure_store.dart' as _i824;
+import 'package:veltrix/core/storage/shared_preferences_key_value_store.dart'
+    as _i911;
+import 'package:veltrix/core/utils/app_logger.dart' as _i762;
+import 'package:veltrix/features/dashboard/data/datasources/weather_remote_data_source.dart'
+    as _i390;
+import 'package:veltrix/features/dashboard/data/repositories/device_power_repository.dart'
+    as _i751;
+import 'package:veltrix/features/dashboard/data/repositories/geolocator_location_repository.dart'
+    as _i416;
+import 'package:veltrix/features/dashboard/data/repositories/idle_media_session_repository.dart'
+    as _i496;
+import 'package:veltrix/features/dashboard/data/repositories/weather_repository_impl.dart'
+    as _i464;
+import 'package:veltrix/features/dashboard/domain/repositories/location_repository.dart'
+    as _i660;
+import 'package:veltrix/features/dashboard/domain/repositories/media_session_repository.dart'
+    as _i521;
+import 'package:veltrix/features/dashboard/domain/repositories/power_repository.dart'
+    as _i862;
+import 'package:veltrix/features/dashboard/domain/repositories/weather_repository.dart'
+    as _i474;
+import 'package:veltrix/features/dashboard/presentation/bloc/dashboard_cubit.dart'
+    as _i130;
+import 'package:veltrix/features/dashboard/presentation/bloc/media_cubit.dart'
+    as _i1025;
+import 'package:veltrix/features/dashboard/presentation/bloc/power_cubit.dart'
+    as _i141;
+import 'package:veltrix/features/dashboard/presentation/bloc/telemetry_cubit.dart'
+    as _i761;
+import 'package:veltrix/features/dashboard/presentation/bloc/weather_cubit.dart'
+    as _i611;
+import 'package:veltrix/features/settings/data/datasources/settings_local_data_source.dart'
+    as _i189;
+import 'package:veltrix/features/settings/data/repositories/settings_repository_impl.dart'
+    as _i329;
+import 'package:veltrix/features/settings/domain/repositories/settings_repository.dart'
+    as _i939;
+import 'package:veltrix/features/settings/presentation/bloc/theme_cubit.dart'
+    as _i66;
+import 'package:veltrix/features/startup/presentation/bloc/startup_cubit.dart'
+    as _i304;
+
+extension GetItInjectableX on _i174.GetIt {
+  // initializes the registration of main-scope dependencies inside of GetIt
+  Future<_i174.GetIt> init({
+    String? environment,
+    _i526.EnvironmentFilter? environmentFilter,
+  }) async {
+    final gh = _i526.GetItHelper(this, environment, environmentFilter);
+    final registerModule = _$RegisterModule();
+    await gh.singletonAsync<_i460.SharedPreferencesWithCache>(
+      () => registerModule.sharedPreferences,
+      preResolve: true,
+    );
+    gh.lazySingleton<_i558.FlutterSecureStorage>(
+      () => registerModule.flutterSecureStorage,
+    );
+    gh.lazySingleton<_i488.PlatformCapabilities>(
+      () => registerModule.platformCapabilities,
+    );
+    gh.lazySingleton<_i862.PowerRepository>(
+      () => _i751.DevicePowerRepository(),
+    );
+    gh.lazySingleton<_i824.SecureStore>(
+      () => _i824.FlutterSecureStore(gh<_i558.FlutterSecureStorage>()),
+    );
+    gh.lazySingleton<_i754.AppRouter>(
+      () => _i754.AppRouter(gh<_i762.AppLogger>()),
+      dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i521.MediaSessionRepository>(
+      () => const _i496.IdleMediaSessionRepository(),
+    );
+    gh.factory<_i141.PowerCubit>(
+      () => _i141.PowerCubit(gh<_i862.PowerRepository>()),
+    );
+    gh.lazySingleton<_i356.AuthTokenProvider>(
+      () => _i356.SecureStoreAuthTokenProvider(gh<_i824.SecureStore>()),
+    );
+    gh.lazySingleton<_i85.KeyValueStore>(
+      () => _i911.SharedPreferencesKeyValueStore(
+        gh<_i460.SharedPreferencesWithCache>(),
+      ),
+    );
+    gh.lazySingleton<_i104.AuthInterceptor>(
+      () => _i104.AuthInterceptor(gh<_i356.AuthTokenProvider>()),
+    );
+    gh.lazySingleton<_i361.Dio>(
+      () => registerModule.weatherDio(gh<_i991.AppConfig>()),
+      instanceName: 'weatherDio',
+    );
+    gh.lazySingleton<_i903.AppLifecycleObserver>(
+      () => _i903.AppLifecycleObserver(gh<_i762.AppLogger>()),
+      dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i660.LocationRepository>(
+      () => _i416.GeolocatorLocationRepository(
+        gh<_i488.PlatformCapabilities>(),
+        gh<_i762.AppLogger>(),
+      ),
+    );
+    gh.factory<_i1025.MediaCubit>(
+      () => _i1025.MediaCubit(gh<_i521.MediaSessionRepository>()),
+    );
+    gh.lazySingleton<_i189.SettingsLocalDataSource>(
+      () => _i189.SettingsLocalDataSource(
+        gh<_i85.KeyValueStore>(),
+        gh<_i762.AppLogger>(),
+      ),
+    );
+    gh.factory<_i761.TelemetryCubit>(
+      () => _i761.TelemetryCubit(
+        gh<_i660.LocationRepository>(),
+        gh<_i762.AppLogger>(),
+      ),
+    );
+    gh.lazySingleton<_i390.WeatherRemoteDataSource>(
+      () => _i390.WeatherRemoteDataSource(
+        gh<_i361.Dio>(instanceName: 'weatherDio'),
+      ),
+    );
+    gh.lazySingleton<_i361.Dio>(
+      () => registerModule.dio(
+        gh<_i991.AppConfig>(),
+        gh<_i104.AuthInterceptor>(),
+      ),
+    );
+    gh.lazySingleton<_i474.WeatherRepository>(
+      () => _i464.WeatherRepositoryImpl(gh<_i390.WeatherRemoteDataSource>()),
+    );
+    gh.lazySingleton<_i939.SettingsRepository>(
+      () => _i329.SettingsRepositoryImpl(gh<_i189.SettingsLocalDataSource>()),
+    );
+    gh.lazySingleton<_i66.ThemeCubit>(
+      () => _i66.ThemeCubit(gh<_i939.SettingsRepository>()),
+    );
+    gh.lazySingleton<_i525.ApiClient>(
+      () => _i525.ApiClient(gh<_i361.Dio>(), gh<_i991.AppConfig>()),
+    );
+    gh.factory<_i304.StartupCubit>(
+      () => _i304.StartupCubit(gh<_i939.SettingsRepository>()),
+    );
+    gh.factory<_i130.DashboardCubit>(
+      () => _i130.DashboardCubit(gh<_i939.SettingsRepository>()),
+    );
+    gh.factory<_i611.WeatherCubit>(
+      () => _i611.WeatherCubit(gh<_i474.WeatherRepository>()),
+    );
+    return this;
+  }
+}
+
+class _$RegisterModule extends _i463.RegisterModule {}

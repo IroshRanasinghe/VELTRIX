@@ -1,0 +1,69 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../core/di/injection.dart';
+import '../core/utils/app_logger.dart';
+import '../features/settings/presentation/bloc/theme_cubit.dart';
+import 'app.dart';
+import 'app_bloc_observer.dart';
+import 'config/app_config.dart';
+import 'fatal_error_app.dart';
+import 'lifecycle/app_lifecycle_observer.dart';
+import 'router/app_router.dart';
+
+/// Application initialization, in order:
+/// 1. Flutter binding  2. config + logging  3. global error handlers
+/// 4. dependency injection  5. run the app (theme + router are wired in
+///    [VeltrixApp]; persisted preferences load on the startup route).
+Future<void> bootstrap() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final config = AppConfig.fromEnvironment();
+  final logger = AppLogger();
+  _installErrorHandlers(logger);
+  Bloc.observer = AppBlocObserver(logger);
+
+  try {
+    await configureDependencies(config: config, logger: logger);
+  } on Object catch (error, stackTrace) {
+    logger.error('Dependency initialization failed', error, stackTrace);
+    runApp(FatalErrorApp(error: error));
+    return;
+  }
+
+  logger.info(
+    'VELTRIX starting · ${config.environment.name}'
+    '${config.hasApiBaseUrl ? '' : ' · no API configured (offline mode)'}',
+  );
+
+  runApp(
+    VeltrixApp(
+      router: getIt<AppRouter>().config,
+      themeCubit: getIt<ThemeCubit>(),
+      lifecycleObserver: getIt<AppLifecycleObserver>(),
+    ),
+  );
+}
+
+void _installErrorHandlers(AppLogger logger) {
+  // Errors thrown during build, layout and paint.
+  FlutterError.onError = (details) {
+    logger.error(details.exceptionAsString(), details.exception, details.stack);
+    if (kDebugMode) FlutterError.presentError(details);
+  };
+
+  // Uncaught asynchronous errors (futures, isolates, platform channels).
+  PlatformDispatcher.instance.onError = (error, stackTrace) {
+    logger.error('Uncaught error', error, stackTrace);
+    return true;
+  };
+
+  // In release, show a quiet placeholder instead of the red error screen.
+  if (kReleaseMode) {
+    ErrorWidget.builder = (_) => const ColoredBox(
+      color: Color(0xFF05070A),
+      child: Center(child: Icon(Icons.warning_amber_rounded, color: Color(0xFFFFB300))),
+    );
+  }
+}
