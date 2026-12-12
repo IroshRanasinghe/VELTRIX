@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/constants/app_constants.dart';
+import '../core/driving/driving_state_cubit.dart';
 import '../features/settings/domain/services/vehicle_accent.dart';
 import '../features/settings/presentation/bloc/day_night_cubit.dart';
 import '../features/settings/presentation/bloc/theme_cubit.dart';
@@ -20,6 +21,7 @@ class VeltrixApp extends StatefulWidget {
     required this.themeCubit,
     required this.dayNightCubit,
     required this.myVehicleCubit,
+    required this.drivingStateCubit,
     this.lifecycleObserver,
     super.key,
   });
@@ -33,6 +35,10 @@ class VeltrixApp extends StatefulWidget {
   /// The saved vehicle, app-wide so a Garage save updates the accent and
   /// Home everywhere. Started by the caller.
   final MyVehicleCubit myVehicleCubit;
+
+  /// Whether the car is moving, app-wide so any screen can lock itself.
+  /// Started by the caller.
+  final DrivingStateCubit drivingStateCubit;
   final AppLifecycleObserver? lifecycleObserver;
 
   @override
@@ -52,6 +58,7 @@ class _VeltrixAppState extends State<VeltrixApp> {
       BlocProvider.value(value: widget.themeCubit),
       BlocProvider.value(value: widget.dayNightCubit),
       BlocProvider.value(value: widget.myVehicleCubit),
+      BlocProvider.value(value: widget.drivingStateCubit),
     ],
     child: Builder(
       builder: (context) {

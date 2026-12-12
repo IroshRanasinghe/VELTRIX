@@ -8,6 +8,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:veltrix/app/app.dart';
 import 'package:veltrix/app/router/app_router.dart';
 import 'package:veltrix/core/di/injection.dart';
+import 'package:veltrix/core/driving/driving_state_cubit.dart';
 import 'package:veltrix/core/platform/platform_capabilities.dart';
 import 'package:veltrix/core/utils/result.dart';
 import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
@@ -76,6 +77,7 @@ class TestApp {
       const PlatformCapabilities(platform: TargetPlatform.android),
       now: now ?? () => DateTime.utc(2026, 12, 12, 20),
     );
+    drivingStateCubit = DrivingStateCubit(locationRepository);
     myVehicleCubit = MyVehicleCubit(vehicleCatalogueRepository, vehicleProfileRepository);
     getIt
       ..registerFactory<StartupCubit>(
@@ -122,6 +124,9 @@ class TestApp {
   /// App-wide, as in bootstrap: Home reads this instance.
   late final MyVehicleCubit myVehicleCubit;
 
+  /// App-wide; fed by [locationRepository] speeds.
+  late final DrivingStateCubit drivingStateCubit;
+
   Future<GoRouter> pump(WidgetTester tester, {String? initialLocation}) async {
     final router = initialLocation == null
         ? createAppRouter()
@@ -130,17 +135,19 @@ class TestApp {
     addTearDown(themeCubit.close);
     unawaited(dayNightCubit.start());
     unawaited(myVehicleCubit.start());
+    unawaited(drivingStateCubit.start());
     await tester.pumpWidget(
       _ClosesOnDispose(
         // Keyed per TestApp: re-pumping another TestApp in the same test
         // disposes (and closes) this one instead of updating it in place.
         key: ObjectKey(this),
-        cubits: [dayNightCubit, myVehicleCubit],
+        cubits: [dayNightCubit, myVehicleCubit, drivingStateCubit],
         child: VeltrixApp(
           router: router,
           themeCubit: themeCubit,
           dayNightCubit: dayNightCubit,
           myVehicleCubit: myVehicleCubit,
+          drivingStateCubit: drivingStateCubit,
         ),
       ),
     );

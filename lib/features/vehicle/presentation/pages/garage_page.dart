@@ -9,6 +9,7 @@ import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/responsive/responsive_layout.dart';
 import '../../../../core/responsive/screen_info.dart';
+import '../../../../shared/components/moving_lock.dart';
 import '../../../dashboard/presentation/bloc/dashboard_cubit.dart';
 import '../../../dashboard/presentation/widgets/dashboard_actions.dart';
 import '../../../dashboard/presentation/widgets/launcher_navigation.dart';
@@ -196,9 +197,12 @@ class _LandscapeLayout extends StatelessWidget {
         ),
         SizedBox(
           width: pickerWidth,
-          child: GaragePickerPanel(
-            compact: compact,
-            medallion: desktop ? GarageMetrics.medallionLarge : GarageMetrics.medallion,
+          child: MovingLock(
+            reason: 'Vehicle changes unlock when the car stops.',
+            child: GaragePickerPanel(
+              compact: compact,
+              medallion: desktop ? GarageMetrics.medallionLarge : GarageMetrics.medallion,
+            ),
           ),
         ),
       ],
@@ -245,9 +249,12 @@ class _PortraitLayout extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
-                GaragePickerPanel(
-                  scrolls: false,
-                  medallion: tablet ? GarageMetrics.medallionLarge : GarageMetrics.medallion,
+                MovingLock(
+                  reason: 'Vehicle changes unlock when the car stops.',
+                  child: GaragePickerPanel(
+                    scrolls: false,
+                    medallion: tablet ? GarageMetrics.medallionLarge : GarageMetrics.medallion,
+                  ),
                 ),
               ],
             ),

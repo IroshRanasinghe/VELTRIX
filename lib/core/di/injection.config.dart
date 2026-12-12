@@ -21,6 +21,7 @@ import 'package:veltrix/app/config/app_config.dart' as _i991;
 import 'package:veltrix/app/lifecycle/app_lifecycle_observer.dart' as _i903;
 import 'package:veltrix/app/router/app_router.dart' as _i754;
 import 'package:veltrix/core/di/register_module.dart' as _i463;
+import 'package:veltrix/core/driving/driving_state_cubit.dart' as _i220;
 import 'package:veltrix/core/network/api_client.dart' as _i525;
 import 'package:veltrix/core/network/auth_token_provider.dart' as _i356;
 import 'package:veltrix/core/network/interceptors/auth_interceptor.dart'
@@ -208,6 +209,9 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i488.PlatformCapabilities>(),
         gh<_i762.AppLogger>(),
       ),
+    );
+    gh.lazySingleton<_i220.DrivingStateCubit>(
+      () => _i220.DrivingStateCubit(gh<_i660.LocationRepository>()),
     );
     gh.lazySingleton<_i189.SettingsLocalDataSource>(
       () => _i189.SettingsLocalDataSource(

@@ -1,16 +1,20 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:veltrix/app/router/app_routes.dart';
 import 'package:veltrix/app/theme/app_tokens.dart';
 import 'package:veltrix/core/di/injection.dart';
 import 'package:veltrix/core/responsive/screen_info.dart';
 import 'package:veltrix/core/utils/result.dart';
+import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/vehicle/domain/entities/vehicle_catalogue.dart';
 import 'package:veltrix/features/vehicle/domain/entities/vehicle_profile.dart';
+import 'package:veltrix/features/vehicle/presentation/bloc/garage_cubit.dart';
 import 'package:veltrix/features/vehicle/presentation/layout/garage_layout.dart';
+import 'package:veltrix/features/vehicle/presentation/pages/garage_page.dart';
 import 'package:veltrix/features/vehicle/presentation/widgets/garage_sections.dart';
 import 'package:veltrix/shared/models/theme_options.dart';
 
@@ -286,6 +290,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Custom #'), findsWidgets);
     expect(find.text('Unsaved changes'), findsOneWidget);
+  });
+
+  testWidgets('garage pickers are locked while moving', (tester) async {
+    setMediaScreen(tester, const Size(1280, 720));
+    final app = TestApp(vehicleProfiles: FakeVehicleProfileRepository(_saved));
+    await app.pump(tester, initialLocation: FeatureDestination.vehicle.path);
+    final cubit = tester.element(find.byType(GarageView)).read<GarageCubit>();
+    final before = cubit.state.draft.paintId;
+    expect(find.bySemanticsLabel(RegExp('Locked while driving')), findsNothing);
+
+    app.locationRepository.emit(
+      LocationFix(
+        latitude: 6.9,
+        longitude: 79.8,
+        timestamp: DateTime.utc(2026, 12, 12),
+        speedMps: 15,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(app.drivingStateCubit.state.moving, isTrue);
+    expect(find.bySemanticsLabel(RegExp('Locked while driving')), findsOneWidget);
+
+    await tester.tap(find.byType(GaragePaintMedallion).at(1), warnIfMissed: false);
+    await tester.pump();
+    expect(cubit.state.draft.paintId, before);
   });
 
   testWidgets('leaving with unsaved changes asks first', (tester) async {
