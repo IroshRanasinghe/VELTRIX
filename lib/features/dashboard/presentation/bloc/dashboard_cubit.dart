@@ -22,6 +22,7 @@ class DashboardCubit extends Cubit<DashboardState> {
 
   final SettingsRepository _settings;
   DashboardPreferences _preferences = const DashboardPreferences();
+  Future<void> _writes = Future.value();
 
   Future<void> load() async {
     final settings = (await _settings.load()).valueOrNull ?? const AppSettings();
@@ -46,15 +47,13 @@ class DashboardCubit extends Cubit<DashboardState> {
   /// Pins [modules] (by `FeatureDestination` name, in order) to the rail.
   Future<Result<void>> setDock(List<String> modules) async {
     final dock = modules.take(DashboardCatalog.maxDockItems).toList();
-    _preferences = _preferences.copyWith(dock: dock);
     emit(state.copyWith(dock: dock));
-    return _settings.saveDashboard(_preferences);
+    return _save((latest) => latest.copyWith(dock: dock));
   }
 
   Future<Result<void>> setHomeStyle(HomeStyle style) async {
-    _preferences = _preferences.copyWith(homeStyle: style);
     emit(state.copyWith(homeStyle: style));
-    return _settings.saveDashboard(_preferences);
+    return _save((latest) => latest.copyWith(homeStyle: style));
   }
 
   void setEditing({required bool editing}) => emit(state.copyWith(editing: editing));
@@ -107,15 +106,13 @@ class DashboardCubit extends Cubit<DashboardState> {
   }
 
   Future<Result<void>> resetLayout() async {
-    _preferences = _preferences.copyWith(layout: null);
     emit(state.copyWith(isDefaultLayout: true, placements: DashboardCatalog.defaultLayout));
-    return _settings.saveDashboard(_preferences);
+    return _save((latest) => latest.copyWith(layout: null));
   }
 
   Future<Result<void>> setUse24HourClock({required bool value}) async {
-    _preferences = _preferences.copyWith(use24HourClock: value);
     emit(state.copyWith(use24HourClock: value));
-    return _settings.saveDashboard(_preferences);
+    return _save((latest) => latest.copyWith(use24HourClock: value));
   }
 
   Future<Result<void>> setFavorites(List<String> ids) async {
@@ -128,8 +125,25 @@ class DashboardCubit extends Cubit<DashboardState> {
     List<DashboardWidgetPlacement> base,
   ) async {
     if (listEquals(placements, base)) return const Success(null);
-    _preferences = _preferences.copyWith(layout: placements);
     emit(state.copyWith(isDefaultLayout: false, placements: placements));
-    return _settings.saveDashboard(_preferences);
+    return _save((latest) => latest.copyWith(layout: placements));
+  }
+
+  /// Saves the preferences with [change] applied to the *latest stored*
+  /// ones, not this cubit's cached copy. Home, Garage and Settings each hold
+  /// their own instance, so a stale cache would silently revert another
+  /// instance's change (for example the Home layout). Writes are queued so
+  /// rapid taps never interleave.
+  Future<Result<void>> _save(DashboardPreferences Function(DashboardPreferences) change) {
+    final run = _writes.then((_) async {
+      final stored = (await _settings.load()).valueOrNull?.dashboard ?? _preferences;
+      _preferences = change(stored);
+      if (!isClosed && state.loaded && state.homeStyle != _preferences.homeStyle) {
+        emit(state.copyWith(homeStyle: _preferences.homeStyle));
+      }
+      return _settings.saveDashboard(_preferences);
+    });
+    _writes = run.then((_) {}, onError: (_) {});
+    return run;
   }
 }

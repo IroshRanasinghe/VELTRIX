@@ -72,9 +72,16 @@ class TestApp {
        vehicleProfileRepository = vehicleProfiles ?? FakeVehicleProfileRepository(),
        vehiclePhotoRepository = vehiclePhotos ?? FakeVehiclePhotoRepository() {
     registerTestFallbacks();
-    when(repository.load).thenAnswer((_) async => Success(stored));
+    // Like the real repository: a saved dashboard group is what the next load returns.
+    var current = stored;
+    when(repository.load).thenAnswer((_) async => Success(current));
     when(() => repository.saveTheme(any())).thenAnswer((_) async => const Success(null));
-    when(() => repository.saveDashboard(any())).thenAnswer((_) async => const Success(null));
+    when(() => repository.saveDashboard(any())).thenAnswer((invocation) async {
+      current = current.copyWith(
+        dashboard: invocation.positionalArguments.first as DashboardPreferences,
+      );
+      return const Success(null);
+    });
     when(() => repository.saveFavoriteApps(any())).thenAnswer((_) async => const Success(null));
     when(() => repository.saveUi(any())).thenAnswer((_) async => const Success(null));
     when(() => repository.saveGeneral(any())).thenAnswer((_) async => const Success(null));

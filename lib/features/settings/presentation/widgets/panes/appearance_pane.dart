@@ -17,8 +17,11 @@ import '../layout_style_card.dart';
 import '../settings_rows.dart';
 
 /// Settings › Appearance (spec §5.4, mockup 17): day/night, night style,
-/// Home layout, accent ("Match my car" first) and full screen. Every control row
-/// is configuration, so each is locked while moving (spec §8).
+/// Home layout, accent ("Match my car" first), speed-coloured gauge and full
+/// screen. The day/night, night style, accent and full screen rows are locked
+/// while moving (spec §8); the Home layout picker and the gauge switch are not
+/// (owner decision: Settings is never locked while driving, to be removed from
+/// the other rows in phase 1 task 6b).
 class AppearancePane extends StatelessWidget {
   const AppearancePane({super.key});
 

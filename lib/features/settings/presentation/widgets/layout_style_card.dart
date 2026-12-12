@@ -23,8 +23,8 @@ class LayoutStyleCard extends StatelessWidget {
   /// Card width (mockup 17).
   static const double width = 210;
 
-  /// Miniature height (mockup 17: about 5:3).
-  static const double _thumbHeight = 96;
+  /// Miniature height (mockup 17: card about 155 tall).
+  static const double _thumbHeight = 108;
 
   @override
   Widget build(BuildContext context) {
@@ -68,25 +68,26 @@ class LayoutStyleCard extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
                     child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Flexible(
                           child: Text(
                             style.label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: text.titleSmall?.copyWith(
-                              fontWeight: selected ? FontWeight.w600 : null,
-                            ),
+                            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w400),
                           ),
                         ),
                         const SizedBox(width: AppSpacing.sm),
-                        Expanded(
+                        Flexible(
                           child: Text(
                             style.hint,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.end,
-                            style: text.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+                            style: text.labelSmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                              fontWeight: FontWeight.w400,
+                            ),
                           ),
                         ),
                       ],
