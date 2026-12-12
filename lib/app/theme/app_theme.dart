@@ -14,8 +14,11 @@ abstract final class AppTheme {
   static ThemeData build({
     AppThemeMode mode = AppThemeMode.automotive,
     AccentColorOption accent = AccentColorOption.cyan,
+
+    /// Overrides [accent] with any colour, e.g. the paint for "Match my car".
+    int? accentArgb,
   }) {
-    final accentColor = Color(accent.argb);
+    final accentColor = Color(accentArgb ?? accent.argb);
     final isLight = mode == AppThemeMode.light;
     final palette = switch (mode) {
       AppThemeMode.automotive => AppColors.automotive,

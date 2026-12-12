@@ -8,7 +8,6 @@ import '../../../../core/responsive/responsive_layout.dart';
 import '../../../../core/responsive/screen_info.dart';
 import '../../../media/presentation/bloc/media_player_cubit.dart';
 import '../../../media/presentation/bloc/volume_cubit.dart';
-import '../../../vehicle/presentation/bloc/my_vehicle_cubit.dart';
 import '../bloc/dashboard_cubit.dart';
 import '../bloc/power_cubit.dart';
 import '../bloc/telemetry_cubit.dart';
@@ -40,7 +39,6 @@ class HomeDashboardPage extends StatelessWidget {
       BlocProvider(create: (_) => getIt<PowerCubit>()..start()),
       BlocProvider(create: (_) => getIt<MediaPlayerCubit>()..start()),
       BlocProvider(create: (_) => getIt<VolumeCubit>()..start()),
-      BlocProvider(create: (_) => getIt<MyVehicleCubit>()..start()),
     ],
     child: const HomeDashboardView(),
   );

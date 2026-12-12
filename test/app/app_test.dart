@@ -4,11 +4,15 @@ import 'package:mocktail/mocktail.dart';
 import 'package:veltrix/app/router/app_routes.dart';
 import 'package:veltrix/app/theme/app_colors.dart';
 import 'package:veltrix/core/di/injection.dart';
+import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
 import 'package:veltrix/features/dashboard/presentation/pages/home_dashboard_page.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
+import 'package:veltrix/features/settings/presentation/bloc/day_night_cubit.dart';
+import 'package:veltrix/features/vehicle/domain/entities/vehicle_profile.dart';
 import 'package:veltrix/shared/models/theme_options.dart';
 
 import '../helpers/pump_app.dart';
+import '../helpers/vehicle_fakes.dart';
 
 ThemeData _activeTheme(WidgetTester tester) =>
     Theme.of(tester.element(find.byType(Scaffold).first));
@@ -50,6 +54,80 @@ void main() {
 
       expect(_activeTheme(tester).brightness, Brightness.light);
       verify(() => app.repository.saveTheme(any())).called(1);
+    });
+  });
+
+  group('Day/night and Match my car', () {
+    const red = 0xFFC8151E;
+    const redCar = VehicleProfile(makeId: 'toyota', modelId: 'raize', year: 2022, customArgb: red);
+
+    testWidgets('auto with no fix shows the day theme at noon by the clock', (tester) async {
+      final app = TestApp(
+        location: LocationAvailability.denied,
+        now: () => DateTime.utc(2026, 6, 21, 12),
+      );
+      await app.pump(tester, initialLocation: AppRoutes.settings);
+      expect(app.dayNightCubit.state.basis, DayNightBasis.clockFallback);
+      expect(_activeTheme(tester).brightness, Brightness.light);
+    });
+
+    testWidgets('auto at night keeps the chosen night style', (tester) async {
+      final app = TestApp(
+        stored: const AppSettings(theme: ThemePreferences(mode: AppThemeMode.dark)),
+      );
+      // Stored preferences load on the startup route.
+      await app.pump(tester);
+      expect(_activeTheme(tester).scaffoldBackgroundColor, AppColors.dark.surface);
+    });
+
+    testWidgets('match my car uses a saved colourful paint as the accent', (tester) async {
+      final app = TestApp(
+        stored: const AppSettings(theme: ThemePreferences(matchVehicle: true)),
+        vehicleProfiles: FakeVehicleProfileRepository(redCar),
+      );
+      // Stored preferences load on the startup route.
+      await app.pump(tester);
+      expect(_activeTheme(tester).colorScheme.primary, const Color(red));
+    });
+
+    testWidgets('match my car with a neutral paint uses Ion', (tester) async {
+      final app = TestApp(
+        stored: const AppSettings(
+          theme: ThemePreferences(matchVehicle: true, accent: AccentColorOption.green),
+        ),
+        vehicleProfiles: FakeVehicleProfileRepository(
+          const VehicleProfile(
+            makeId: 'toyota',
+            modelId: 'raize',
+            year: 2022,
+            customArgb: 0xFF80858C,
+          ),
+        ),
+      );
+      // Stored preferences load on the startup route.
+      await app.pump(tester);
+      expect(_activeTheme(tester).colorScheme.primary, Color(AccentColorOption.cyan.argb));
+    });
+
+    testWidgets('without match my car the chosen accent applies', (tester) async {
+      final app = TestApp(
+        stored: const AppSettings(theme: ThemePreferences(accent: AccentColorOption.green)),
+        vehicleProfiles: FakeVehicleProfileRepository(redCar),
+      );
+      // Stored preferences load on the startup route.
+      await app.pump(tester);
+      expect(_activeTheme(tester).colorScheme.primary, Color(AccentColorOption.green.argb));
+    });
+
+    testWidgets('a Garage save updates the accent app-wide', (tester) async {
+      final app = TestApp(stored: const AppSettings(theme: ThemePreferences(matchVehicle: true)));
+      await app.pump(tester);
+      expect(_activeTheme(tester).colorScheme.primary, Color(AccentColorOption.cyan.argb));
+
+      await app.vehicleProfileRepository.save(redCar);
+      await tester.pumpAndSettle();
+
+      expect(_activeTheme(tester).colorScheme.primary, const Color(red));
     });
   });
 

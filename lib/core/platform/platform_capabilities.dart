@@ -37,6 +37,12 @@ class PlatformCapabilities {
   /// platforms don't let an app see other apps' playback.
   bool get canControlMediaSessions => isAndroid;
 
+  /// Reading the car's headlight / dash-illumination signal for day/night.
+  /// There is no generic Android API for it (each head unit exposes it
+  /// differently, if at all), so it is off everywhere; enable it per unit
+  /// once a unit-specific source exists.
+  bool get canReadCarIllumination => false;
+
   /// Orientation locking is meaningful only on mobile/head-unit hardware.
   bool get supportsOrientationLock => isMobile;
 }

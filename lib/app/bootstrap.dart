@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,7 +8,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../core/di/injection.dart';
 import '../core/utils/app_logger.dart';
 import '../features/media/domain/services/listening_history_recorder.dart';
+import '../features/settings/presentation/bloc/day_night_cubit.dart';
 import '../features/settings/presentation/bloc/theme_cubit.dart';
+import '../features/vehicle/presentation/bloc/my_vehicle_cubit.dart';
 import 'app.dart';
 import 'app_bloc_observer.dart';
 import 'config/app_config.dart';
@@ -51,12 +55,20 @@ Future<void> bootstrap() async {
     '${config.hasApiBaseUrl ? '' : ' · no API configured (offline mode)'}',
   );
 
+  // App-wide: the theme follows day/night and the saved vehicle's paint.
+  final dayNightCubit = getIt<DayNightCubit>();
+  final myVehicleCubit = getIt<MyVehicleCubit>();
+  unawaited(dayNightCubit.start());
+  unawaited(myVehicleCubit.start());
+
   runApp(
     DemoDataScope(
       enabled: config.useDemoData,
       child: VeltrixApp(
         router: getIt<AppRouter>().config,
         themeCubit: getIt<ThemeCubit>(),
+        dayNightCubit: dayNightCubit,
+        myVehicleCubit: myVehicleCubit,
         lifecycleObserver: getIt<AppLifecycleObserver>(),
       ),
     ),

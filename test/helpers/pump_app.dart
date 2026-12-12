@@ -1,9 +1,14 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:veltrix/app/app.dart';
 import 'package:veltrix/app/router/app_router.dart';
 import 'package:veltrix/core/di/injection.dart';
+import 'package:veltrix/core/platform/platform_capabilities.dart';
 import 'package:veltrix/core/utils/result.dart';
 import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
 import 'package:veltrix/features/dashboard/presentation/bloc/dashboard_cubit.dart';
@@ -14,6 +19,7 @@ import 'package:veltrix/features/media/presentation/bloc/media_library_cubit.dar
 import 'package:veltrix/features/media/presentation/bloc/media_player_cubit.dart';
 import 'package:veltrix/features/media/presentation/bloc/volume_cubit.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
+import 'package:veltrix/features/settings/presentation/bloc/day_night_cubit.dart';
 import 'package:veltrix/features/settings/presentation/bloc/theme_cubit.dart';
 import 'package:veltrix/features/startup/presentation/bloc/startup_cubit.dart';
 import 'package:veltrix/features/vehicle/presentation/bloc/garage_cubit.dart';
@@ -41,6 +47,11 @@ class TestApp {
     FakeVehicleCatalogueRepository? vehicleCatalogue,
     FakeVehicleProfileRepository? vehicleProfiles,
     FakeVehiclePhotoRepository? vehiclePhotos,
+
+    /// The day/night clock. The default is late evening in UTC: night by
+    /// the clock fallback and at the default test fix (Colombo), so page
+    /// tests render the night style whatever the machine's time zone.
+    DateTime Function()? now,
   }) : repository = MockSettingsRepository(),
        locationRepository = FakeLocationRepository(current: location),
        weatherRepository = weather ?? FakeWeatherRepository(),
@@ -59,6 +70,13 @@ class TestApp {
     when(() => repository.saveDashboard(any())).thenAnswer((_) async => const Success(null));
     when(() => repository.saveFavoriteApps(any())).thenAnswer((_) async => const Success(null));
     themeCubit = ThemeCubit(repository);
+    dayNightCubit = DayNightCubit(
+      themeCubit,
+      locationRepository,
+      const PlatformCapabilities(platform: TargetPlatform.android),
+      now: now ?? () => DateTime.utc(2026, 12, 12, 20),
+    );
+    myVehicleCubit = MyVehicleCubit(vehicleCatalogueRepository, vehicleProfileRepository);
     getIt
       ..registerFactory<StartupCubit>(
         () => StartupCubit(repository, minimumDuration: Duration.zero),
@@ -76,9 +94,6 @@ class TestApp {
           recentsRepository,
           mediaPreferencesRepository,
         ),
-      )
-      ..registerFactory<MyVehicleCubit>(
-        () => MyVehicleCubit(vehicleCatalogueRepository, vehicleProfileRepository),
       )
       ..registerFactory<GarageCubit>(
         () => GarageCubit(
@@ -102,6 +117,10 @@ class TestApp {
   final FakeVehicleProfileRepository vehicleProfileRepository;
   final FakeVehiclePhotoRepository vehiclePhotoRepository;
   late final ThemeCubit themeCubit;
+  late final DayNightCubit dayNightCubit;
+
+  /// App-wide, as in bootstrap: Home reads this instance.
+  late final MyVehicleCubit myVehicleCubit;
 
   Future<GoRouter> pump(WidgetTester tester, {String? initialLocation}) async {
     final router = initialLocation == null
@@ -109,8 +128,49 @@ class TestApp {
         : createAppRouter(initialLocation: initialLocation);
     addTearDown(router.dispose);
     addTearDown(themeCubit.close);
-    await tester.pumpWidget(VeltrixApp(router: router, themeCubit: themeCubit));
+    unawaited(dayNightCubit.start());
+    unawaited(myVehicleCubit.start());
+    await tester.pumpWidget(
+      _ClosesOnDispose(
+        // Keyed per TestApp: re-pumping another TestApp in the same test
+        // disposes (and closes) this one instead of updating it in place.
+        key: ObjectKey(this),
+        cubits: [dayNightCubit, myVehicleCubit],
+        child: VeltrixApp(
+          router: router,
+          themeCubit: themeCubit,
+          dayNightCubit: dayNightCubit,
+          myVehicleCubit: myVehicleCubit,
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     return router;
   }
+}
+
+/// Closes the app-wide cubits when the test's widget tree is torn down, so
+/// their timers are gone before flutter_test checks for pending timers
+/// (which runs before `addTearDown` callbacks).
+class _ClosesOnDispose extends StatefulWidget {
+  const _ClosesOnDispose({required this.cubits, required this.child, super.key});
+
+  final List<BlocBase<Object?>> cubits;
+  final Widget child;
+
+  @override
+  State<_ClosesOnDispose> createState() => _ClosesOnDisposeState();
+}
+
+class _ClosesOnDisposeState extends State<_ClosesOnDispose> {
+  @override
+  void dispose() {
+    for (final cubit in widget.cubits) {
+      unawaited(cubit.close());
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

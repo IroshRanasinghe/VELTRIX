@@ -51,6 +51,7 @@ Cross-cutting rules:
 | Location and power repositories live in the dashboard feature for now | The dashboard is their only consumer. Move them to their own feature (or `core/`) when navigation or vehicle need them. |
 | The dashboard's mini player uses the media feature's `MediaPlayerCubit` | The dashboard composes modules. Its old `MediaSessionRepository`/`NowPlaying` stub was removed instead of being kept as a second copy of the media domain. |
 | Media integration is a platform channel written in the app (`android/.../media/`), not a pub package | No maintained package reads *other* apps' sessions through `MediaSessionManager`. Packages like `audio_service` publish the app's own session, which VELTRIX doesn't have. |
+| `DayNightCubit` takes `ThemeCubit`, and `MyVehicleCubit` is app-wide | The theme must follow the day/night setting and the saved vehicle on every screen, so both live above the router in `VeltrixApp`. `DayNightCubit` reads the day/night setting from `ThemeCubit` (the one source of theme preferences) instead of a second copy. |
 | Weather uses its own Dio (`createPublicApiDio`), not `ApiClient` | `ApiClient` targets the app's backend and adds the auth token. A third-party API must never receive that token. |
 
 ## Folder structure
@@ -205,7 +206,20 @@ Width classes follow Material 3: compact < 600, medium < 840, expanded < 1200, l
 
 ## Theme system
 
-`AppTheme.build(mode:, accent:)` supports three modes: **Automotive** (the default near-black theme), **Dark** and **Light**. There are 8 accent colors. On light surfaces the theme uses a contrast-safe tone of the accent instead of the raw color.
+`AppTheme.build(mode:, accent:, accentArgb:)` supports three modes: **Automotive** (the default near-black theme), **Dark** and **Light**. There are 8 accent colors. On light surfaces the theme uses a contrast-safe tone of the accent instead of the raw color.
+
+**Day and night.** The night style (`ThemePreferences.mode`: Midnight or Graphite) shows at night; the Daylight theme shows by day. The app-wide `DayNightCubit` (`features/settings/presentation/bloc/`) decides:
+
+| Setting | Decision (`DayNightBasis`) |
+|---|---|
+| Always day / Always night | `fixed` |
+| Auto, with a GPS fix since launch | `sun`: sunrise and sunset at the last known position (NOAA sunrise equation, zenith 90.833°, `domain/services/solar_calculator.dart`). Polar day and polar night stay all day or all night. Losing the fix keeps deciding from the last position, so the theme never jumps to the clock mid-drive. |
+| Auto, never a fix (no permission, GPS off, desktop) | `clockFallback`: day from 06:00 to 18:00 local time |
+| Follow car | `carSignalUnavailable`: no unit can read the car's light signal yet (`PlatformCapabilities.canReadCarIllumination` is `false`; there's no generic Android API), so Auto's rules apply |
+
+It re-decides every minute (aligned to the minute), on a setting change and on every fix. It never asks for location permission itself; it uses location once Home's permission flow has granted it (re-checked every minute).
+
+**Match my car.** With `matchVehicle` on and a saved vehicle with a paint, the accent is the paint colour (`vehicleAccentArgb`, `domain/services/vehicle_accent.dart`). Paints too neutral to be an accent (HSL saturation below 0.25, lightness above 0.85 or below 0.15) use Ion. With no vehicle or no paint, the chosen accent applies. `MyVehicleCubit` is one app-wide instance provided by `VeltrixApp`, so a Garage save updates the accent and Home together.
 
 Design tokens are in `app_tokens.dart`: `AppSpacing` (4-pt scale, 56 dp minimum touch target), `AppRadius` and `AppDurations`. Component themes for buttons, cards, inputs, list tiles, dialogs and snackbars are defined centrally. Named variants are in `AppButtonStyles`, `AppCardStyles` and `AppInputStyles`. Extra colors such as success, warning, danger and accentGlow come from the `AppSemanticColors` theme extension.
 
@@ -258,7 +272,7 @@ flutter test --coverage
 
 | Area | File |
 |---|---|
-| App initialization, theme application, responsive no-overflow at 7 screen sizes | `test/app/app_test.dart` |
+| App initialization, theme application (day/night, Match my car), responsive no-overflow at 7 screen sizes | `test/app/app_test.dart` |
 | Dashboard: every widget at every size on 16 screens (phones, tablets, iPads, head units, POS, laptop, desktop), light theme, 1.3× text, data flows, permission flow, customization | `test/features/dashboard/home_dashboard_page_test.dart` |
 | Dashboard layout engine, catalog, grid metrics | `test/features/dashboard/dashboard_layout_test.dart` |
 | Dashboard state and persistence | `test/features/dashboard/dashboard_cubit_test.dart` |
@@ -272,6 +286,7 @@ flutter test --coverage
 | Listening history (10 s rule, skips, several apps), history storage, player/volume/library cubits | `test/features/media/media_state_test.dart` |
 | Routing | `test/app/router/app_router_test.dart` |
 | Theme configuration | `test/app/theme/app_theme_test.dart` |
+| Day/night (solar calculator, polar day/night, location loss, clock fallback, Follow car) and the Match-my-car accent | `test/features/settings/day_night_test.dart`; app-level theme wiring in `test/app/app_test.dart` |
 | Responsive utilities | `test/core/responsive/responsive_test.dart` |
 | Storage services | `test/core/storage/storage_test.dart`, `test/features/settings/settings_test.dart` |
 | Network layer | `test/core/network/network_test.dart` |
