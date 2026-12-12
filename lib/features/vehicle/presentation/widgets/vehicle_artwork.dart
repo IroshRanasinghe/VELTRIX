@@ -469,7 +469,14 @@ class VehicleArtworkPainter extends CustomPainter {
       carWidth,
       carHeight,
     );
-    if (showPlatform) _paintPlatform(canvas, Offset(size.width / 2, floorY), carWidth);
+    if (showPlatform) {
+      // A model photo (or one still loading) stands on garage-v3's turntable.
+      if (images != null || hideCar) {
+        _paintPhotoTurntable(canvas, Offset(size.width / 2, floorY), carWidth);
+      } else {
+        _paintPlatform(canvas, Offset(size.width / 2, floorY), carWidth);
+      }
+    }
     if (hideCar) return;
     if (images != null) {
       _paintImageCar(canvas, box, images);
@@ -512,6 +519,51 @@ class VehicleArtworkPainter extends CustomPainter {
   }
 
   // ── Platform ────────────────────────────────────────────────────────────
+
+  /// garage-v3's `.turntable` under a model photo: three hairline Ion rings
+  /// (the inner one dashed) centred behind the wheels, on a faint, wide
+  /// backdrop glow (`radial-gradient(… #00D1FF1c …)`). Sizes are the
+  /// mockup's, relative to the photo's box width.
+  void _paintPhotoTurntable(Canvas canvas, Offset floor, double carWidth) {
+    final center = floor.translate(0, -carWidth * 0.075);
+    final glow = Rect.fromCenter(
+      center: center.translate(0, carWidth * 0.04),
+      width: carWidth * 1.25,
+      height: carWidth * 0.62,
+    );
+    canvas.drawOval(
+      glow,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [platformGlow.withValues(alpha: 0.11), platformGlow.withValues(alpha: 0)],
+          stops: const [0, 0.7],
+        ).createShader(glow),
+    );
+    for (final (width, height, alpha, dashed) in [
+      (0.91, 0.2125, 0.12, false),
+      (0.71, 0.153, 0.22, false),
+      (0.51, 0.098, 0.35, true),
+    ]) {
+      final ring = Rect.fromCenter(
+        center: center,
+        width: carWidth * width,
+        height: carWidth * height,
+      );
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = accent.withValues(alpha: alpha);
+      if (dashed) {
+        const dashes = 72;
+        const step = 2 * math.pi / dashes;
+        for (var i = 0; i < dashes; i++) {
+          canvas.drawArc(ring, i * step, step * 0.5, false, paint);
+        }
+      } else {
+        canvas.drawOval(ring, paint);
+      }
+    }
+  }
 
   void _paintPlatform(Canvas canvas, Offset center, double carWidth) {
     final glow = Rect.fromCenter(center: center, width: carWidth * 1.55, height: carWidth * 0.28);

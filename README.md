@@ -270,6 +270,8 @@ flutter build linux --release            # Linux host
 flutter analyze
 flutter test
 flutter test --coverage
+# Screenshots for comparing with the mockups by eye (not part of `flutter test`):
+flutter test tool/render_screens/render_screens_test.dart
 ```
 
 | Area | File |
@@ -296,6 +298,8 @@ flutter test --coverage
 | Responsive utilities | `test/core/responsive/responsive_test.dart` |
 | Storage services | `test/core/storage/storage_test.dart`, `test/features/settings/settings_test.dart` |
 | Network layer | `test/core/network/network_test.dart` |
+| Release builds leave out the supplied car images (Android exclusion present, none tracked by git) | `test/app/release_assets_test.dart` |
+| Mockup screenshots (run on its own): real fonts, icons and car photos; Toyota Aqua in Gray Metallic with a live fix and music playing; Home at 1280×720, 1280×480 and 390×844, Garage, Settings › Appearance and › Driving, written as `<mockup-number>-<screen>.png` to `.superpowers/sdd/2026-12-12-veltrix-phase-1/renders/` | `tool/render_screens/render_screens_test.dart` |
 
 External dependencies are mocked with `mocktail`. SharedPreferences uses the official in-memory platform fake, and HTTP uses an in-process Dio adapter.
 
@@ -316,4 +320,5 @@ More limitations:
 - Dashboard: vehicle voltage needs the OBD2 module (see *Home Dashboard*). GPS speed and heading need a sky view: in tunnels the last values stay on screen. Desktop location (macOS/Windows/Linux) usually comes from Wi-Fi positioning, so speed and heading are often missing there, while weather still works.
 - Media Center: Android only (see above). Volume controls the device's media stream; a cast/remote session's own volume is not controlled yet. Some apps keep a session open after playback ends; sessions with no track are hidden. Apps decide what “previous” and replaying a track do, and some ignore replay requests; history keeps no artwork.
 - The auth interceptor is ready, but there is no auth API yet, so a 401 only clears stored tokens. Token refresh will go in `AuthTokenProvider`.
+- Car pictures: the Garage, Home and the model selector show each model's side photo, recoloured through its paint mask, as in the mockups. The photos in `assets/cars/` are for development and the mockups only (spec 6.6): they are git-ignored (only `.gitkeep` is committed) and Android release APKs and app bundles leave them out (`android/app/build.gradle.kts`). Without them, as in a clean checkout or a release build, every car surface falls back to the code-drawn car. Release builds for iOS, macOS, Windows and Linux don't strip them yet, so build those from a checkout without the photos.
 - No custom font is bundled. Add one under `assets/fonts/`, then set `AppTypography.fontFamily`.

@@ -82,6 +82,8 @@ flutter:
     - assets/images/
     - assets/icons/
     - assets/wallpapers/
+    # Supplied car images: development only, left out of release builds.
+    - assets/cars/
     - assets/vehicles/
     # SIL Open Font License of the bundled display font (shown in About).
     - assets/fonts/OFL.txt

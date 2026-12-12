@@ -55,5 +55,7 @@ key.properties
 .superpowers/
 /.claude/
 
-# Supplied car renders: development only, never bundled or committed
-assets/cars/
+# Supplied car renders: development only, never committed (release builds
+# leave them out, see android/app/build.gradle.kts). Keep the folder itself.
+assets/cars/*
+!assets/cars/.gitkeep

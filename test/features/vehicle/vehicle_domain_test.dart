@@ -138,7 +138,8 @@ void main() {
       expect(vehicle.generation.id, 'aqua-1');
       expect(vehicle.variant, isNull);
       expect(vehicle.paint?.name, 'Super Red V');
-      expect(vehicle.model.image, isNull);
+      expect(vehicle.model.image?.base, 'assets/cars/toyota_aqua_base.png');
+      expect(vehicle.model.image?.paintMask, 'assets/cars/toyota_aqua_paint.png');
     });
 
     test('a custom colour replaces the catalogue paint and is named by its hex', () {
