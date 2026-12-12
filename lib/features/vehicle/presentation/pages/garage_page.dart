@@ -52,11 +52,7 @@ class GarageView extends StatelessWidget {
           builder: (context, screen) {
             final layout = GarageLayout.of(screen);
             final status = context.select((GarageCubit c) => c.state.status);
-            final portrait = layout == GarageLayout.phone || layout == GarageLayout.tablet;
             return Scaffold(
-              bottomNavigationBar: portrait && status == GarageStatus.ready
-                  ? const _PinnedActions()
-                  : null,
               body: SafeArea(
                 child: ResponsiveBuilder(
                   builder: (context, safe) => switch (status) {
@@ -200,7 +196,7 @@ class _LandscapeLayout extends StatelessWidget {
         ),
         SizedBox(
           width: pickerWidth,
-          child: _Picker(
+          child: GaragePickerPanel(
             compact: compact,
             medallion: desktop ? GarageMetrics.medallionLarge : GarageMetrics.medallion,
           ),
@@ -210,54 +206,8 @@ class _LandscapeLayout extends StatelessWidget {
   }
 }
 
-/// The picker column: CAR MODEL, the selector, PAINT · n with the finish
-/// switch, the medallions, then the actions at the foot.
-class _Picker extends StatelessWidget {
-  const _Picker({required this.compact, required this.medallion});
-
-  final bool compact;
-  final double medallion;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final gap = compact ? AppSpacing.md : 14.0;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
-        border: Border(left: BorderSide(color: colors.outlineVariant)),
-      ),
-      child: Padding(
-        padding: compact
-            ? const EdgeInsets.all(AppSpacing.md)
-            : const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: ListView(
-                children: [
-                  const GarageLabel('Car model'),
-                  SizedBox(height: gap),
-                  const ModelSelector(),
-                  SizedBox(height: gap),
-                  const PaintHeader(),
-                  SizedBox(height: gap),
-                  PaintMedallions(medallion: medallion),
-                ],
-              ),
-            ),
-            SizedBox(height: gap),
-            const GarageActions(),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Phones and portrait tablets: back bar, the stage on top, then the
-/// picker; the actions are pinned to the bottom.
+/// Phones and portrait tablets: back bar, then one scrolling column —
+/// the stage, the model selector, the medallion grid, then the actions.
 class _PortraitLayout extends StatelessWidget {
   const _PortraitLayout({required this.screen, this.tablet = false});
 
@@ -276,33 +226,31 @@ class _PortraitLayout extends StatelessWidget {
       children: [
         const _PortraitTopBar(),
         Expanded(
-          child: ListView(
+          child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(gutter, 0, gutter, AppSpacing.lg),
-            children: [
-              SizedBox(
-                height: stageHeight,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: AppRadius.xlAll,
-                    border: Border.all(color: colors.outlineVariant),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: AppRadius.xlAll,
-                    child: GarageStage(compact: !tablet),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: stageHeight,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: AppRadius.xlAll,
+                      border: Border.all(color: colors.outlineVariant),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: AppRadius.xlAll,
+                      child: GarageStage(compact: !tablet),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              const GarageLabel('Car model'),
-              const SizedBox(height: AppSpacing.md),
-              const ModelSelector(),
-              const SizedBox(height: AppSpacing.lg),
-              const PaintHeader(),
-              const SizedBox(height: AppSpacing.md),
-              PaintMedallions(
-                medallion: tablet ? GarageMetrics.medallionLarge : GarageMetrics.medallion,
-              ),
-            ],
+                const SizedBox(height: AppSpacing.lg),
+                GaragePickerPanel(
+                  scrolls: false,
+                  medallion: tablet ? GarageMetrics.medallionLarge : GarageMetrics.medallion,
+                ),
+              ],
+            ),
           ),
         ),
       ],
@@ -336,28 +284,6 @@ class _PortraitTopBar extends StatelessWidget {
               icon: const Icon(Icons.restart_alt_rounded),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _PinnedActions extends StatelessWidget {
-  const _PinnedActions();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
-        border: Border(top: BorderSide(color: colors.outlineVariant)),
-      ),
-      child: const SafeArea(
-        top: false,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.md),
-          child: GarageActions(),
-        ),
       ),
     );
   }

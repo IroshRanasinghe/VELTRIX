@@ -12,10 +12,11 @@ enum GarageLayout {
   /// compact header, smaller stage, scrolling picker column.
   compactLandscape,
 
-  /// Portrait tablets: stage on top, pickers in two columns below.
+  /// Portrait tablets: as phones, with a taller stage and larger medallions.
   tablet,
 
-  /// Portrait phones: one scrolling column with a pinned save bar.
+  /// Portrait phones: one scrolling column — stage, model selector, a
+  /// four-wide medallion grid, then Save.
   phone,
 
   /// Desktop monitors and large POS displays: vehicle choices │ stage │

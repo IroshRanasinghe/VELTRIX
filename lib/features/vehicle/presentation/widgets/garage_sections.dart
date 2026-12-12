@@ -20,6 +20,11 @@ abstract final class GarageMetrics {
   /// Picker column on wide landscape screens.
   static const double pickerWidth = 500;
 
+  /// Picker column padding and section gap on wide screens.
+  static const double pickerPaddingX = 22;
+  static const double pickerPaddingY = 20;
+  static const double pickerGap = 14;
+
   /// Car model selector row.
   static const double modelSelectorHeight = 64;
   static const double modelThumbWidth = 88;
@@ -42,6 +47,12 @@ abstract final class GarageMetrics {
 
   /// Ring between a selected medallion and its Ion outline.
   static const double selectedGap = 3;
+
+  /// Room for a two-line paint name under a medallion.
+  static const double medallionNameHeight = 29;
+
+  /// The paint dot at the top of a medallion.
+  static const double paintDot = 12;
 }
 
 /// Shown under every paint preview. Previews are illustrations; no colour
@@ -403,9 +414,11 @@ class PaintHeader extends StatelessWidget {
       onChanged: context.read<GarageCubit>().selectFinish,
       expand: expand,
     );
-    // Side by side as in garage-v3; stacked when the picker is too narrow.
+    // Side by side as in garage-v3; stacked when the picker is too narrow
+    // (the switch grows with large text).
+    final sideBySide = MediaQuery.textScalerOf(context).scale(_sideBySide);
     return LayoutBuilder(
-      builder: (context, box) => box.maxWidth >= _sideBySide
+      builder: (context, box) => box.maxWidth >= sideBySide
           ? Row(
               children: [
                 Expanded(child: label),
@@ -423,7 +436,8 @@ class PaintHeader extends StatelessWidget {
     );
   }
 
-  /// Narrowest picker that fits the label beside the three-way switch.
+  /// Narrowest picker that fits the label beside the three-way switch at
+  /// 1× text.
   static const double _sideBySide = 380;
 }
 
@@ -528,9 +542,16 @@ class PaintMedallions extends StatelessWidget {
     final custom = state.draft.customArgb;
     final grid = LayoutBuilder(
       builder: (context, box) {
-        const columns = GarageMetrics.medallionColumns;
-        final cell = (box.maxWidth - GarageMetrics.medallionGap * (columns - 1)) / columns;
-        final disc = math.min(medallion, cell - 2 * GarageMetrics.selectedGap - 4);
+        // Four across, as in garage-v3; three when four would shrink the
+        // discs below the touch target.
+        double cellFor(int columns) =>
+            (box.maxWidth - GarageMetrics.medallionGap * (columns - 1)) / columns;
+        const ringRoom = 2 * GaragePaintMedallion.ring;
+        var cell = cellFor(GarageMetrics.medallionColumns);
+        if (cell - ringRoom < AppSpacing.minTouchTarget) {
+          cell = cellFor(GarageMetrics.medallionColumns - 1);
+        }
+        final disc = math.max(AppSpacing.minTouchTarget, math.min(medallion, cell - ringRoom));
         return Wrap(
           spacing: GarageMetrics.medallionGap,
           runSpacing: GarageMetrics.medallionGap,
@@ -538,7 +559,7 @@ class PaintMedallions extends StatelessWidget {
             for (final paint in generation.paints)
               SizedBox(
                 width: cell,
-                child: PaintMedallion(
+                child: _PaintTile(
                   name: paint.name,
                   colour: Color(paint.argb),
                   bodyStyle: generation.bodyStyle,
@@ -551,7 +572,7 @@ class PaintMedallions extends StatelessWidget {
               ),
             SizedBox(
               width: cell,
-              child: PaintMedallion(
+              child: _PaintTile(
                 name: 'Custom colour',
                 colour: custom == null ? null : Color(custom),
                 bodyStyle: generation.bodyStyle,
@@ -593,8 +614,10 @@ class PaintMedallions extends StatelessWidget {
   }
 }
 
-class PaintMedallion extends StatelessWidget {
-  const PaintMedallion({
+/// One paint in the grid: the round [GaragePaintMedallion] with the paint
+/// name under it. The whole tile is the touch target.
+class _PaintTile extends StatelessWidget {
+  const _PaintTile({
     required this.name,
     required this.colour,
     required this.bodyStyle,
@@ -604,13 +627,80 @@ class PaintMedallion extends StatelessWidget {
     required this.onTap,
     this.image,
     this.custom = false,
+  });
+
+  final String name;
+  final Color? colour;
+  final VehicleBodyStyle bodyStyle;
+  final PaintFinish finish;
+  final VehicleImage? image;
+  final double size;
+  final bool selected;
+  final bool custom;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: custom && colour == null ? 'Custom colour, pick any colour' : name,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.lgAll,
+        child: Column(
+          children: [
+            GaragePaintMedallion(
+              colour: colour,
+              bodyStyle: bodyStyle,
+              image: image,
+              finish: finish,
+              size: size,
+              selected: selected,
+              custom: custom,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: GarageMetrics.medallionNameHeight),
+              child: Text(
+                name,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: context.textStyles.bodySmall?.copyWith(
+                  fontSize: 12,
+                  height: 1.2,
+                  color: selected ? colors.onSurface : colors.onSurfaceVariant,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A round paint medallion (garage-v3): the selected model drawn in this
+/// paint over a radial glow of the paint, a paint dot, and an ON tag with
+/// an Ion ring when selected. Always [size] × [size].
+class GaragePaintMedallion extends StatelessWidget {
+  const GaragePaintMedallion({
+    required this.colour,
+    required this.bodyStyle,
+    required this.finish,
+    required this.size,
+    required this.selected,
+    this.image,
+    this.custom = false,
     super.key,
   });
 
   /// The model's picture, shown in this paint (garage-v3).
   final VehicleImage? image;
-
-  final String name;
 
   /// `null` only for an unset Custom colour medallion.
   final Color? colour;
@@ -619,7 +709,9 @@ class PaintMedallion extends StatelessWidget {
   final double size;
   final bool selected;
   final bool custom;
-  final VoidCallback onTap;
+
+  /// Selection ring offset outside the disc: the 3 dp gap plus the 2 dp ring.
+  static const double ring = GarageMetrics.selectedGap + 2;
 
   @override
   Widget build(BuildContext context) {
@@ -643,7 +735,8 @@ class PaintMedallion extends StatelessWidget {
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md - 2),
+          // A rainbow rim: 10 dp on the 90 dp disc, scaled with it.
+          padding: EdgeInsets.all(size / 9),
           child: DecoratedBox(
             decoration: BoxDecoration(shape: BoxShape.circle, color: colors.surfaceContainerLow),
             child: Center(
@@ -686,10 +779,10 @@ class PaintMedallion extends StatelessWidget {
             Align(
               alignment: Alignment.topCenter,
               child: Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                padding: EdgeInsets.only(top: size * 0.09),
                 child: Container(
-                  width: 12,
-                  height: 12,
+                  width: GarageMetrics.paintDot,
+                  height: GarageMetrics.paintDot,
                   decoration: BoxDecoration(
                     color: colour,
                     shape: BoxShape.circle,
@@ -702,7 +795,7 @@ class PaintMedallion extends StatelessWidget {
               Align(
                 alignment: Alignment.bottomCenter,
                 child: Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  padding: EdgeInsets.only(bottom: size * 0.09),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
                     decoration: BoxDecoration(
@@ -711,6 +804,7 @@ class PaintMedallion extends StatelessWidget {
                     ),
                     child: Text(
                       'ON',
+                      maxLines: 1,
                       style: context.textStyles.labelSmall?.copyWith(
                         color: colors.onPrimary,
                         fontSize: 10,
@@ -724,75 +818,109 @@ class PaintMedallion extends StatelessWidget {
         ),
       );
     }
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: custom && colour == null ? 'Custom colour, pick any colour' : name,
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: AppRadius.lgAll,
-        child: Column(
+    return AnimatedScale(
+      scale: selected ? 1.04 : 1,
+      duration: reduceMotion ? Duration.zero : AppDurations.fast,
+      // The disc keeps its footprint; the selection ring (3 dp gap + 2 dp
+      // Ion ring + glow) is drawn outside it, as in garage-v3, so selecting
+      // doesn't shift the grid.
+      child: SizedBox.square(
+        dimension: size,
+        child: Stack(
+          clipBehavior: Clip.none,
           children: [
-            AnimatedScale(
-              scale: selected ? 1.04 : 1,
-              duration: reduceMotion ? Duration.zero : AppDurations.fast,
-              // The disc keeps its 90 dp footprint; the selection ring
-              // (3 dp gap + 2 dp Ion ring + glow) is drawn outside it, as
-              // in garage-v3, so selecting doesn't shift the grid.
-              child: SizedBox.square(
-                dimension: size,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    if (selected)
-                      Positioned.fill(
-                        left: -_ring,
-                        top: -_ring,
-                        right: -_ring,
-                        bottom: -_ring,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: colors.primary, width: 2),
-                            boxShadow: [
-                              BoxShadow(
-                                color: colors.primary.withValues(alpha: 0.33),
-                                blurRadius: 24,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    Positioned.fill(child: ClipOval(child: disc)),
-                  ],
+            if (selected)
+              Positioned.fill(
+                left: -ring,
+                top: -ring,
+                right: -ring,
+                bottom: -ring,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: colors.primary, width: 2),
+                    boxShadow: [
+                      BoxShadow(color: colors.primary.withValues(alpha: 0.33), blurRadius: 24),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 29),
-              child: Text(
-                name,
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style: context.textStyles.bodySmall?.copyWith(
-                  fontSize: 12,
-                  height: 1.2,
-                  color: selected ? colors.onSurface : colors.onSurfaceVariant,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                ),
-              ),
-            ),
+            Positioned.fill(child: ClipOval(child: disc)),
           ],
         ),
       ),
     );
   }
+}
 
-  /// Selection ring offset: the 3 dp gap plus the 2 dp ring.
-  static const double _ring = GarageMetrics.selectedGap + 2;
+/// Every Garage control in one widget — CAR MODEL and its selector, PAINT
+/// with the finish switch, the medallions, and the photo / save actions —
+/// so it can be locked as a unit while the vehicle is moving.
+class GaragePickerPanel extends StatelessWidget {
+  const GaragePickerPanel({
+    this.compact = false,
+    this.medallion = GarageMetrics.medallion,
+    this.scrolls = true,
+    super.key,
+  });
+
+  /// Short screens: tighter padding and gaps.
+  final bool compact;
+
+  /// Largest medallion diameter.
+  final double medallion;
+
+  /// Landscape side column: the choices scroll and the actions stay pinned
+  /// at its foot. When false (portrait) the panel sizes to its content and
+  /// sits inside the page's own scroll view, with the actions last.
+  final bool scrolls;
+
+  @override
+  Widget build(BuildContext context) {
+    final gap = compact || !scrolls ? AppSpacing.md : GarageMetrics.pickerGap;
+    final choices = <Widget>[
+      const GarageLabel('Car model'),
+      SizedBox(height: gap),
+      const ModelSelector(),
+      SizedBox(height: gap),
+      const PaintHeader(),
+      SizedBox(height: gap),
+      PaintMedallions(medallion: medallion),
+    ];
+    if (!scrolls) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...choices,
+          const SizedBox(height: AppSpacing.lg),
+          const GarageActions(),
+        ],
+      );
+    }
+    final colors = context.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        border: Border(left: BorderSide(color: colors.outlineVariant)),
+      ),
+      child: Padding(
+        padding: compact
+            ? const EdgeInsets.all(AppSpacing.md)
+            : const EdgeInsets.symmetric(
+                horizontal: GarageMetrics.pickerPaddingX,
+                vertical: GarageMetrics.pickerPaddingY,
+              ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: ListView(children: choices)),
+            SizedBox(height: gap),
+            const GarageActions(),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// "Use my own photo" (or "Remove photo") and "Save vehicle", side by side.

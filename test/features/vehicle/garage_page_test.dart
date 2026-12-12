@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:veltrix/app/router/app_routes.dart';
+import 'package:veltrix/app/theme/app_tokens.dart';
 import 'package:veltrix/core/di/injection.dart';
 import 'package:veltrix/core/responsive/screen_info.dart';
 import 'package:veltrix/core/utils/result.dart';
@@ -23,6 +24,15 @@ const _saved = VehicleProfile(
   year: 2019,
   variantId: 'hybrid',
   paintId: 'morpho-blue-pearl',
+);
+
+/// The first paint of the Aqua's palette, gloss finish.
+const _firstPaint = VehicleProfile(
+  makeId: 'toyota',
+  modelId: 'aqua',
+  year: 2013,
+  variantId: 'hybrid',
+  paintId: 'super-white-ii',
 );
 
 void main() {
@@ -71,6 +81,36 @@ void main() {
     }
   });
 
+  testWidgets('every theme mode fits every screen', (tester) async {
+    for (final mode in AppThemeMode.values) {
+      for (final MapEntry(key: name, value: size) in mediaScreens.entries) {
+        setMediaScreen(tester, size);
+        await getIt.reset();
+        await TestApp(
+          stored: AppSettings(theme: ThemePreferences(mode: mode)),
+          vehicleProfiles: FakeVehicleProfileRepository(_saved),
+        ).pump(tester, initialLocation: FeatureDestination.vehicle.path);
+        expect(tester.takeException(), isNull, reason: '$mode · $name');
+        expect(find.text('Save vehicle'), findsOneWidget, reason: '$mode · $name');
+      }
+    }
+  });
+
+  testWidgets('large text (1.3x) on short head units and a small phone', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    for (final size in const [Size(800, 480), Size(1280, 480), Size(844, 390), Size(375, 667)]) {
+      for (final profile in const [null, _saved]) {
+        setMediaScreen(tester, size);
+        await getIt.reset();
+        await TestApp(
+          vehicleProfiles: FakeVehicleProfileRepository(profile),
+        ).pump(tester, initialLocation: FeatureDestination.vehicle.path);
+        expect(tester.takeException(), isNull, reason: '$size · $profile');
+      }
+    }
+  });
+
   testWidgets('wide head units show the rail, stage and picker side by side', (tester) async {
     setMediaScreen(tester, const Size(1440, 720));
     await TestApp(
@@ -87,6 +127,86 @@ void main() {
     final picker = tester.getRect(find.text('CAR MODEL'));
     expect(picker.left, greaterThan(stage.right - 1), reason: 'picker on the right');
     expect(find.byType(BackButton), findsNothing, reason: 'the rail navigates');
+  });
+
+  group('mockup 06 structure', () {
+    testWidgets('wide garage shows stage left and picker right at 1280x720', (tester) async {
+      setMediaScreen(tester, const Size(1280, 720));
+      await TestApp(
+        vehicleProfiles: FakeVehicleProfileRepository(_saved),
+      ).pump(tester, initialLocation: FeatureDestination.vehicle.path);
+      final stage = tester.getRect(find.byType(GarageStage));
+      final picker = tester.getRect(find.byType(GaragePickerPanel));
+      expect(stage.left, lessThan(picker.left));
+      expect(picker.width, inInclusiveRange(460, 520));
+    });
+
+    for (final size in const [Size(1280, 720), Size(800, 480), Size(844, 390), Size(375, 667)]) {
+      testWidgets('paint swatches are round and at least 56dp at $size', (tester) async {
+        setMediaScreen(tester, size);
+        await TestApp(
+          vehicleProfiles: FakeVehicleProfileRepository(_saved),
+        ).pump(tester, initialLocation: FeatureDestination.vehicle.path);
+        final medallions = find.byType(GaragePaintMedallion);
+        expect(medallions, findsWidgets);
+        for (final element in medallions.evaluate()) {
+          final box = element.renderObject! as RenderBox;
+          expect(box.size.width, box.size.height, reason: 'round');
+          expect(box.size.width, greaterThanOrEqualTo(AppSpacing.minTouchTarget));
+        }
+      });
+    }
+
+    testWidgets('wide medallions are 90dp and Custom colour is last', (tester) async {
+      setMediaScreen(tester, const Size(1280, 720));
+      await TestApp(
+        vehicleProfiles: FakeVehicleProfileRepository(_saved),
+      ).pump(tester, initialLocation: FeatureDestination.vehicle.path);
+      final medallions = tester.widgetList<GaragePaintMedallion>(find.byType(GaragePaintMedallion));
+      expect(medallions.first.size, GarageMetrics.medallion);
+      expect(medallions.last.custom, isTrue);
+    });
+
+    testWidgets('selected medallion shows ON tag', (tester) async {
+      setMediaScreen(tester, const Size(1280, 720));
+      await TestApp(
+        vehicleProfiles: FakeVehicleProfileRepository(_saved),
+      ).pump(tester, initialLocation: FeatureDestination.vehicle.path);
+      expect(find.text('ON'), findsOneWidget);
+    });
+
+    testWidgets('stage shows paint name, model and finish', (tester) async {
+      setMediaScreen(tester, const Size(1280, 720));
+      await TestApp(
+        vehicleProfiles: FakeVehicleProfileRepository(_firstPaint),
+      ).pump(tester, initialLocation: FeatureDestination.vehicle.path);
+      Finder onStage(Finder f) => find.descendant(of: find.byType(GarageStage), matching: f);
+      expect(onStage(find.text('Super White II')), findsOneWidget);
+      expect(onStage(find.textContaining('Toyota Aqua')), findsOneWidget);
+      expect(onStage(find.textContaining('Gloss')), findsOneWidget);
+    });
+
+    testWidgets('phones scroll preview, model, medallions, then Save', (tester) async {
+      setMediaScreen(tester, const Size(375, 667));
+      await TestApp(
+        vehicleProfiles: FakeVehicleProfileRepository(_saved),
+      ).pump(tester, initialLocation: FeatureDestination.vehicle.path);
+      double top(Finder f) => tester.getRect(f).top;
+      final model = find.bySemanticsLabel(RegExp('^Car model:'));
+      expect(top(find.byType(GarageStage)), lessThan(top(model)));
+      expect(top(model), lessThan(top(find.byType(GaragePaintMedallion).first)));
+      expect(top(find.byType(GaragePaintMedallion).last), lessThan(top(find.text('Save vehicle'))));
+      // Four medallions per row.
+      final firstRow = find
+          .byType(GaragePaintMedallion)
+          .evaluate()
+          .where(
+            (e) =>
+                (e.renderObject! as RenderBox).localToGlobal(Offset.zero).dy ==
+                top(find.byType(GaragePaintMedallion).first),
+          );
+      expect(firstRow, hasLength(4));
+    });
   });
 
   testWidgets('light theme renders the garage', (tester) async {
