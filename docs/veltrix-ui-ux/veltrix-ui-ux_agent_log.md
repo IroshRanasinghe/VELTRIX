@@ -2158,3 +2158,788 @@ _Agent ID: ac6cea9ef8136ec3f_
 > Full report written to `/Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-2b-review.md`. That file is a slightly condensed version of the report above (same verdict and findings, shorter wording), not an exact copy of this text.
 
 _Agent ID: a469752c57d4bd08f_
+
+## Session 19 — 2026-12-13 — Phase 1 Task 6b: implement Settings and Garage unlock (owner decision)
+
+**You (dispatching `flutter-feature-developer-agent`):**
+
+> You are implementing Task 6b: Keep Settings and Garage usable while driving (owner decision) — part of the VELTRIX phase 1 plan (Flutter automotive launcher).
+>
+> ## Task Description
+> Read your task brief first — it is your requirements, with the exact values to use verbatim:
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-6b-brief.md
+> Then read the binding global constraints: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/global-constraints.md
+>
+> ## Context
+> - Runs after Task 2b (real car photos in the Garage) — re-read the Garage files as they are now; don't undo 2b's work.
+> - Tasks 4–6 added the locks you are removing: `lib/shared/components/moving_lock.dart` (`MovingLock`, `PopWhenMoving`), the Settings shell's `MovingBanner`, the wrappers in the Appearance/Driving panes and the Garage page/pickers/colour dialog. `TestApp` provides `DrivingStateCubit`; keep that.
+> - Starting point: commit 390a44f (WIP from a parallel session) already removed the MovingLock wrappers from the Appearance/Driving panes and the banner code from settings_shell.dart, and edited three settings tests. It may be incomplete or not compile/pass — verify, then finish the rest of the brief. HEAD is 390a44f.
+> ## Before You Begin
+> If anything in the requirements is unclear, ask now.
+>
+> ## Your Job
+> 1. Implement exactly what the task specifies (TDD: run failing tests first, record RED output).
+> 2. Verify: `flutter analyze` → No issues found! Run the full `flutter test` once before committing.
+> 3. Commit with the message in the brief, ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+> 4. Self-review your diff (completeness, quality, YAGNI, test quality), fix issues, then report.
+>
+> Work from: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX (branch dev; commit there).
+>
+> ## You Do Not Dispatch Subagents
+> Do all the work yourself. Never spawn subagents or reviewers; review is scheduled by the controller after you report.
+>
+> ## Code Organization
+> Follow the plan's file structure; follow existing patterns; if a file grows beyond intent, report DONE_WITH_CONCERNS rather than restructuring. If over your head, report BLOCKED/NEEDS_CONTEXT with specifics.
+>
+> ## After Review Findings
+> If resumed with findings: fix, re-run covering tests, append a fix report (changes, command, output) to your report file, reply with the same short status contract.
+>
+> ## Report Format
+> Write your full report to: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-6b-report.md
+> (what you implemented, tests + results, TDD evidence RED/GREEN with commands and output, files changed, self-review findings, concerns, and any mockup gaps where the mockup was silent).
+> Then reply with ONLY (under 15 lines): Status (DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT), commits (short SHA + subject), one-line test summary, concerns, report path.
+> IMPORTANT (required, often missed): append that short reply, verbatim, to the end of your report file under a heading `## Final reply` (and do the same after any fix round).
+
+**`flutter-feature-developer-agent`:**
+
+> Status: DONE_WITH_CONCERNS
+> Commit: 44b1382 feat(driving): keep Settings and Garage usable while driving (owner decision)
+> Tests: flutter analyze has no issues. The full flutter test run passes (674 tests).
+> What changed:
+> - Removed the MovingLock and PopWhenMoving wrappers in garage_page.dart (both layouts), garage_pickers.dart and colour_picker_dialog.dart.
+> - Deleted lib/shared/components/moving_lock.dart and its test.
+> - Commit 390a44f had already unlocked the Settings panes and shell and removed MovingBanner. I checked that the "Always day" saveTheme-while-moving test and the "moving does not lock settings" test are there and pass.
+> - Replaced the two Garage lock tests with: pickers keep working while moving (paintId changes), and the model search stays open when moving starts.
+> - README: dropped "locked while moving" from the pane test rows, updated the Settings shell row, and added a decisions-table row for the owner decision.
+> Concerns:
+> - I did not record a strict RED run. The WIP commit had already done the Settings half, and I rewrote the Garage tests together with the code change.
+> - CLAUDE.md has an uncommitted edit from the owner's parallel session (it records the never-lock decision). I left it out of the commit.
+> Report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-6b-report.md
+
+_Agent ID: ad4952fb8bdf3ed57_
+
+## Session 20 — 2026-12-13 — Phase 1 Task 6b: task review (spec + quality)
+
+**You (dispatching `general-purpose`):**
+
+> You are reviewing one task's implementation: first whether it matches its
+> requirements, then whether it is well-built. This is a task-scoped gate,
+> not a merge review — a broad whole-branch review happens separately after
+> all tasks are complete.
+>
+> ## What Was Requested
+>
+> Read the task brief: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-6b-brief.md
+>
+> Global constraints from the spec/design that bind this task:
+> Read: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/global-constraints.md (and the numbered mockup(s) named in the brief, in .superpowers/mockups/, when judging UI fidelity).
+>
+> ## What the Implementer Claims They Built
+>
+> Read the implementer's report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-6b-report.md
+>
+> ## Diff Under Review
+>
+> **Base:** 63d7904
+> **Head:** 44b1382
+> **Diff file:** .superpowers/sdd/2026-12-12-veltrix-phase-1/review-63d7904..44b1382.diff
+>
+> Read the diff file once — it contains the commit list, a stat summary,
+> and the full diff with surrounding context, and it is your view of the
+> change. The diff's context lines ARE the changed files: do not Read a
+> changed file separately unless a hunk you must judge is cut off
+> mid-function — and say so in your report. Do not re-run git commands.
+> If the diff file is missing, fetch the diff yourself:
+> `git diff --stat 63d7904..44b1382` and `git diff 63d7904..44b1382`.
+> Do not crawl the broader codebase. Inspect code outside the diff only
+> to evaluate a concrete risk you can name — one focused check per named
+> risk, and name both the risk and what you checked in your report.
+> Cross-cutting changes are legitimate named risks: if the diff changes
+> lock ordering, a function or API contract, or shared mutable state,
+> checking the call sites is the right method.
+>
+> Your review is read-only on this checkout. Do not mutate the working
+> tree, the index, HEAD, or branch state in any way.
+>
+> ## You Do Not Dispatch Subagents
+>
+> Do all of this review yourself. Never spawn a subagent to review part
+> of the diff, and never spawn another reviewer for a second opinion.
+> This process already provides every review seat the work gets; a
+> reviewer you spawn duplicates one of them at full cost, and its
+> verdict counts for nothing. If the diff feels too large for one
+> pass, review it in passes yourself and say so in your report.
+>
+> ## Do Not Trust the Report
+>
+> Treat the implementer's report as unverified claims about the code. It
+> may be incomplete, inaccurate, or optimistic. Verify the claims against
+> the diff. Design rationales in the report are claims too: "left it per
+> YAGNI," "kept it simple deliberately," or any other justification is the
+> implementer grading their own work. Judge the code on its merits — a
+> stated rationale never downgrades a finding's severity.
+>
+> ## Tests
+>
+> The implementer already ran the tests and reported results with TDD
+> evidence for exactly this code. Do not re-run the suite to confirm their
+> report. Run a test only when reading the code raises a specific doubt
+> that no existing run answers — and then a focused test, never a
+> package-wide suite, race detector run, or repeated/high-count loop. If
+> heavy validation seems warranted, recommend it in your report instead of
+> running it. If you cannot run commands in this environment, name the
+> test you would run.
+>
+> Warnings or other noise in the implementer's reported test output are
+> findings — test output should be pristine.
+>
+> Evidence you cannot see is not evidence that doesn't exist. If the
+> report or its test evidence looks truncated, or you cannot locate the
+> results it claims, re-read the file at its stated path — and if it is
+> genuinely missing or garbled, report that as a gap for the controller.
+> Re-running the suite to regenerate what you failed to read is not
+> verification; illegibility of the evidence is not invalidation of it.
+>
+> ## Part 1: Spec Compliance
+>
+> Compare the diff against What Was Requested:
+>
+> - **Missing:** requirements they skipped, missed, or claimed without
+>   implementing
+> - **Extra:** features that weren't requested, over-engineering, unneeded
+>   "nice to haves"
+> - **Misunderstood:** right feature built the wrong way, wrong problem
+>   solved
+>
+> If the brief lists several files each with its own change (a batched
+> dispatch), check the diff against that list file by file: every listed
+> file must have its corresponding hunk. A listed file the diff never
+> touches is a Missing finding, no matter how clean the rest of the
+> batch looks.
+>
+> If a requirement cannot be verified from this diff alone (it lives in
+> unchanged code or spans tasks), report it as a ⚠️ item instead of
+> broadening your search.
+>
+> ## Part 2: Code Quality
+>
+> **Code quality:**
+> - Clean separation of concerns?
+> - Proper error handling?
+> - DRY without premature abstraction?
+> - Edge cases handled?
+>
+> **Tests:**
+> - Do the new and changed tests verify real behavior, not mocks?
+> - Are the task's edge cases covered?
+>
+> **Structure:**
+> - Does each file have one clear responsibility with a well-defined interface?
+> - Are units decomposed so they can be understood and tested independently?
+> - Is the implementation following the file structure from the plan?
+> - Did this change create new files that are already large, or
+>   significantly grow existing files? (Don't flag pre-existing file
+>   sizes — focus on what this change contributed.)
+>
+> Your report should point at evidence: file:line references for every
+> finding and for any check you would otherwise answer with a bare
+> "yes." A tight report that cites lines gives the controller everything
+> it needs.
+>
+> Your final message is the report itself: begin directly with the
+> spec-compliance verdict. Every line is a verdict, a finding with
+> file:line, or a check you ran — no preamble, no process narration,
+> no closing summary.
+>
+> ## Calibration
+>
+> Categorize issues by actual severity. Not everything is Critical.
+> Important means this task cannot be trusted until it is fixed: incorrect
+> or fragile behavior, a missed requirement, or maintainability damage you
+> would block a merge over — verbatim duplication of a logic block,
+> swallowed errors, tests that assert nothing. "Coverage could be broader"
+> and polish suggestions are Minor.
+> If the plan or brief explicitly mandates something this rubric calls a
+> defect (a test that asserts nothing, verbatim duplication of a logic
+> block), that IS a finding — report it as Important, labeled
+> plan-mandated. The plan's authorship does not grade its own work; the
+> human decides.
+> Acknowledge what was done well before listing issues — accurate praise
+> helps the implementer trust the rest of the feedback.
+>
+> ## Output Format
+>
+> ### Spec Compliance
+>
+> - ✅ Spec compliant | ❌ Issues found: [what's missing/extra/misunderstood,
+>   with file:line references]
+> - ⚠️ Cannot verify from diff: [requirements you could not verify from the
+>   diff alone, and what the controller should check — report alongside the
+>   ✅/❌ verdict for everything you could verify]
+>
+> ### Strengths
+> [What's well done? Be specific.]
+>
+> ### Issues
+>
+> #### Critical (Must Fix)
+> #### Important (Should Fix)
+> #### Minor (Nice to Have)
+>
+> For each issue: file:line, what's wrong, why it matters, how to fix
+> (if not obvious).
+>
+> ### Assessment
+>
+> **Task quality:** [Approved | Needs fixes]
+>
+> **Reasoning:** [1-2 sentence technical assessment]
+>
+> ## Report file
+> Also write your complete final report, verbatim, to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-6b-review.md before replying with it.
+
+**`general-purpose`:**
+
+> ### Spec Compliance
+>
+> - ✅ Spec compliant. All seven brief requirements are met in the diff:
+>   - Settings: no `MovingLock` left in Appearance or Driving (appearance_pane.dart, driving_pane.dart).
+>   - `MovingBanner` and the "Moving" chip are removed from settings_shell.dart.
+>   - Garage: `MovingLock` is removed from both layouts (garage_page.dart), and `PopWhenMoving` from the catalogue dialog/sheet (garage_pickers.dart) and the colour dialog (colour_picker_dialog.dart).
+>   - `moving_lock.dart` and `moving_lock_test.dart` are deleted. A grep of lib/ and test/ shows no remaining references to `MovingLock`, `PopWhenMoving` or `MovingBanner`. `DrivingStateCubit` and `MovingDetector` are untouched.
+>   - README rows are updated (lines 44, 293-295).
+>   - Test (a), tap "Always day" while moving calls `saveTheme`: appearance_pane_test.dart.
+>   - Test (b), a medallion tap changes `paintId` while moving: garage_page_test.dart:~319.
+>   - Test (c), the model search stays open when moving starts: garage_page_test.dart:~334.
+>   - No "Locked while driving" label exists in lib/. It survives only as `findsNothing` assertions.
+> - ⚠️ Cannot verify from diff: `flutter analyze` and `flutter test` results (674 passed) are the implementer's claim; I did not re-run them. The spec text (§8, mockup 24) and the CLAUDE.md "no typing while moving" rule are not updated here. The brief overrides them for these screens only, so the controller should note the conflict in the docs.
+>
+> ### Strengths
+> - Clean, complete removal. The deleted component, its tests and the dead imports (`flutter_bloc`, `app_typography`, `driving_state_cubit` in settings_shell.dart) all go together.
+> - The Settings header and pane layout is simplified, with no leftover `Column` wrapper around the single child.
+> - The Garage test is no longer vacuous. It starts moving first, then asserts the paint changes. The old parked/moving pairing is gone, which is correct.
+> - The Driving and Appearance tests were inverted properly. They now assert a real save call and that no lock icon exists.
+> - The README decisions table records the owner override, and the old moving-lock test rows are cleaned up.
+>
+> ### Issues
+>
+> #### Critical (Must Fix)
+> None.
+>
+> #### Important (Should Fix)
+> None.
+>
+> #### Minor (Nice to Have)
+> 1. settings_shell.dart:179-189. `SettingsGroupList.header` is now dead. Its only caller used it for `MovingBanner`, and the remaining callers (lines 53 and 72) never pass it. Remove the field and the `?header` spread.
+> 2. garage_sections.dart:860. The doc comment still says "so it can be locked as a unit while the vehicle is moving". It is now false. Reword it. The `GaragePickerPanel` split itself is still fine.
+> 3. settings_page_test.dart:206-208 (`moving does not lock settings`) and the 1.3x-text moving tests (~line 190) assert only the absence of the banner and chip. They would pass if `_startMoving` never reached the moving state. The Appearance and Driving tests do prove moving through behaviour (they tap and verify the save), so this is low risk. Optionally add an `expect(drivingCubit.state.moving, isTrue)` to the helper.
+> 4. The "Strict RED not recorded" gap is acknowledged in the report. Garage tests were rewritten together with the code, so they were not seen failing against the old lock code. Not blocking, because the inverted assertions are clearly meaningful.
+>
+> ### Assessment
+>
+> **Task quality:** Approved
+>
+> **Reasoning:** The owner-decision removal is complete and consistent. There are no dangling references, and the replacement tests exercise real behaviour while moving. Only a dead `header` parameter and one stale comment remain.
+
+_Agent ID: ae00a823e4d5542e8_
+
+## Session 21 — 2026-12-13 — Phase 1 Task 6: task review (spec + quality, with mockup check)
+
+**You (dispatching `general-purpose`):**
+
+> You are reviewing one task's implementation: first whether it matches its
+> requirements, then whether it is well-built. This is a task-scoped gate,
+> not a merge review — a broad whole-branch review happens separately after
+> all tasks are complete.
+>
+> ## What Was Requested
+>
+> Read the task brief: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-6-brief.md
+>
+> Global constraints from the spec/design that bind this task:
+> Read: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/global-constraints.md (and the numbered mockup(s) named in the brief, in .superpowers/mockups/, when judging UI fidelity).
+>
+> ## What the Implementer Claims They Built
+>
+> Read the implementer's report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-6-report.md
+>
+> ## Diff Under Review
+>
+> **Base:** e678c51
+> **Head:** 483e716
+> **Diff file:** .superpowers/sdd/2026-12-12-veltrix-phase-1/review-e678c51..483e716.diff
+>
+> Read the diff file once — it contains the commit list, a stat summary,
+> and the full diff with surrounding context, and it is your view of the
+> change. The diff's context lines ARE the changed files: do not Read a
+> changed file separately unless a hunk you must judge is cut off
+> mid-function — and say so in your report. Do not re-run git commands.
+> If the diff file is missing, fetch the diff yourself:
+> `git diff --stat e678c51..483e716` and `git diff e678c51..483e716`.
+> Do not crawl the broader codebase. Inspect code outside the diff only
+> to evaluate a concrete risk you can name — one focused check per named
+> risk, and name both the risk and what you checked in your report.
+> Cross-cutting changes are legitimate named risks: if the diff changes
+> lock ordering, a function or API contract, or shared mutable state,
+> checking the call sites is the right method.
+>
+> Your review is read-only on this checkout. Do not mutate the working
+> tree, the index, HEAD, or branch state in any way.
+>
+> ## You Do Not Dispatch Subagents
+>
+> Do all of this review yourself. Never spawn a subagent to review part
+> of the diff, and never spawn another reviewer for a second opinion.
+> This process already provides every review seat the work gets; a
+> reviewer you spawn duplicates one of them at full cost, and its
+> verdict counts for nothing. If the diff feels too large for one
+> pass, review it in passes yourself and say so in your report.
+>
+> ## Do Not Trust the Report
+>
+> Treat the implementer's report as unverified claims about the code. It
+> may be incomplete, inaccurate, or optimistic. Verify the claims against
+> the diff. Design rationales in the report are claims too: "left it per
+> YAGNI," "kept it simple deliberately," or any other justification is the
+> implementer grading their own work. Judge the code on its merits — a
+> stated rationale never downgrades a finding's severity.
+>
+> ## Tests
+>
+> The implementer already ran the tests and reported results with TDD
+> evidence for exactly this code. Do not re-run the suite to confirm their
+> report. Run a test only when reading the code raises a specific doubt
+> that no existing run answers — and then a focused test, never a
+> package-wide suite, race detector run, or repeated/high-count loop. If
+> heavy validation seems warranted, recommend it in your report instead of
+> running it. If you cannot run commands in this environment, name the
+> test you would run.
+>
+> Warnings or other noise in the implementer's reported test output are
+> findings — test output should be pristine.
+>
+> Evidence you cannot see is not evidence that doesn't exist. If the
+> report or its test evidence looks truncated, or you cannot locate the
+> results it claims, re-read the file at its stated path — and if it is
+> genuinely missing or garbled, report that as a gap for the controller.
+> Re-running the suite to regenerate what you failed to read is not
+> verification; illegibility of the evidence is not invalidation of it.
+>
+> ## Part 1: Spec Compliance
+>
+> Compare the diff against What Was Requested:
+>
+> - **Missing:** requirements they skipped, missed, or claimed without
+>   implementing
+> - **Extra:** features that weren't requested, over-engineering, unneeded
+>   "nice to haves"
+> - **Misunderstood:** right feature built the wrong way, wrong problem
+>   solved
+>
+> If the brief lists several files each with its own change (a batched
+> dispatch), check the diff against that list file by file: every listed
+> file must have its corresponding hunk. A listed file the diff never
+> touches is a Missing finding, no matter how clean the rest of the
+> batch looks.
+>
+> If a requirement cannot be verified from this diff alone (it lives in
+> unchanged code or spans tasks), report it as a ⚠️ item instead of
+> broadening your search.
+>
+> ## Part 2: Code Quality
+>
+> **Code quality:**
+> - Clean separation of concerns?
+> - Proper error handling?
+> - DRY without premature abstraction?
+> - Edge cases handled?
+>
+> **Tests:**
+> - Do the new and changed tests verify real behavior, not mocks?
+> - Are the task's edge cases covered?
+>
+> **Structure:**
+> - Does each file have one clear responsibility with a well-defined interface?
+> - Are units decomposed so they can be understood and tested independently?
+> - Is the implementation following the file structure from the plan?
+> - Did this change create new files that are already large, or
+>   significantly grow existing files? (Don't flag pre-existing file
+>   sizes — focus on what this change contributed.)
+>
+> Your report should point at evidence: file:line references for every
+> finding and for any check you would otherwise answer with a bare
+> "yes." A tight report that cites lines gives the controller everything
+> it needs.
+>
+> Your final message is the report itself: begin directly with the
+> spec-compliance verdict. Every line is a verdict, a finding with
+> file:line, or a check you ran — no preamble, no process narration,
+> no closing summary.
+>
+> ## Calibration
+>
+> Categorize issues by actual severity. Not everything is Critical.
+> Important means this task cannot be trusted until it is fixed: incorrect
+> or fragile behavior, a missed requirement, or maintainability damage you
+> would block a merge over — verbatim duplication of a logic block,
+> swallowed errors, tests that assert nothing. "Coverage could be broader"
+> and polish suggestions are Minor.
+> If the plan or brief explicitly mandates something this rubric calls a
+> defect (a test that asserts nothing, verbatim duplication of a logic
+> block), that IS a finding — report it as Important, labeled
+> plan-mandated. The plan's authorship does not grade its own work; the
+> human decides.
+> Acknowledge what was done well before listing issues — accurate praise
+> helps the implementer trust the rest of the feedback.
+>
+> ## Output Format
+>
+> ### Spec Compliance
+>
+> - ✅ Spec compliant | ❌ Issues found: [what's missing/extra/misunderstood,
+>   with file:line references]
+> - ⚠️ Cannot verify from diff: [requirements you could not verify from the
+>   diff alone, and what the controller should check — report alongside the
+>   ✅/❌ verdict for everything you could verify]
+>
+> ### Strengths
+> [What's well done? Be specific.]
+>
+> ### Issues
+>
+> #### Critical (Must Fix)
+> #### Important (Should Fix)
+> #### Minor (Nice to Have)
+>
+> For each issue: file:line, what's wrong, why it matters, how to fix
+> (if not obvious).
+>
+> ### Assessment
+>
+> **Task quality:** [Approved | Needs fixes]
+>
+> **Reasoning:** [1-2 sentence technical assessment]
+>
+> ## Report file
+> Also write your complete final report, verbatim, to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-6-review.md before replying with it.
+>
+> ## Owner decisions made after this task was written (binding; judge against these, not the brief)
+> - Settings are NOT locked while driving (Task 6b removed every MovingLock from these panes in a later commit). Do not report missing locks; the brief's "controls are locked while moving" test was later inverted.
+> - The owner wants the UI to match the mockups literally. Compare against the mockup screenshots (Read them): /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/mockup-shots/17-settings-appearance.jpg and 18-settings-driving.jpg, and the current renders /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/renders/17-settings-appearance.png and 18-settings-driving.png (rendered after Task 2b; button labels with no font family show as boxes — a harness limitation). List every visible difference within the brief's phase 1 subset as a finding (a layout/structure/colour/spacing difference the mockup clearly shows is Important).
+
+**`general-purpose`:**
+
+> ### Spec Compliance
+>
+> - ❌ Issues found (judged against the brief plus the binding owner decisions: no moving locks; mockups 17/18 literally):
+>   - **Mockup mismatch, accent chips:** they are 56 dp pills that wrap to a second row ("Aurora" alone on row 2 at 1280×720). In mockup 17 they are about 36 dp tall and fit on one row. `appearance_pane.dart:204-208`, `:118`.
+>   - **Mockup mismatch, accent names and count:** the mockup has Ion, Blue, Teal, Green, Amber, Red, Violet (7). The render has Ion, Cobalt, Lagoon, Volt, Solar, Ember, Signal, Aurora (8; `theme_options.dart:25-32`, not changed in this diff). The brief says "the 8 accents", so the brief and the mockup conflict. Owner decision needed.
+>   - **Mockup mismatch, extra sublabels:** "Always day" and "Always night" show "Daylight" and "Midnight". The mockup has sublabels only on Auto and Follow car, and its Always day/night options are single-line and vertically centred. `appearance_pane.dart:58-59`.
+>   - **Mockup mismatch, Night style:** the segment is not in mockup 17 (`appearance_pane.dart:29`, `:83-97`). The brief asks for it ("Style: Midnight or Graphite"). Brief-mandated, so it needs an owner decision.
+>   - **Mockup mismatch, Full screen position:** the row sits in the left half of the row grid. Mockup 17 puts it in the right column (4th cell, beside "Welcome screen"). `appearance_pane.dart:33-35`.
+>   - **Mockup mismatch, Car computer:** in mockup 18, "Car computer" is a normal-looking single-line option. In the render it is dimmed and has the sublabel "Needs an OBD-II adapter", which makes the segment about 56 px wider (ends at x≈1148 against 1092). `driving_pane.dart:64,67`. The brief requires the option disabled with that reason, so the brief and the mockup conflict. Owner decision on where the reason goes (inline sublabel, or the segment's existing `disabledReason` line under the segment).
+>   - **Misunderstood (minor):** the brief says "The Follow-car **subtitle** shows the fallback text from Task 3 when unavailable". The implementation keeps the static sublabel and shows the fallback as a separate note line under the segment (`appearance_pane.dart:61`, `settings_rows.dart:171`). This is arguably closer to the mockup's sublabel, but it is a deviation from the brief's wording and should be confirmed.
+>   - All other brief items are present:
+>     - `setMatchVehicle` (theme_cubit diff hunk);
+>     - `UiPreferencesCubit.setMotion/setDensity/setFullScreen` and `GeneralSettingsCubit.setUnits/setSpeedSource`, using the emit-then-save `_update` pattern;
+>     - `fullScreen` → `immersiveSticky`/`edgeToEdge` (`app.dart:68-94`);
+>     - motion → `MediaQuery.disableAnimations` (`app.dart:119`);
+>     - the neutral-paint string;
+>     - Auto / Car computer / GPS;
+>     - Units, Density, Motion;
+>     - the required tests: Always day brightness, grey paint, red primary `0xFFC8151E`, car computer disabled, motion Off, choices persist.
+>   - No out-of-phase items were built (no Home layout picker, gauge, live motion or welcome screen).
+> - ⚠️ Cannot verify from diff:
+>   - The header ("Settings Appearance" breadcrumb, no "VELTRIX 1.0" on the right) and the group list (4 groups against the mockup's 6, with icon tiles drawn differently) differ from both mockups. That is Task 5's `SettingsShell`/group list, not this diff; the controller should route it to the shell owner.
+>   - In the render, every label (rail, chips, unselected segment options) is semi-bold, while the mockup's unselected labels are regular weight. Part of this is the theme's `labelLarge` (w600, `app_typography.dart:73`, unchanged). The part this diff owns is listed under Important below.
+>   - Task 6b later inverted the "locked while moving" tests and removed `MovingLock`. Not judged here, per owner decision.
+>
+> ### Strengths
+>
+> - **Honest notes throughout:**
+>   - `_matchNote` (`appearance_pane.dart`, `_AccentChips`) mirrors `VeltrixApp`'s accent choice exactly, covering no car, no paint, neutral → Ion, and the paint used.
+>   - `_fallbackNote` correctly separates Follow car on sun from Follow car on the clock. The `||`-pattern guard was checked: `auto` with basis `sun` falls through to `null`, as intended.
+> - `setAccent` clearing `matchVehicle` in one save (theme_cubit hunk) avoids a stuck "Match my car" state. It is tested at the cubit level (`setAccent turns match my car off`) and the widget level (`picking an accent turns match my car off`).
+> - **Full screen is platform-gated:**
+>   - via `PlatformCapabilities.canHideSystemBars` (`platform_capabilities.dart`, `isMobile`);
+>   - the row is disabled with a reason on desktop (`appearance_pane.dart:256`);
+>   - `app_test.dart` proves macOS never sends `setEnabledSystemUIMode`;
+>   - Android sends `immersiveSticky` and then `edgeToEdge`.
+> - **Motion:** OR-ing in the OS `disableAnimations` (`app.dart:119`) keeps the system accessibility setting authoritative.
+> - **Narrow rebuilds:**
+>   - the segments use `context.select` on a single field;
+>   - the day/night `BlocBuilder` `buildWhen` ignores the minute tick.
+> - The `_SegmentOption` dimming fix (`enabled = onTap != null`) and the `SettingsShell.isWide` move to `ScreenInfo` close out Task 5's review items. I checked `breakpoints.dart:26,38` and `screen_info.dart:35,45`: medium is 600 wide and landscape is required, so the result is the same as the old `_minWideWidth = 600` rule.
+> - **Test helpers:**
+>   - `TestApp` gains a `platform` parameter and stubs `saveUi`/`saveGeneral`;
+>   - `startMoving` is a reusable helper;
+>   - the fit matrices cover 17 screens × 3 modes at 1.3× text for both panes.
+> - The DI config is regenerated and the README test map is updated.
+>
+> ### Issues
+>
+> #### Critical (Must Fix)
+>
+> None.
+>
+> #### Important (Should Fix)
+>
+> 1. **Accent chips are 56 dp tall and wrap onto two rows**
+>    - Where: `appearance_pane.dart:203-208` (minHeight 56 and lg horizontal padding inside the visible pill), `:118`.
+>    - What's wrong: mockup 17 shows a single row of about 36 dp pills. At 1280×720 the render wraps "Aurora" to a second row.
+>    - Fix: keep a 56 dp hit area but draw a smaller visual pill. Wrap the `Material` pill in a 56 dp-tall transparent `InkWell`/`GestureDetector` with vertical padding, and reduce the pill's horizontal padding to `AppSpacing.md`. Recheck that all chips fit on one row at 1280×720 (with 7 or 8 chips, per the owner's call on the palette).
+> 2. **Accent names and count differ from mockup 17**
+>    - Where: `theme_options.dart:25-32`, surfaced by `appearance_pane.dart` `_AccentChips`.
+>    - What's wrong: the mockup has Ion/Blue/Teal/Green/Amber/Red/Violet (7). The app has Ion/Cobalt/Lagoon/Volt/Solar/Ember/Signal/Aurora (8).
+>    - Why it matters: the brief said 8, so this is brief-vs-mockup. Under the "match literally" decision it is a visible difference the owner must rule on.
+> 3. **Always day / Always night carry sublabels the mockup doesn't have**
+>    - Where: `appearance_pane.dart:58-59`.
+>    - What's wrong: they show "Daylight" and "Midnight", which makes these options two-line and the segment wider (ends at x≈884 against the mockup's ≈845).
+>    - Fix: return `null` for these two, as the mockup shows.
+> 4. **Night style segment not in mockup 17** (brief-mandated)
+>    - Where: `appearance_pane.dart:29`, `:83-97`.
+>    - Why it matters: it adds a whole row that the mockup doesn't have, between Day/night and Accent.
+>    - Fix: needs an owner ruling. Either keep it (and update mockup 17 and the overview together, per CLAUDE.md) or move Graphite elsewhere.
+> 5. **Full screen row is in the wrong grid column**
+>    - Where: `appearance_pane.dart:33-35`.
+>    - What's wrong: mockup 17 places "Full screen" in the right column of the row grid. Here it is in the left column because it is the only child of `SettingsColumns`.
+>    - Fix: if the owner wants the mockup literally, pass a leading empty slot (or add an alignment option to `SettingsColumns`) so it lands on the right.
+> 6. **Car computer option looks different from mockup 18** (brief-mandated)
+>    - Where: `driving_pane.dart:64,67`.
+>    - What's wrong: the dimmed option with an inline "Needs an OBD-II adapter" sublabel widens the segment and changes how the option looks.
+>    - Fix: the honest reason must stay (spec §7), so the owner needs to choose. Either keep it inline (and update the mockup), or use the existing `disabledReason:` line under the segment, which keeps the segment's shape as in the mockup.
+> 7. **Unselected option and chip labels stay semi-bold; the mockup uses regular weight**
+>    - Where: `settings_rows.dart:272` and `appearance_pane.dart:231` both do `fontWeight: selected ? FontWeight.w600 : null`.
+>    - What's wrong: `null` keeps `labelLarge`'s w600 (`app_typography.dart:73`), so selected and unselected look the same weight. Mockups 17/18 show unselected options and chips in regular or medium weight, with only the selected one bold.
+>    - Fix: use `selected ? FontWeight.w600 : FontWeight.w500` (or w400).
+> 8. **Density is a control that changes nothing**
+>    - Where: `driving_pane.dart:73-87`; the report's own concern confirms nothing reads `UiPreferences.density`.
+>    - Why it matters: a live control with no effect breaks the honest-data/"no fake controls" rule (checklist §6). The brief asked only for the control, which makes this partly plan-mandated.
+>    - Fix: give it a consumer, or show it disabled with a reason (e.g. "Arrives with the Home layouts") until one exists.
+>
+> #### Minor (Nice to Have)
+>
+> 1. **Segment options are taller than in the mockup**
+>    - Where: `settings_rows.dart:253`.
+>    - What's wrong: options are 56 dp, in a container of about 64 dp, against the mockup's about 44 dp options in a 54 dp container. Rows sit about 7 px lower (DENSITY label at y≈189 against 182). This comes from the 56 dp touch-target rule.
+>    - Fix: let the container's padding count as hit area so the visual option can be smaller.
+> 2. **Selected accent chip's dot disappears**
+>    - Where: `appearance_pane.dart:212-222` (dot) and `:219` (border).
+>    - What's wrong: the dot is filled with the chip's own accent on an accent-filled chip, so only a thin onPrimary ring is left (the render's "Ion" looks hollow). The mockup's selected chip shows a solid white dot.
+>    - Fix: fill the dot with `colors.onPrimary` when selected.
+> 3. **Full screen subtitle wording**
+>    - Where: `appearance_pane.dart:256`.
+>    - What's wrong: it reads "Hide the status and navigation bars", while the mockup reads "Hide Android status and navigation bars".
+>    - Why it may be fine: the generic wording is defensible because iOS is also gated in. Note it for the owner.
+> 4. **Semantics label decided by string comparison**
+>    - Where: `appearance_pane.dart:192` (`label == 'Match my car'`).
+>    - What's wrong: renaming the label silently changes the semantics.
+>    - Fix: pass a `semanticLabel` parameter.
+> 5. **Full screen applies the default before stored prefs load**
+>    - Where: `app.dart:68`.
+>    - What's wrong: `initState` applies the default `fullScreen: true` before startup applies the stored value, so a stored "off" briefly goes immersive and then edge-to-edge. The implementer reported it.
+>    - Fix: harmless, but it could skip the initial call until `StartupReady`, or seed the cubit from the stored value.
+> 6. **Follow car fallback is a note, not the subtitle**
+>    - Where: `appearance_pane.dart:61`.
+>    - What's wrong: the brief worded it as the Follow-car subtitle. See Spec Compliance.
+> 7. **`IntrinsicHeight` per row pair in `SettingsColumns`**
+>    - Where: `settings_rows.dart:322`.
+>    - What's wrong: it adds a second layout pass. With 2-3 rows this is acceptable. Note it if panes grow long.
+>
+> Checks run:
+> - Read the diff once, in three passes.
+> - Read the theme enum (`theme_options.dart:24-36`) to confirm the accent labels in the render come from unchanged code.
+> - Read `breakpoints.dart`/`screen_info.dart` to confirm the `isWide` rule didn't change.
+> - Read `app_typography.dart:73` to confirm `labelLarge` is w600 (the cause of Important #7).
+> - Read `task-3-brief.md:26` to confirm the fallback text and where it was meant to show.
+> - Compared `mockup-shots/17,18` with `renders/17,18`.
+> - No tests re-run: the evidence in the report is legible, with no warnings in the reported output.
+>
+> ### Assessment
+>
+> **Task quality:** Needs fixes
+>
+> **Reasoning:** The cubits, persistence, motion/full-screen wiring and honest notes are correct and well tested. Measured against the owner's "match the mockups literally" decision, though, both panes have clear visible differences:
+> - chip size and wrapping;
+> - extra sublabels;
+> - label weights;
+> - the Full screen column;
+> - the Car computer look;
+> - brief-vs-mockup conflicts (accent palette, Night style) that need an owner ruling.
+>
+> Density is also a control with no effect.
+
+_Agent ID: ac5bc84c1d092d9f5_
+
+## Session 22 — 2026-12-13 — Phase 1 Task 6: fix round 1 (implementer)
+
+**You (dispatching `flutter-ui-developer-agent`):**
+
+> Task 6 fix round 1. Since you finished, two things changed: (1) Task 2b restored the real car photos and added a screenshot harness (`flutter test tool/render_screens/render_screens_test.dart` writes PNGs to `.superpowers/sdd/2026-12-12-veltrix-phase-1/renders/`); (2) by owner decision, Task 6b removed every moving lock from Settings and the Garage and deleted `moving_lock.dart` (HEAD 44b1382). Don't re-add locks.
+>
+> The owner insists the UI follow the mockups literally. The task review found 8 Important differences — read them verbatim in:
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-6-review.md
+> Mockups: .superpowers/sdd/2026-12-12-veltrix-phase-1/mockup-shots/17-settings-appearance.jpg and 18-settings-driving.jpg (Read them).
+>
+> Fix all 8, with these controller rulings (binding — the mockup wins over the brief):
+> 1. Accent chips: one row ~36 dp tall pill at 1280×720 as in the mockup, keeping a ≥56 dp hit area (e.g. padding/hit-test region larger than the drawn pill).
+> 2. Accents become exactly the mockup's 7: Ion, Blue, Teal, Green, Amber, Red, Violet (order as mockup, "Match my car" first). Pick colours that match the mockup dots, keep Ion #00D1FF. Stored data must keep loading: map every old stored accent value to the nearest new one (cyan/Ion stays Ion), unknown → Ion; add migration tests.
+> 3. Remove the "Daylight"/"Midnight" sublabels from Always day / Always night (the mockup has sublabels only on Auto and Follow car: "Sunset & sunrise", "Headlight / unit night signal" — Follow car's subtitle must still be honest per Task 3 state when the car signal is unavailable; keep that honest fallback text, shown as in the mockup's sublabel slot or the note line, your call — say which).
+> 4. Remove the Night style segment from Appearance (mockup 17 doesn't show it). Keep the stored `mode` field (default automotive/Midnight) so nothing breaks; nothing in the UI changes it for now.
+> 5. Full screen row in the right column as in the mockup, subtitle "Hide Android status and navigation bars".
+> 6. Car computer option looks like the mockup (plain "Car computer", same width as siblings, disabled); put the reason "Needs an OBD-II adapter" in the segment's existing reason line under the segment.
+> 7. Only the selected segment option / chip is bold; unselected use a regular weight (fix the null-falls-back-to-theme-w600 issue in settings_rows.dart and the chips).
+> 8. Density must be real: apply `DisplayDensity.compact` as `VisualDensity.compact` (and comfort as the default) in the app theme via `UiPreferencesCubit`, so the control changes the UI; add a test that Compact changes `Theme.of(context).visualDensity`.
+> Also take the cheap minors from the review: solid white dot on the selected chip; no string-compare semantics label.
+>
+> After fixing, run the screenshot harness and Read your new 17/18 renders next to the mockups; in your fix report list any remaining visible differences within the phase 1 subset (the header/"VELTRIX 1.0" and the extra groups are Task 5/7 scope — just list them).
+> Covering tests: test/features/settings/; then full `flutter test` once and `flutter analyze`.
+> Commit (Co-Authored-By trailer). IMPORTANT (required): append a fix report (changes, covering tests, command, output) to your report file, then your short reply verbatim under `## Final reply (fix round 1)`. Reply with the same short status contract.
+
+**`flutter-ui-developer-agent`:**
+
+> Status: DONE_WITH_CONCERNS
+> Commits: 5edeeec fix(settings): match mockups 17 and 18 literally
+> Tests: flutter analyze clean; settings 243 pass; render harness 6 pass; full suite 681 pass (an earlier chained run reported 1 failure that didn't reproduce on the clean rerun).
+> Concerns: segment options stay 56 dp (mockup 46) and the OBD reason line pushes Driving row 2 down about 18 px; Car computer dimmed (disabled); the Full screen subtitle says "Android" on iOS too; the earlier one-off full-suite failure is unexplained; header/groups are Task 5/7 scope.
+> Report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-6-report.md
+
+_Agent ID: a1932a032021badb3_
+
+## Session 23 — 2026-12-13 — Phase 1 Task 6: re-review fix round 1
+
+**You (dispatching `general-purpose`):**
+
+> You are re-reviewing one task's fix round. A previous review produced
+> findings; an implementer has attempted to fix them. Your job is to
+> verdict each finding and inspect the fix diff — nothing else.
+>
+> ## The Task
+>
+> Read the task brief: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-6-brief.md
+>
+> ## The Findings Under Verification
+>
+> The 8 Important findings in /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-6-review.md (read them verbatim there), with these binding controller rulings (the mockup wins over the brief):
+> 1. Accent chips: one ~36 dp row at 1280×720, ≥56 dp hit area.
+> 2. Exactly the mockup's 7 accents (Ion, Blue, Teal, Green, Amber, Red, Violet), old stored values migrated, unknown → Ion.
+> 3. No "Daylight"/"Midnight" sublabels; Follow car stays honest about the unavailable car signal.
+> 4. Night style segment removed (stored mode kept).
+> 5. Full screen row in the right column, subtitle "Hide Android status and navigation bars".
+> 6. Car computer looks like the mockup; reason "Needs an OBD-II adapter" in the segment's reason line.
+> 7. Only the selected option/chip is bold.
+> 8. Density is real (VisualDensity.compact), tested.
+> Visual check: Read /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/mockup-shots/17-settings-appearance.jpg + 18-settings-driving.jpg against /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/renders/17-settings-appearance.png + 18-settings-driving.png. Out of phase-1 scope (don't flag): Home layout picker, speed gauge, live motion, welcome rows, extra settings groups, "VELTRIX 1.0" header. Moving locks were removed by owner decision (don't flag).
+> Note: the implementer reported one unexplained full-suite failure in a chained run that passed on rerun — flag if the diff suggests a flaky test.
+>
+> ## The Fix
+>
+> Read the implementer's report (fix reports are appended at the end):
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-6-report.md
+>
+> **Fix base:** 44b1382 (the head the previous review saw)
+> **Head:** 5edeeec
+> **Diff file:** /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/review-44b1382..5edeeec.diff
+>
+> Read the diff file once — it contains the fix commits, a stat summary,
+> and the fix diff with surrounding context. Do not re-run git commands.
+> If the diff file is missing, fetch the diff yourself:
+> `git diff --stat 44b1382..5edeeec` and
+> `git diff 44b1382..5edeeec`.
+>
+> Your review is read-only on this checkout. Do not mutate the working
+> tree, the index, HEAD, or branch state in any way.
+>
+> ## You Do Not Dispatch Subagents
+>
+> Do all of this review yourself. Never spawn a subagent to review part
+> of the diff, and never spawn another reviewer for a second opinion.
+> This process already provides every review seat the work gets; a
+> reviewer you spawn duplicates one of them at full cost, and its
+> verdict counts for nothing. If the diff feels too large for one
+> pass, review it in passes yourself and say so in your report.
+>
+> ## Scope
+>
+> Your scope is the findings list and the fix diff. Verdict every finding.
+> Inspect the fix diff for new problems the fix itself introduced. Do NOT
+> re-review code the fix did not touch: if you notice an issue entirely
+> outside the fix diff, report it under Out-of-Scope Observations — it
+> does not block this task and does not extend the loop. A broad
+> whole-branch review happens after all tasks are complete.
+>
+> ## Tests
+>
+> The implementer re-ran the tests covering the amended code and appended
+> the results to the report file. Treat the report as unverified claims:
+> confirm the fix report names the covering tests and shows their output,
+> and verify the claims against the diff. Do not re-run the suite to
+> confirm their report. Run a test only when reading the code raises a
+> specific doubt that no existing run answers — and then a focused test,
+> never a package-wide suite.
+>
+> ## Output Format
+>
+> Your final message is the report itself: begin directly with the first
+> finding's verdict. Every line is a verdict, a finding with file:line,
+> or a check you ran — no preamble, no process narration.
+>
+> ### Finding Verdicts
+>
+> For each finding in The Findings Under Verification, in order:
+> - **[finding one-liner]** — ADDRESSED | NOT ADDRESSED, with file:line
+>   evidence. "Attempted" is not addressed: the specific defect must no
+>   longer exist.
+>
+> ### New Breakage in the Fix Diff
+>
+> Anything the fix itself broke or introduced, with severity
+> (Critical/Important/Minor) and file:line. "None" if clean.
+>
+> ### Out-of-Scope Observations
+>
+> Issues you noticed entirely outside the fix diff. Non-blocking; the
+> controller ledgers these for the final review. "None" if none.
+>
+> ### Verdict
+>
+> **Fix round:** [All findings addressed, no new Critical/Important
+> breakage | Findings remain open] — list the open ones.
+>
+> ## Report file
+> Also write your complete final report, verbatim, to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-6-rereview-1.md before replying with it.
+
+**`general-purpose`:**
+
+> ### Finding Verdicts
+>
+> 1. **Accent chips 56 dp and wrapping** - ADDRESSED. `appearance_pane.dart` `_AccentChip` draws a 36 dp stadium pill (`_pillHeight`, `AppSpacing.md` horizontal padding, 8 dp dot, `bodySmall` text) inside a transparent opaque `GestureDetector` with a 56x56 minimum hit area. `renders/17-settings-appearance.png` shows Match my car + 7 chips on one row, ending at x~968, pill height ~36 (mockup ~36). The test covers hit area >= 56 and drawn pill < 44. The one-row check is by render only, because the Ahem test font wraps.
+> 2. **Accent names/count** - ADDRESSED. `theme_options.dart` has exactly Ion, Blue, Teal, Green, Amber, Red, Violet (enum names and ARGB unchanged). `orange` is removed from the enum and from `app_settings.g.dart`'s enum map. `_readAccent` (`app_settings.dart`) maps a stored `orange` to `red`. Unknown values still fall back to Ion via `unknownEnumValue`. The `_readAccent` readValue is wired in the freezed and g.dart output. `settings_test.dart` covers all 7 names, orange -> red, gold -> Ion, missing -> Ion, and Ion = 0xFF00D1FF. No `AccentColorOption.orange` references remain in lib or test.
+> 3. **Day/night sublabels** - ADDRESSED. `appearance_pane.dart` `sublabelOf` returns null for Always day/night. The render matches the mockup, and the segment ends at x~879 against the mockup's ~845. The residual width is not a defect: Follow car's sublabel is the same and Auto's bold sublabel is wider. Follow car's honest fallback stays in the note line (`_fallbackNote`, unchanged), which the ruling allows.
+> 4. **Night style segment** - ADDRESSED. `_NightStyleSegment` and its spacer are deleted. `ThemePreferences.mode` is kept and `ThemeCubit.setMode` is untouched. The new test asserts no NIGHT STYLE label and no Midnight/Graphite/Daylight text in the pane.
+> 5. **Full screen position and subtitle** - ADDRESSED. `SettingsColumns(children: [null, _FullScreenRow()])` puts the row in the right column. `SettingsColumns` now takes `List<Widget?>`, leaves a null cell empty on wide panes and skips it on narrow ones. The subtitle is "Hide Android status and navigation bars". The render shows the row at x 782-1255, matching the mockup's right cell. Tests cover the wide and narrow cases and the subtitle.
+> 6. **Car computer look** - ADDRESSED. `driving_pane.dart`: `sublabelOf` is only for Auto, and `disabledReason: 'Needs an OBD-II adapter'` is the line under the segment. The render shows a single-line option and a segment ending at x~1101 (mockup ~1093). It is still dimmed because it is disabled, which is an honest state and allowed by ruling 6. The test asserts equal option heights and the reason sitting below the label.
+> 7. **Only selected bold** - ADDRESSED. `settings_rows.dart` labels and sublabels use `selected ? w600 : w400`. Chip labels use the same rule. Group tiles in `settings_shell.dart` also get w400 when unselected. The render shows unselected Follow car, Blue and the other chips in regular weight. Tests assert the weights for options, sublabels and chips.
+> 8. **Density real** - ADDRESSED. `AppTheme.build(density:)` maps comfort -> `VisualDensity.standard` and compact -> `VisualDensity.compact`. `app.dart` selects `UiPreferencesCubit.state.density` and passes it to `AppTheme.build`. `driving_pane_test.dart` toggles Compact and Comfort and asserts `Theme.visualDensity` goes standard -> compact -> standard. `materialTapTargetSize.padded` is kept.
+>
+> ### New Breakage in the Fix Diff
+>
+> - None Critical or Important.
+> - Minor: the density effect is limited to Material-themed widgets, because VELTRIX's own controls (segments, chips, rows) keep fixed 56 dp sizing. It is real but modest, as the implementer's own note says. It is acceptable under ruling 8.
+> - Minor: the accent-chips test accepts wrapping (it only checks reading order), so a future regression to a two-row wrap would not fail a test. The one-row guarantee rests on the manual render only. Its `find.ancestor(... Container).first` pill lookup is brittle but passes.
+> - Minor: the fix commit's report says "all 8 chips on one row". It is 8 items including Match my car (7 accents), so the wording is stale and the render is correct.
+> - Flaky-test check: nothing in the diff introduces timers, real-time waits or ordering dependence. All new tests are synchronous widget or unit tests. The earlier 15-minute chained run that reported +680 -1 looks like harness contention rather than anything in this diff. It is unreproduced and cannot be attributed from the diff.
+>
+> ### Out-of-Scope Observations
+>
+> - The header (breadcrumb, no "VELTRIX 1.0"), the 4 groups against the mockups' 6-7, and the group-tile icon styling differ from the mockups. This is Task 5/7 scope (already known).
+> - The Driving render's segment options are ~10 px taller than the mockup, from the 56 dp touch-target rule (known, listed by the implementer).
+> - Section labels ("DAY / NIGHT", "ACCENT") are slightly heavier than the mockup (`SettingsSectionLabel`, Task 5).
+>
+> ### Verdict
+>
+> **Fix round:** All findings addressed, no new Critical/Important breakage.
+>
+> Checks run: read the full diff and the 8 findings, the report's fix section and test claims (analyze clean, settings 243, render harness 6, full suite 681), and compared renders 17/18 against the mockup shots. I grepped lib and test for leftover `AccentColorOption.orange`, with no hits. I did not re-run tests.
+
+_Agent ID: a8002223c6362d30d_
