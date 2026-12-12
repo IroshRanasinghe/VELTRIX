@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../../shared/components/moving_lock.dart';
 import '../../../../../shared/models/theme_options.dart';
 import '../../../domain/entities/app_settings.dart';
 import '../../bloc/general_settings_cubit.dart';
@@ -9,21 +8,13 @@ import '../../bloc/ui_preferences_cubit.dart';
 import '../settings_rows.dart';
 
 /// Settings › Driving (spec §5.4, mockup 18), phase 1: units, speedometer
-/// source, density and motion, in two columns on wide panes. Every control
-/// row is configuration, so each is locked while moving (spec §8).
+/// source, density and motion, in two columns on wide panes.
 class DrivingPane extends StatelessWidget {
   const DrivingPane({super.key});
 
-  static const _lockReason = 'Driving settings need the car parked.';
-
   @override
   Widget build(BuildContext context) => const SettingsColumns(
-    children: [
-      MovingLock(reason: _lockReason, child: _UnitsSegment()),
-      MovingLock(reason: _lockReason, child: _SpeedSourceSegment()),
-      MovingLock(reason: _lockReason, child: _DensitySegment()),
-      MovingLock(reason: _lockReason, child: _MotionSegment()),
-    ],
+    children: [_UnitsSegment(), _SpeedSourceSegment(), _DensitySegment(), _MotionSegment()],
   );
 }
 

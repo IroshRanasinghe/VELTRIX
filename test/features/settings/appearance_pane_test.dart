@@ -8,7 +8,6 @@ import 'package:veltrix/features/settings/presentation/bloc/day_night_cubit.dart
 import 'package:veltrix/features/settings/presentation/settings_routes.dart';
 import 'package:veltrix/features/settings/presentation/widgets/panes/appearance_pane.dart';
 import 'package:veltrix/features/vehicle/domain/entities/vehicle_profile.dart';
-import 'package:veltrix/shared/components/moving_lock.dart';
 import 'package:veltrix/shared/models/theme_options.dart';
 
 import '../../helpers/pump_app.dart';
@@ -170,26 +169,19 @@ void main() {
     verify(() => app.repository.saveUi(const UiPreferences(fullScreen: false))).called(1);
   });
 
-  testWidgets('controls are locked while moving', (tester) async {
+  testWidgets('controls stay usable while moving', (tester) async {
     final app = await _pumpAppearance(tester);
     await startMoving(tester, app);
 
     final alwaysDay = find.text(DayNightMode.alwaysDay.label);
     await tester.ensureVisible(alwaysDay);
-    await tester.tap(alwaysDay, warnIfMissed: false);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Match my car'), warnIfMissed: false);
+    await tester.tap(alwaysDay);
     await tester.pumpAndSettle();
 
-    verifyNever(() => app.repository.saveTheme(any()));
-    // Day/night, style, accent and full screen: each row is locked.
-    expect(
-      find.descendant(of: find.byType(AppearancePane), matching: find.byType(MovingLock)),
-      findsNWidgets(4),
-    );
+    verify(() => app.repository.saveTheme(any())).called(1);
     expect(
       find.descendant(of: find.byType(AppearancePane), matching: find.byIcon(Icons.lock_rounded)),
-      findsNWidgets(4),
+      findsNothing,
     );
   });
 

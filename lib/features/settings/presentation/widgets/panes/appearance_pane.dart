@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../../app/theme/app_tokens.dart';
 import '../../../../../core/extensions/context_extensions.dart';
-import '../../../../../shared/components/moving_lock.dart';
 import '../../../../../shared/models/theme_options.dart';
 import '../../../../vehicle/presentation/bloc/my_vehicle_cubit.dart';
 import '../../../domain/services/vehicle_accent.dart';
@@ -13,26 +12,21 @@ import '../../bloc/ui_preferences_cubit.dart';
 import '../settings_rows.dart';
 
 /// Settings › Appearance (spec §5.4, mockup 17), phase 1: day/night, night
-/// style, accent ("Match my car" first) and full screen. Every control row
-/// is configuration, so each is locked while moving (spec §8).
+/// style, accent ("Match my car" first) and full screen.
 class AppearancePane extends StatelessWidget {
   const AppearancePane({super.key});
-
-  static const _lockReason = 'Appearance changes need the car parked.';
 
   @override
   Widget build(BuildContext context) => const Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      MovingLock(reason: _lockReason, child: _DayNightSegment()),
+      _DayNightSegment(),
       SizedBox(height: AppSpacing.lg),
-      MovingLock(reason: _lockReason, child: _NightStyleSegment()),
+      _NightStyleSegment(),
       SizedBox(height: AppSpacing.lg),
-      MovingLock(reason: _lockReason, child: _AccentChips()),
+      _AccentChips(),
       SizedBox(height: AppSpacing.xl),
-      SettingsColumns(
-        children: [MovingLock(reason: _lockReason, child: _FullScreenRow())],
-      ),
+      SettingsColumns(children: [_FullScreenRow()]),
     ],
   );
 }

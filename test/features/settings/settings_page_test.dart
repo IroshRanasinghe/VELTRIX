@@ -192,28 +192,20 @@ void main() {
         await app.pump(tester, initialLocation: SettingsGroup.appearance.path);
         await _startMoving(tester, app);
         expect(tester.takeException(), isNull);
-        expect(find.byType(MovingBanner), findsWidgets);
       });
     }
   });
 
-  testWidgets('moving shows the lock banner', (tester) async {
+  testWidgets('moving does not lock settings', (tester) async {
     setMediaScreen(tester, const Size(1280, 720));
     final app = TestApp();
     await app.pump(tester, initialLocation: AppRoutes.settings);
-    expect(find.text('Some settings are locked while you drive'), findsNothing);
-    expect(find.text('Moving'), findsNothing);
 
     await _startMoving(tester, app);
 
-    expect(find.text('Some settings are locked while you drive'), findsOneWidget);
-    expect(find.text('They unlock when the car stops. Viewing is still fine.'), findsOneWidget);
-    // 15 m/s, the live speed.
-    expect(find.text('54'), findsOneWidget);
-    expect(find.text('km/h'), findsOneWidget);
-    expect(find.text('Moving'), findsOneWidget);
-    // Appearance setup is locked while moving.
-    expect(find.bySemanticsLabel(RegExp('Locked while driving')), findsWidgets);
+    expect(find.text('Some settings are locked while you drive'), findsNothing);
+    expect(find.text('Moving'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('Locked while driving')), findsNothing);
   });
 }
 

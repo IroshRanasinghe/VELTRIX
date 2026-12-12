@@ -7,7 +7,6 @@ import 'package:veltrix/core/di/injection.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/settings_routes.dart';
 import 'package:veltrix/features/settings/presentation/widgets/panes/driving_pane.dart';
-import 'package:veltrix/shared/components/moving_lock.dart';
 import 'package:veltrix/shared/models/theme_options.dart';
 
 import '../../helpers/pump_app.dart';
@@ -104,24 +103,17 @@ void main() {
     ).called(1);
   });
 
-  testWidgets('controls are locked while moving', (tester) async {
+  testWidgets('controls stay usable while moving', (tester) async {
     final app = await _pumpDriving(tester);
     await startMoving(tester, app);
 
-    await tester.tap(find.text('mph · mi'), warnIfMissed: false);
-    await tester.tap(find.text(MotionLevel.off.label), warnIfMissed: false);
+    await tester.tap(find.text('mph · mi'));
     await tester.pumpAndSettle();
 
-    verifyNever(() => app.repository.saveGeneral(any()));
-    verifyNever(() => app.repository.saveUi(any()));
-    // Units, speedometer source, density and motion: each row is locked.
-    expect(
-      find.descendant(of: find.byType(DrivingPane), matching: find.byType(MovingLock)),
-      findsNWidgets(4),
-    );
+    verify(() => app.repository.saveGeneral(any())).called(1);
     expect(
       find.descendant(of: find.byType(DrivingPane), matching: find.byIcon(Icons.lock_rounded)),
-      findsNWidgets(4),
+      findsNothing,
     );
   });
 

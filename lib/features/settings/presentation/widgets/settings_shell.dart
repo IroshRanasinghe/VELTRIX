@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/app_tokens.dart';
-import '../../../../app/theme/app_typography.dart';
-import '../../../../core/driving/driving_state_cubit.dart';
 import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/responsive/screen_info.dart';
@@ -72,12 +69,7 @@ class SettingsShell extends StatelessWidget {
             return Column(
               children: [
                 SettingsHeader(onBack: () => _leave(context)),
-                Expanded(
-                  child: SettingsGroupList(
-                    onSelect: (g) => context.push(g.path),
-                    header: const MovingBanner(),
-                  ),
-                ),
+                Expanded(child: SettingsGroupList(onSelect: (g) => context.push(g.path))),
               ],
             );
           }
@@ -100,8 +92,8 @@ class SettingsShell extends StatelessWidget {
       context.canPop() ? context.pop() : context.go(AppRoutes.home);
 }
 
-/// A group's detail area: the moving banner, then the pane's content.
-/// Settings are a secondary list, so the pane scrolls.
+/// A group's detail area. Settings are a secondary list, so the pane
+/// scrolls. Settings stay usable while the car is moving (owner's call).
 class _Pane extends StatelessWidget {
   const _Pane({required this.child});
 
@@ -117,19 +109,13 @@ class _Pane extends StatelessWidget {
       alignment: AlignmentDirectional.topStart,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: _maxWidth),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const MovingBanner(bottomGap: AppSpacing.md),
-            child,
-          ],
-        ),
+        child: child,
       ),
     ),
   );
 }
 
-/// Back, "Settings", the group name, and the Moving chip while moving.
+/// Back, "Settings" and the group name.
 class SettingsHeader extends StatelessWidget {
   const SettingsHeader({required this.onBack, this.group, super.key});
 
@@ -143,7 +129,6 @@ class SettingsHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final text = context.textStyles;
-    final moving = context.select((DrivingStateCubit c) => c.state.moving);
     final group = this.group;
     return Container(
       constraints: const BoxConstraints(minHeight: height),
@@ -182,35 +167,7 @@ class SettingsHeader extends StatelessWidget {
                     style: text.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
                   ),
           ),
-          if (moving) ...[const _MovingChip(), const SizedBox(width: AppSpacing.md)],
         ],
-      ),
-    );
-  }
-}
-
-class _MovingChip extends StatelessWidget {
-  const _MovingChip();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest,
-        borderRadius: AppRadius.pillAll,
-        border: Border.all(color: colors.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.lock_rounded, size: AppSpacing.lg, color: colors.primary),
-            const SizedBox(width: AppSpacing.xs),
-            Text('Moving', maxLines: 1, style: context.textStyles.labelMedium),
-          ],
-        ),
       ),
     );
   }
@@ -316,82 +273,4 @@ class _GroupTile extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Mockup 24's banner: shown only while [DrivingStateCubit] says the car is
-/// moving, with the live speed (spec §5.4 "While moving", §8).
-class MovingBanner extends StatelessWidget {
-  const MovingBanner({this.bottomGap = AppSpacing.sm, super.key});
-
-  /// Space below the banner when it shows.
-  final double bottomGap;
-
-  /// Mockup 24's speed readout size.
-  static const double _speedSize = 26;
-
-  @override
-  Widget build(BuildContext context) => BlocBuilder<DrivingStateCubit, DrivingState>(
-    buildWhen: (previous, current) =>
-        previous.moving != current.moving ||
-        previous.speedKmh?.round() != current.speedKmh?.round(),
-    builder: (context, state) {
-      if (!state.moving) return const SizedBox.shrink();
-      final colors = context.colors;
-      final text = context.textStyles;
-      final speed = state.speedKmh;
-      return Padding(
-        padding: EdgeInsets.only(bottom: bottomGap),
-        child: Semantics(
-          container: true,
-          liveRegion: true,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-            decoration: BoxDecoration(
-              color: colors.primary.withValues(alpha: 0.07),
-              borderRadius: AppRadius.lgAll,
-              border: Border.all(color: colors.primary.withValues(alpha: 0.33)),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.lock_rounded, color: colors.primary, size: AppSpacing.xl),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Some settings are locked while you drive',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      Text(
-                        'They unlock when the car stops. Viewing is still fine.',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Text(
-                  speed == null ? '—' : '${speed.round()}',
-                  maxLines: 1,
-                  style: AppTypography.numeral(fontSize: _speedSize, color: colors.onSurface),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Text(
-                  'km/h',
-                  maxLines: 1,
-                  style: text.labelSmall?.copyWith(color: colors.onSurfaceVariant),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    },
-  );
 }
