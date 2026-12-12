@@ -13,12 +13,29 @@ part 'app_settings.g.dart';
 // Every field has a default and unknown enum values fall back, so stored
 // data from older/newer app versions always deserializes.
 
+// Stored `mode: light` predates the day/night setting: it opens in daylight.
+Object? _readDayNight(Map<dynamic, dynamic> json, String key) =>
+    json[key] ?? (json['mode'] == 'light' ? DayNightMode.alwaysDay.name : null);
+
+// `mode` is the night style, so the legacy `light` value maps to the default.
+Object? _readNightStyle(Map<dynamic, dynamic> json, String key) =>
+    json[key] == 'light' ? AppThemeMode.automotive.name : json[key];
+
+// Stored `reduceMotion: true` predates the motion level.
+Object? _readMotion(Map<dynamic, dynamic> json, String key) =>
+    json[key] ?? (json['reduceMotion'] == true ? MotionLevel.reduced.name : null);
+
 @freezed
 abstract class ThemePreferences with _$ThemePreferences {
   const factory ThemePreferences({
-    @JsonKey(unknownEnumValue: AppThemeMode.automotive)
+    /// The night style: [AppThemeMode.automotive] or [AppThemeMode.dark].
+    @JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle)
     @Default(AppThemeMode.automotive)
     AppThemeMode mode,
+    @JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight)
+    @Default(DayNightMode.auto)
+    DayNightMode dayNight,
+    @Default(false) bool matchVehicle,
     @JsonKey(unknownEnumValue: AccentColorOption.cyan)
     @Default(AccentColorOption.cyan)
     AccentColorOption accent,
@@ -53,8 +70,20 @@ abstract class UiPreferences with _$UiPreferences {
     /// Extra text scale on top of the OS setting, for distance viewing.
     @Default(1.0) double textScale,
     @Default(false) bool reduceMotion,
+    @JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion)
+    @Default(MotionLevel.full)
+    MotionLevel motion,
+    @JsonKey(unknownEnumValue: DisplayDensity.comfort)
+    @Default(DisplayDensity.comfort)
+    DisplayDensity density,
+    @Default(true) bool fullScreen,
     @Default(true) bool hapticFeedback,
   }) = _UiPreferences;
+
+  const UiPreferences._();
+
+  /// True when animation should be cut back, from the new level or the legacy flag.
+  bool get reducesMotion => motion != MotionLevel.full;
 
   factory UiPreferences.fromJson(Map<String, Object?> json) => _$UiPreferencesFromJson(json);
 }
@@ -81,6 +110,7 @@ abstract class GeneralSettings with _$GeneralSettings {
     @JsonKey(unknownEnumValue: UnitSystem.metric) @Default(UnitSystem.metric) UnitSystem units,
     @Default(true) bool keepScreenOn,
     @Default(300) int screenSaverTimeoutSeconds,
+    @JsonKey(unknownEnumValue: SpeedSource.auto) @Default(SpeedSource.auto) SpeedSource speedSource,
 
     /// BCP-47 tag, `null` follows the system locale.
     String? localeTag,

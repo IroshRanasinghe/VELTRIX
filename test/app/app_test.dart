@@ -26,13 +26,16 @@ void main() {
     testWidgets('startup applies persisted theme and lands on the entry route', (tester) async {
       final app = TestApp(
         stored: const AppSettings(
-          theme: ThemePreferences(mode: AppThemeMode.light, accent: AccentColorOption.green),
+          theme: ThemePreferences(
+            dayNight: DayNightMode.alwaysDay,
+            accent: AccentColorOption.green,
+          ),
         ),
       );
       await app.pump(tester);
 
       expect(find.byType(HomeDashboardPage), findsOneWidget);
-      expect(app.themeCubit.state.mode, AppThemeMode.light);
+      expect(app.themeCubit.state.dayNight, DayNightMode.alwaysDay);
       expect(_activeTheme(tester).brightness, Brightness.light);
       // Once by startup (theme), once by the dashboard (layout, favorites, units).
       verify(app.repository.load).called(2);
@@ -42,7 +45,7 @@ void main() {
       final app = TestApp();
       await app.pump(tester, initialLocation: AppRoutes.settings);
 
-      await tester.tap(find.text(AppThemeMode.light.label));
+      await tester.tap(find.text(DayNightMode.alwaysDay.label));
       await tester.pumpAndSettle();
 
       expect(_activeTheme(tester).brightness, Brightness.light);

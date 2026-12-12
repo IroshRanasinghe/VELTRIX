@@ -31,12 +31,24 @@ class SettingsPage extends StatelessWidget {
                     children: [
                       Text('Appearance', style: text.titleLarge),
                       const SizedBox(height: AppSpacing.md),
-                      Text('Theme', style: text.labelLarge),
+                      Text('Day and night', style: text.labelLarge),
+                      const SizedBox(height: AppSpacing.sm),
+                      SegmentedButton<DayNightMode>(
+                        segments: [
+                          for (final mode in DayNightMode.values)
+                            ButtonSegment(value: mode, label: Text(mode.label)),
+                        ],
+                        selected: {prefs.dayNight},
+                        onSelectionChanged: (selection) => cubit.setDayNight(selection.first),
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+                      Text('Night style', style: text.labelLarge),
                       const SizedBox(height: AppSpacing.sm),
                       SegmentedButton<AppThemeMode>(
                         segments: [
                           for (final mode in AppThemeMode.values)
-                            ButtonSegment(value: mode, label: Text(mode.label)),
+                            if (mode != AppThemeMode.light)
+                              ButtonSegment(value: mode, label: Text(mode.label)),
                         ],
                         selected: {prefs.mode},
                         onSelectionChanged: (selection) => cubit.setMode(selection.first),

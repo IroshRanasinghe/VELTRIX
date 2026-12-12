@@ -155,7 +155,7 @@ void main() {
       setScreen(tester, const Size(1280, 720));
       final app = liveDataApp(
         stored: const AppSettings(
-          theme: ThemePreferences(mode: AppThemeMode.light),
+          theme: ThemePreferences(dayNight: DayNightMode.alwaysDay),
           dashboard: DashboardPreferences(use24HourClock: false),
           general: GeneralSettings(units: UnitSystem.imperial),
         ),

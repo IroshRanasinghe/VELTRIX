@@ -11,7 +11,7 @@ import '../../helpers/mocks.dart';
 
 void main() {
   late MockSettingsRepository repository;
-  const settings = AppSettings(theme: ThemePreferences(mode: AppThemeMode.light));
+  const settings = AppSettings(theme: ThemePreferences(dayNight: DayNightMode.alwaysDay));
 
   setUp(() => repository = MockSettingsRepository());
 

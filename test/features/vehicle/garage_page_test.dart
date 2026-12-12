@@ -87,7 +87,11 @@ void main() {
         setMediaScreen(tester, size);
         await getIt.reset();
         await TestApp(
-          stored: AppSettings(theme: ThemePreferences(mode: mode)),
+          stored: AppSettings(
+            theme: mode == AppThemeMode.light
+                ? const ThemePreferences(dayNight: DayNightMode.alwaysDay)
+                : ThemePreferences(mode: mode),
+          ),
           vehicleProfiles: FakeVehicleProfileRepository(_saved),
         ).pump(tester, initialLocation: FeatureDestination.vehicle.path);
         expect(tester.takeException(), isNull, reason: '$mode · $name');
@@ -212,7 +216,7 @@ void main() {
   testWidgets('light theme renders the garage', (tester) async {
     setMediaScreen(tester, const Size(1280, 720));
     await TestApp(
-      stored: const AppSettings(theme: ThemePreferences(mode: AppThemeMode.light)),
+      stored: const AppSettings(theme: ThemePreferences(dayNight: DayNightMode.alwaysDay)),
       vehicleProfiles: FakeVehicleProfileRepository(_saved),
     ).pump(tester, initialLocation: FeatureDestination.vehicle.path);
     expect(tester.takeException(), isNull);

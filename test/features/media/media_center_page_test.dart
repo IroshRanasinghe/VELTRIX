@@ -142,7 +142,7 @@ void main() {
         mediaApp(
           states['long text, artwork, several players']!,
           audio: const AudioStatus(volume: 10, maxVolume: 10, fixed: true),
-          stored: const AppSettings(theme: ThemePreferences(mode: AppThemeMode.light)),
+          stored: const AppSettings(theme: ThemePreferences(dayNight: DayNightMode.alwaysDay)),
         ),
       );
       expect(find.text('Volume is set by the vehicle'), findsOneWidget);

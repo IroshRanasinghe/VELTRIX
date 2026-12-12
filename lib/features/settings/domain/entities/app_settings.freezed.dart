@@ -15,7 +15,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ThemePreferences {
 
-@JsonKey(unknownEnumValue: AppThemeMode.automotive) AppThemeMode get mode;@JsonKey(unknownEnumValue: AccentColorOption.cyan) AccentColorOption get accent;
+/// The night style: [AppThemeMode.automotive] or [AppThemeMode.dark].
+@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle) AppThemeMode get mode;@JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight) DayNightMode get dayNight; bool get matchVehicle;@JsonKey(unknownEnumValue: AccentColorOption.cyan) AccentColorOption get accent;
 /// Create a copy of ThemePreferences
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,16 +29,16 @@ $ThemePreferencesCopyWith<ThemePreferences> get copyWith => _$ThemePreferencesCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThemePreferences&&(identical(other.mode, mode) || other.mode == mode)&&(identical(other.accent, accent) || other.accent == accent));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ThemePreferences&&(identical(other.mode, mode) || other.mode == mode)&&(identical(other.dayNight, dayNight) || other.dayNight == dayNight)&&(identical(other.matchVehicle, matchVehicle) || other.matchVehicle == matchVehicle)&&(identical(other.accent, accent) || other.accent == accent));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,mode,accent);
+int get hashCode => Object.hash(runtimeType,mode,dayNight,matchVehicle,accent);
 
 @override
 String toString() {
-  return 'ThemePreferences(mode: $mode, accent: $accent)';
+  return 'ThemePreferences(mode: $mode, dayNight: $dayNight, matchVehicle: $matchVehicle, accent: $accent)';
 }
 
 
@@ -48,7 +49,7 @@ abstract mixin class $ThemePreferencesCopyWith<$Res>  {
   factory $ThemePreferencesCopyWith(ThemePreferences value, $Res Function(ThemePreferences) _then) = _$ThemePreferencesCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(unknownEnumValue: AppThemeMode.automotive) AppThemeMode mode,@JsonKey(unknownEnumValue: AccentColorOption.cyan) AccentColorOption accent
+@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle) AppThemeMode mode,@JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight) DayNightMode dayNight, bool matchVehicle,@JsonKey(unknownEnumValue: AccentColorOption.cyan) AccentColorOption accent
 });
 
 
@@ -65,10 +66,12 @@ class _$ThemePreferencesCopyWithImpl<$Res>
 
 /// Create a copy of ThemePreferences
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? mode = null,Object? accent = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? mode = null,Object? dayNight = null,Object? matchVehicle = null,Object? accent = null,}) {
   return _then(_self.copyWith(
 mode: null == mode ? _self.mode : mode // ignore: cast_nullable_to_non_nullable
-as AppThemeMode,accent: null == accent ? _self.accent : accent // ignore: cast_nullable_to_non_nullable
+as AppThemeMode,dayNight: null == dayNight ? _self.dayNight : dayNight // ignore: cast_nullable_to_non_nullable
+as DayNightMode,matchVehicle: null == matchVehicle ? _self.matchVehicle : matchVehicle // ignore: cast_nullable_to_non_nullable
+as bool,accent: null == accent ? _self.accent : accent // ignore: cast_nullable_to_non_nullable
 as AccentColorOption,
   ));
 }
@@ -154,10 +157,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: AppThemeMode.automotive)  AppThemeMode mode, @JsonKey(unknownEnumValue: AccentColorOption.cyan)  AccentColorOption accent)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle)  AppThemeMode mode, @JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight)  DayNightMode dayNight,  bool matchVehicle, @JsonKey(unknownEnumValue: AccentColorOption.cyan)  AccentColorOption accent)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ThemePreferences() when $default != null:
-return $default(_that.mode,_that.accent);case _:
+return $default(_that.mode,_that.dayNight,_that.matchVehicle,_that.accent);case _:
   return orElse();
 
 }
@@ -175,10 +178,10 @@ return $default(_that.mode,_that.accent);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: AppThemeMode.automotive)  AppThemeMode mode, @JsonKey(unknownEnumValue: AccentColorOption.cyan)  AccentColorOption accent)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle)  AppThemeMode mode, @JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight)  DayNightMode dayNight,  bool matchVehicle, @JsonKey(unknownEnumValue: AccentColorOption.cyan)  AccentColorOption accent)  $default,) {final _that = this;
 switch (_that) {
 case _ThemePreferences():
-return $default(_that.mode,_that.accent);case _:
+return $default(_that.mode,_that.dayNight,_that.matchVehicle,_that.accent);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -195,10 +198,10 @@ return $default(_that.mode,_that.accent);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: AppThemeMode.automotive)  AppThemeMode mode, @JsonKey(unknownEnumValue: AccentColorOption.cyan)  AccentColorOption accent)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle)  AppThemeMode mode, @JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight)  DayNightMode dayNight,  bool matchVehicle, @JsonKey(unknownEnumValue: AccentColorOption.cyan)  AccentColorOption accent)?  $default,) {final _that = this;
 switch (_that) {
 case _ThemePreferences() when $default != null:
-return $default(_that.mode,_that.accent);case _:
+return $default(_that.mode,_that.dayNight,_that.matchVehicle,_that.accent);case _:
   return null;
 
 }
@@ -210,10 +213,13 @@ return $default(_that.mode,_that.accent);case _:
 @JsonSerializable()
 
 class _ThemePreferences implements ThemePreferences {
-  const _ThemePreferences({@JsonKey(unknownEnumValue: AppThemeMode.automotive) this.mode = AppThemeMode.automotive, @JsonKey(unknownEnumValue: AccentColorOption.cyan) this.accent = AccentColorOption.cyan});
+  const _ThemePreferences({@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle) this.mode = AppThemeMode.automotive, @JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight) this.dayNight = DayNightMode.auto, this.matchVehicle = false, @JsonKey(unknownEnumValue: AccentColorOption.cyan) this.accent = AccentColorOption.cyan});
   factory _ThemePreferences.fromJson(Map<String, dynamic> json) => _$ThemePreferencesFromJson(json);
 
-@override@JsonKey(unknownEnumValue: AppThemeMode.automotive) final  AppThemeMode mode;
+/// The night style: [AppThemeMode.automotive] or [AppThemeMode.dark].
+@override@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle) final  AppThemeMode mode;
+@override@JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight) final  DayNightMode dayNight;
+@override@JsonKey() final  bool matchVehicle;
 @override@JsonKey(unknownEnumValue: AccentColorOption.cyan) final  AccentColorOption accent;
 
 /// Create a copy of ThemePreferences
@@ -229,16 +235,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThemePreferences&&(identical(other.mode, mode) || other.mode == mode)&&(identical(other.accent, accent) || other.accent == accent));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ThemePreferences&&(identical(other.mode, mode) || other.mode == mode)&&(identical(other.dayNight, dayNight) || other.dayNight == dayNight)&&(identical(other.matchVehicle, matchVehicle) || other.matchVehicle == matchVehicle)&&(identical(other.accent, accent) || other.accent == accent));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,mode,accent);
+int get hashCode => Object.hash(runtimeType,mode,dayNight,matchVehicle,accent);
 
 @override
 String toString() {
-  return 'ThemePreferences(mode: $mode, accent: $accent)';
+  return 'ThemePreferences(mode: $mode, dayNight: $dayNight, matchVehicle: $matchVehicle, accent: $accent)';
 }
 
 
@@ -249,7 +255,7 @@ abstract mixin class _$ThemePreferencesCopyWith<$Res> implements $ThemePreferenc
   factory _$ThemePreferencesCopyWith(_ThemePreferences value, $Res Function(_ThemePreferences) _then) = __$ThemePreferencesCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(unknownEnumValue: AppThemeMode.automotive) AppThemeMode mode,@JsonKey(unknownEnumValue: AccentColorOption.cyan) AccentColorOption accent
+@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle) AppThemeMode mode,@JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight) DayNightMode dayNight, bool matchVehicle,@JsonKey(unknownEnumValue: AccentColorOption.cyan) AccentColorOption accent
 });
 
 
@@ -266,10 +272,12 @@ class __$ThemePreferencesCopyWithImpl<$Res>
 
 /// Create a copy of ThemePreferences
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? mode = null,Object? accent = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? mode = null,Object? dayNight = null,Object? matchVehicle = null,Object? accent = null,}) {
   return _then(_ThemePreferences(
 mode: null == mode ? _self.mode : mode // ignore: cast_nullable_to_non_nullable
-as AppThemeMode,accent: null == accent ? _self.accent : accent // ignore: cast_nullable_to_non_nullable
+as AppThemeMode,dayNight: null == dayNight ? _self.dayNight : dayNight // ignore: cast_nullable_to_non_nullable
+as DayNightMode,matchVehicle: null == matchVehicle ? _self.matchVehicle : matchVehicle // ignore: cast_nullable_to_non_nullable
+as bool,accent: null == accent ? _self.accent : accent // ignore: cast_nullable_to_non_nullable
 as AccentColorOption,
   ));
 }
@@ -585,7 +593,7 @@ as List<String>?,
 mixin _$UiPreferences {
 
 /// Extra text scale on top of the OS setting, for distance viewing.
- double get textScale; bool get reduceMotion; bool get hapticFeedback;
+ double get textScale; bool get reduceMotion;@JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion) MotionLevel get motion;@JsonKey(unknownEnumValue: DisplayDensity.comfort) DisplayDensity get density; bool get fullScreen; bool get hapticFeedback;
 /// Create a copy of UiPreferences
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -598,16 +606,16 @@ $UiPreferencesCopyWith<UiPreferences> get copyWith => _$UiPreferencesCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiPreferences&&(identical(other.textScale, textScale) || other.textScale == textScale)&&(identical(other.reduceMotion, reduceMotion) || other.reduceMotion == reduceMotion)&&(identical(other.hapticFeedback, hapticFeedback) || other.hapticFeedback == hapticFeedback));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiPreferences&&(identical(other.textScale, textScale) || other.textScale == textScale)&&(identical(other.reduceMotion, reduceMotion) || other.reduceMotion == reduceMotion)&&(identical(other.motion, motion) || other.motion == motion)&&(identical(other.density, density) || other.density == density)&&(identical(other.fullScreen, fullScreen) || other.fullScreen == fullScreen)&&(identical(other.hapticFeedback, hapticFeedback) || other.hapticFeedback == hapticFeedback));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,textScale,reduceMotion,hapticFeedback);
+int get hashCode => Object.hash(runtimeType,textScale,reduceMotion,motion,density,fullScreen,hapticFeedback);
 
 @override
 String toString() {
-  return 'UiPreferences(textScale: $textScale, reduceMotion: $reduceMotion, hapticFeedback: $hapticFeedback)';
+  return 'UiPreferences(textScale: $textScale, reduceMotion: $reduceMotion, motion: $motion, density: $density, fullScreen: $fullScreen, hapticFeedback: $hapticFeedback)';
 }
 
 
@@ -618,7 +626,7 @@ abstract mixin class $UiPreferencesCopyWith<$Res>  {
   factory $UiPreferencesCopyWith(UiPreferences value, $Res Function(UiPreferences) _then) = _$UiPreferencesCopyWithImpl;
 @useResult
 $Res call({
- double textScale, bool reduceMotion, bool hapticFeedback
+ double textScale, bool reduceMotion,@JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion) MotionLevel motion,@JsonKey(unknownEnumValue: DisplayDensity.comfort) DisplayDensity density, bool fullScreen, bool hapticFeedback
 });
 
 
@@ -635,10 +643,13 @@ class _$UiPreferencesCopyWithImpl<$Res>
 
 /// Create a copy of UiPreferences
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? textScale = null,Object? reduceMotion = null,Object? hapticFeedback = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? textScale = null,Object? reduceMotion = null,Object? motion = null,Object? density = null,Object? fullScreen = null,Object? hapticFeedback = null,}) {
   return _then(_self.copyWith(
 textScale: null == textScale ? _self.textScale : textScale // ignore: cast_nullable_to_non_nullable
 as double,reduceMotion: null == reduceMotion ? _self.reduceMotion : reduceMotion // ignore: cast_nullable_to_non_nullable
+as bool,motion: null == motion ? _self.motion : motion // ignore: cast_nullable_to_non_nullable
+as MotionLevel,density: null == density ? _self.density : density // ignore: cast_nullable_to_non_nullable
+as DisplayDensity,fullScreen: null == fullScreen ? _self.fullScreen : fullScreen // ignore: cast_nullable_to_non_nullable
 as bool,hapticFeedback: null == hapticFeedback ? _self.hapticFeedback : hapticFeedback // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
@@ -725,10 +736,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( double textScale,  bool reduceMotion,  bool hapticFeedback)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( double textScale,  bool reduceMotion, @JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion)  MotionLevel motion, @JsonKey(unknownEnumValue: DisplayDensity.comfort)  DisplayDensity density,  bool fullScreen,  bool hapticFeedback)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _UiPreferences() when $default != null:
-return $default(_that.textScale,_that.reduceMotion,_that.hapticFeedback);case _:
+return $default(_that.textScale,_that.reduceMotion,_that.motion,_that.density,_that.fullScreen,_that.hapticFeedback);case _:
   return orElse();
 
 }
@@ -746,10 +757,10 @@ return $default(_that.textScale,_that.reduceMotion,_that.hapticFeedback);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( double textScale,  bool reduceMotion,  bool hapticFeedback)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( double textScale,  bool reduceMotion, @JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion)  MotionLevel motion, @JsonKey(unknownEnumValue: DisplayDensity.comfort)  DisplayDensity density,  bool fullScreen,  bool hapticFeedback)  $default,) {final _that = this;
 switch (_that) {
 case _UiPreferences():
-return $default(_that.textScale,_that.reduceMotion,_that.hapticFeedback);case _:
+return $default(_that.textScale,_that.reduceMotion,_that.motion,_that.density,_that.fullScreen,_that.hapticFeedback);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -766,10 +777,10 @@ return $default(_that.textScale,_that.reduceMotion,_that.hapticFeedback);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( double textScale,  bool reduceMotion,  bool hapticFeedback)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( double textScale,  bool reduceMotion, @JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion)  MotionLevel motion, @JsonKey(unknownEnumValue: DisplayDensity.comfort)  DisplayDensity density,  bool fullScreen,  bool hapticFeedback)?  $default,) {final _that = this;
 switch (_that) {
 case _UiPreferences() when $default != null:
-return $default(_that.textScale,_that.reduceMotion,_that.hapticFeedback);case _:
+return $default(_that.textScale,_that.reduceMotion,_that.motion,_that.density,_that.fullScreen,_that.hapticFeedback);case _:
   return null;
 
 }
@@ -780,13 +791,16 @@ return $default(_that.textScale,_that.reduceMotion,_that.hapticFeedback);case _:
 /// @nodoc
 @JsonSerializable()
 
-class _UiPreferences implements UiPreferences {
-  const _UiPreferences({this.textScale = 1.0, this.reduceMotion = false, this.hapticFeedback = true});
+class _UiPreferences extends UiPreferences {
+  const _UiPreferences({this.textScale = 1.0, this.reduceMotion = false, @JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion) this.motion = MotionLevel.full, @JsonKey(unknownEnumValue: DisplayDensity.comfort) this.density = DisplayDensity.comfort, this.fullScreen = true, this.hapticFeedback = true}): super._();
   factory _UiPreferences.fromJson(Map<String, dynamic> json) => _$UiPreferencesFromJson(json);
 
 /// Extra text scale on top of the OS setting, for distance viewing.
 @override@JsonKey() final  double textScale;
 @override@JsonKey() final  bool reduceMotion;
+@override@JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion) final  MotionLevel motion;
+@override@JsonKey(unknownEnumValue: DisplayDensity.comfort) final  DisplayDensity density;
+@override@JsonKey() final  bool fullScreen;
 @override@JsonKey() final  bool hapticFeedback;
 
 /// Create a copy of UiPreferences
@@ -802,16 +816,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiPreferences&&(identical(other.textScale, textScale) || other.textScale == textScale)&&(identical(other.reduceMotion, reduceMotion) || other.reduceMotion == reduceMotion)&&(identical(other.hapticFeedback, hapticFeedback) || other.hapticFeedback == hapticFeedback));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiPreferences&&(identical(other.textScale, textScale) || other.textScale == textScale)&&(identical(other.reduceMotion, reduceMotion) || other.reduceMotion == reduceMotion)&&(identical(other.motion, motion) || other.motion == motion)&&(identical(other.density, density) || other.density == density)&&(identical(other.fullScreen, fullScreen) || other.fullScreen == fullScreen)&&(identical(other.hapticFeedback, hapticFeedback) || other.hapticFeedback == hapticFeedback));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,textScale,reduceMotion,hapticFeedback);
+int get hashCode => Object.hash(runtimeType,textScale,reduceMotion,motion,density,fullScreen,hapticFeedback);
 
 @override
 String toString() {
-  return 'UiPreferences(textScale: $textScale, reduceMotion: $reduceMotion, hapticFeedback: $hapticFeedback)';
+  return 'UiPreferences(textScale: $textScale, reduceMotion: $reduceMotion, motion: $motion, density: $density, fullScreen: $fullScreen, hapticFeedback: $hapticFeedback)';
 }
 
 
@@ -822,7 +836,7 @@ abstract mixin class _$UiPreferencesCopyWith<$Res> implements $UiPreferencesCopy
   factory _$UiPreferencesCopyWith(_UiPreferences value, $Res Function(_UiPreferences) _then) = __$UiPreferencesCopyWithImpl;
 @override @useResult
 $Res call({
- double textScale, bool reduceMotion, bool hapticFeedback
+ double textScale, bool reduceMotion,@JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion) MotionLevel motion,@JsonKey(unknownEnumValue: DisplayDensity.comfort) DisplayDensity density, bool fullScreen, bool hapticFeedback
 });
 
 
@@ -839,10 +853,13 @@ class __$UiPreferencesCopyWithImpl<$Res>
 
 /// Create a copy of UiPreferences
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? textScale = null,Object? reduceMotion = null,Object? hapticFeedback = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? textScale = null,Object? reduceMotion = null,Object? motion = null,Object? density = null,Object? fullScreen = null,Object? hapticFeedback = null,}) {
   return _then(_UiPreferences(
 textScale: null == textScale ? _self.textScale : textScale // ignore: cast_nullable_to_non_nullable
 as double,reduceMotion: null == reduceMotion ? _self.reduceMotion : reduceMotion // ignore: cast_nullable_to_non_nullable
+as bool,motion: null == motion ? _self.motion : motion // ignore: cast_nullable_to_non_nullable
+as MotionLevel,density: null == density ? _self.density : density // ignore: cast_nullable_to_non_nullable
+as DisplayDensity,fullScreen: null == fullScreen ? _self.fullScreen : fullScreen // ignore: cast_nullable_to_non_nullable
 as bool,hapticFeedback: null == hapticFeedback ? _self.hapticFeedback : hapticFeedback // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
@@ -1136,7 +1153,7 @@ as List<String>,
 /// @nodoc
 mixin _$GeneralSettings {
 
-@JsonKey(unknownEnumValue: UnitSystem.metric) UnitSystem get units; bool get keepScreenOn; int get screenSaverTimeoutSeconds;/// BCP-47 tag, `null` follows the system locale.
+@JsonKey(unknownEnumValue: UnitSystem.metric) UnitSystem get units; bool get keepScreenOn; int get screenSaverTimeoutSeconds;@JsonKey(unknownEnumValue: SpeedSource.auto) SpeedSource get speedSource;/// BCP-47 tag, `null` follows the system locale.
  String? get localeTag;
 /// Create a copy of GeneralSettings
 /// with the given fields replaced by the non-null parameter values.
@@ -1150,16 +1167,16 @@ $GeneralSettingsCopyWith<GeneralSettings> get copyWith => _$GeneralSettingsCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GeneralSettings&&(identical(other.units, units) || other.units == units)&&(identical(other.keepScreenOn, keepScreenOn) || other.keepScreenOn == keepScreenOn)&&(identical(other.screenSaverTimeoutSeconds, screenSaverTimeoutSeconds) || other.screenSaverTimeoutSeconds == screenSaverTimeoutSeconds)&&(identical(other.localeTag, localeTag) || other.localeTag == localeTag));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GeneralSettings&&(identical(other.units, units) || other.units == units)&&(identical(other.keepScreenOn, keepScreenOn) || other.keepScreenOn == keepScreenOn)&&(identical(other.screenSaverTimeoutSeconds, screenSaverTimeoutSeconds) || other.screenSaverTimeoutSeconds == screenSaverTimeoutSeconds)&&(identical(other.speedSource, speedSource) || other.speedSource == speedSource)&&(identical(other.localeTag, localeTag) || other.localeTag == localeTag));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,units,keepScreenOn,screenSaverTimeoutSeconds,localeTag);
+int get hashCode => Object.hash(runtimeType,units,keepScreenOn,screenSaverTimeoutSeconds,speedSource,localeTag);
 
 @override
 String toString() {
-  return 'GeneralSettings(units: $units, keepScreenOn: $keepScreenOn, screenSaverTimeoutSeconds: $screenSaverTimeoutSeconds, localeTag: $localeTag)';
+  return 'GeneralSettings(units: $units, keepScreenOn: $keepScreenOn, screenSaverTimeoutSeconds: $screenSaverTimeoutSeconds, speedSource: $speedSource, localeTag: $localeTag)';
 }
 
 
@@ -1170,7 +1187,7 @@ abstract mixin class $GeneralSettingsCopyWith<$Res>  {
   factory $GeneralSettingsCopyWith(GeneralSettings value, $Res Function(GeneralSettings) _then) = _$GeneralSettingsCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(unknownEnumValue: UnitSystem.metric) UnitSystem units, bool keepScreenOn, int screenSaverTimeoutSeconds, String? localeTag
+@JsonKey(unknownEnumValue: UnitSystem.metric) UnitSystem units, bool keepScreenOn, int screenSaverTimeoutSeconds,@JsonKey(unknownEnumValue: SpeedSource.auto) SpeedSource speedSource, String? localeTag
 });
 
 
@@ -1187,12 +1204,13 @@ class _$GeneralSettingsCopyWithImpl<$Res>
 
 /// Create a copy of GeneralSettings
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? units = null,Object? keepScreenOn = null,Object? screenSaverTimeoutSeconds = null,Object? localeTag = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? units = null,Object? keepScreenOn = null,Object? screenSaverTimeoutSeconds = null,Object? speedSource = null,Object? localeTag = freezed,}) {
   return _then(_self.copyWith(
 units: null == units ? _self.units : units // ignore: cast_nullable_to_non_nullable
 as UnitSystem,keepScreenOn: null == keepScreenOn ? _self.keepScreenOn : keepScreenOn // ignore: cast_nullable_to_non_nullable
 as bool,screenSaverTimeoutSeconds: null == screenSaverTimeoutSeconds ? _self.screenSaverTimeoutSeconds : screenSaverTimeoutSeconds // ignore: cast_nullable_to_non_nullable
-as int,localeTag: freezed == localeTag ? _self.localeTag : localeTag // ignore: cast_nullable_to_non_nullable
+as int,speedSource: null == speedSource ? _self.speedSource : speedSource // ignore: cast_nullable_to_non_nullable
+as SpeedSource,localeTag: freezed == localeTag ? _self.localeTag : localeTag // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -1278,10 +1296,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: UnitSystem.metric)  UnitSystem units,  bool keepScreenOn,  int screenSaverTimeoutSeconds,  String? localeTag)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: UnitSystem.metric)  UnitSystem units,  bool keepScreenOn,  int screenSaverTimeoutSeconds, @JsonKey(unknownEnumValue: SpeedSource.auto)  SpeedSource speedSource,  String? localeTag)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _GeneralSettings() when $default != null:
-return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_that.localeTag);case _:
+return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_that.speedSource,_that.localeTag);case _:
   return orElse();
 
 }
@@ -1299,10 +1317,10 @@ return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: UnitSystem.metric)  UnitSystem units,  bool keepScreenOn,  int screenSaverTimeoutSeconds,  String? localeTag)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: UnitSystem.metric)  UnitSystem units,  bool keepScreenOn,  int screenSaverTimeoutSeconds, @JsonKey(unknownEnumValue: SpeedSource.auto)  SpeedSource speedSource,  String? localeTag)  $default,) {final _that = this;
 switch (_that) {
 case _GeneralSettings():
-return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_that.localeTag);case _:
+return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_that.speedSource,_that.localeTag);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1319,10 +1337,10 @@ return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: UnitSystem.metric)  UnitSystem units,  bool keepScreenOn,  int screenSaverTimeoutSeconds,  String? localeTag)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: UnitSystem.metric)  UnitSystem units,  bool keepScreenOn,  int screenSaverTimeoutSeconds, @JsonKey(unknownEnumValue: SpeedSource.auto)  SpeedSource speedSource,  String? localeTag)?  $default,) {final _that = this;
 switch (_that) {
 case _GeneralSettings() when $default != null:
-return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_that.localeTag);case _:
+return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_that.speedSource,_that.localeTag);case _:
   return null;
 
 }
@@ -1334,12 +1352,13 @@ return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_
 @JsonSerializable()
 
 class _GeneralSettings implements GeneralSettings {
-  const _GeneralSettings({@JsonKey(unknownEnumValue: UnitSystem.metric) this.units = UnitSystem.metric, this.keepScreenOn = true, this.screenSaverTimeoutSeconds = 300, this.localeTag});
+  const _GeneralSettings({@JsonKey(unknownEnumValue: UnitSystem.metric) this.units = UnitSystem.metric, this.keepScreenOn = true, this.screenSaverTimeoutSeconds = 300, @JsonKey(unknownEnumValue: SpeedSource.auto) this.speedSource = SpeedSource.auto, this.localeTag});
   factory _GeneralSettings.fromJson(Map<String, dynamic> json) => _$GeneralSettingsFromJson(json);
 
 @override@JsonKey(unknownEnumValue: UnitSystem.metric) final  UnitSystem units;
 @override@JsonKey() final  bool keepScreenOn;
 @override@JsonKey() final  int screenSaverTimeoutSeconds;
+@override@JsonKey(unknownEnumValue: SpeedSource.auto) final  SpeedSource speedSource;
 /// BCP-47 tag, `null` follows the system locale.
 @override final  String? localeTag;
 
@@ -1356,16 +1375,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _GeneralSettings&&(identical(other.units, units) || other.units == units)&&(identical(other.keepScreenOn, keepScreenOn) || other.keepScreenOn == keepScreenOn)&&(identical(other.screenSaverTimeoutSeconds, screenSaverTimeoutSeconds) || other.screenSaverTimeoutSeconds == screenSaverTimeoutSeconds)&&(identical(other.localeTag, localeTag) || other.localeTag == localeTag));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _GeneralSettings&&(identical(other.units, units) || other.units == units)&&(identical(other.keepScreenOn, keepScreenOn) || other.keepScreenOn == keepScreenOn)&&(identical(other.screenSaverTimeoutSeconds, screenSaverTimeoutSeconds) || other.screenSaverTimeoutSeconds == screenSaverTimeoutSeconds)&&(identical(other.speedSource, speedSource) || other.speedSource == speedSource)&&(identical(other.localeTag, localeTag) || other.localeTag == localeTag));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,units,keepScreenOn,screenSaverTimeoutSeconds,localeTag);
+int get hashCode => Object.hash(runtimeType,units,keepScreenOn,screenSaverTimeoutSeconds,speedSource,localeTag);
 
 @override
 String toString() {
-  return 'GeneralSettings(units: $units, keepScreenOn: $keepScreenOn, screenSaverTimeoutSeconds: $screenSaverTimeoutSeconds, localeTag: $localeTag)';
+  return 'GeneralSettings(units: $units, keepScreenOn: $keepScreenOn, screenSaverTimeoutSeconds: $screenSaverTimeoutSeconds, speedSource: $speedSource, localeTag: $localeTag)';
 }
 
 
@@ -1376,7 +1395,7 @@ abstract mixin class _$GeneralSettingsCopyWith<$Res> implements $GeneralSettings
   factory _$GeneralSettingsCopyWith(_GeneralSettings value, $Res Function(_GeneralSettings) _then) = __$GeneralSettingsCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(unknownEnumValue: UnitSystem.metric) UnitSystem units, bool keepScreenOn, int screenSaverTimeoutSeconds, String? localeTag
+@JsonKey(unknownEnumValue: UnitSystem.metric) UnitSystem units, bool keepScreenOn, int screenSaverTimeoutSeconds,@JsonKey(unknownEnumValue: SpeedSource.auto) SpeedSource speedSource, String? localeTag
 });
 
 
@@ -1393,12 +1412,13 @@ class __$GeneralSettingsCopyWithImpl<$Res>
 
 /// Create a copy of GeneralSettings
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? units = null,Object? keepScreenOn = null,Object? screenSaverTimeoutSeconds = null,Object? localeTag = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? units = null,Object? keepScreenOn = null,Object? screenSaverTimeoutSeconds = null,Object? speedSource = null,Object? localeTag = freezed,}) {
   return _then(_GeneralSettings(
 units: null == units ? _self.units : units // ignore: cast_nullable_to_non_nullable
 as UnitSystem,keepScreenOn: null == keepScreenOn ? _self.keepScreenOn : keepScreenOn // ignore: cast_nullable_to_non_nullable
 as bool,screenSaverTimeoutSeconds: null == screenSaverTimeoutSeconds ? _self.screenSaverTimeoutSeconds : screenSaverTimeoutSeconds // ignore: cast_nullable_to_non_nullable
-as int,localeTag: freezed == localeTag ? _self.localeTag : localeTag // ignore: cast_nullable_to_non_nullable
+as int,speedSource: null == speedSource ? _self.speedSource : speedSource // ignore: cast_nullable_to_non_nullable
+as SpeedSource,localeTag: freezed == localeTag ? _self.localeTag : localeTag // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

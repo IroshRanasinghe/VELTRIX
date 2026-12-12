@@ -10,7 +10,7 @@ enum AppThemeMode {
   /// Neutral graphite night theme.
   dark('Graphite'),
 
-  /// Day theme.
+  /// Day theme. Chosen by the day/night setting, no longer a stored night style.
   light('Daylight');
 
   const AppThemeMode(this.label);
@@ -34,4 +34,42 @@ enum AccentColorOption {
   const AccentColorOption(this.label, this.argb);
   final String label;
   final int argb;
+}
+
+/// When the app shows its day theme instead of the night style.
+enum DayNightMode {
+  auto('Auto'),
+  followCar('Follow car'),
+  alwaysDay('Always day'),
+  alwaysNight('Always night');
+
+  const DayNightMode(this.label);
+  final String label;
+}
+
+enum MotionLevel {
+  full('Full'),
+  reduced('Reduced'),
+  off('Off');
+
+  const MotionLevel(this.label);
+  final String label;
+}
+
+enum DisplayDensity {
+  comfort('Comfort'),
+  compact('Compact');
+
+  const DisplayDensity(this.label);
+  final String label;
+}
+
+/// Where the moving/speed decision reads its speed from.
+enum SpeedSource {
+  auto('Auto'),
+  gps('GPS'),
+  carComputer('Car computer');
+
+  const SpeedSource(this.label);
+  final String label;
 }

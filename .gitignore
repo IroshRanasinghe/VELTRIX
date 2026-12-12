@@ -54,3 +54,6 @@ key.properties
 # Brainstorm mockups
 .superpowers/
 /.claude/
+
+# Supplied car renders: development only, never bundled or committed
+assets/cars/

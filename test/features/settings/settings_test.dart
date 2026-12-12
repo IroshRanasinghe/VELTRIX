@@ -50,8 +50,36 @@ void main() {
       expect(dataSource.read(), const AppSettings());
     });
 
+    test('migrates stored light mode to always day', () {
+      final p = ThemePreferences.fromJson({'mode': 'light', 'accent': 'cyan'});
+      expect(p.dayNight, DayNightMode.alwaysDay);
+      expect(p.mode, AppThemeMode.automotive);
+    });
+
+    test('keeps explicit dayNight over legacy light mode', () {
+      final p = ThemePreferences.fromJson({'mode': 'light', 'dayNight': 'auto'});
+      expect(p.dayNight, DayNightMode.auto);
+    });
+
+    test('migrates reduceMotion to reduced', () {
+      expect(UiPreferences.fromJson({'reduceMotion': true}).motion, MotionLevel.reduced);
+      expect(const UiPreferences(motion: MotionLevel.off).reducesMotion, isTrue);
+      expect(const UiPreferences().reducesMotion, isFalse);
+    });
+
+    test('unknown new enum values fall back', () {
+      expect(GeneralSettings.fromJson({'speedSource': 'warp'}).speedSource, SpeedSource.auto);
+      expect(
+        UiPreferences.fromJson({'motion': 'x', 'density': 'y'}).density,
+        DisplayDensity.comfort,
+      );
+    });
+
     test('persists every preference group', () async {
-      const theme = ThemePreferences(mode: AppThemeMode.light, accent: AccentColorOption.amber);
+      const theme = ThemePreferences(
+        dayNight: DayNightMode.alwaysDay,
+        accent: AccentColorOption.amber,
+      );
       const dashboard = DashboardPreferences(
         use24HourClock: false,
         layout: [
@@ -84,7 +112,7 @@ void main() {
     });
 
     test('clear restores defaults', () async {
-      await dataSource.writeTheme(const ThemePreferences(mode: AppThemeMode.light));
+      await dataSource.writeTheme(const ThemePreferences(dayNight: DayNightMode.alwaysDay));
       await dataSource.clear();
       expect(dataSource.read(), const AppSettings());
     });
@@ -150,10 +178,10 @@ void main() {
     blocTest<ThemeCubit, ThemePreferences>(
       'setMode emits and persists',
       build: () => ThemeCubit(repository),
-      act: (cubit) => cubit.setMode(AppThemeMode.light),
-      expect: () => [const ThemePreferences(mode: AppThemeMode.light)],
+      act: (cubit) => cubit.setDayNight(DayNightMode.alwaysDay),
+      expect: () => [const ThemePreferences(dayNight: DayNightMode.alwaysDay)],
       verify: (_) => verify(
-        () => repository.saveTheme(const ThemePreferences(mode: AppThemeMode.light)),
+        () => repository.saveTheme(const ThemePreferences(dayNight: DayNightMode.alwaysDay)),
       ).called(1),
     );
 
@@ -185,9 +213,9 @@ void main() {
         () => repository.saveTheme(any()),
       ).thenAnswer((_) async => const Failed(StorageFailure()));
       final cubit = ThemeCubit(repository);
-      final result = await cubit.setMode(AppThemeMode.light);
+      final result = await cubit.setDayNight(DayNightMode.alwaysDay);
       expect(result.isSuccess, isFalse);
-      expect(cubit.state.mode, AppThemeMode.light);
+      expect(cubit.state.dayNight, DayNightMode.alwaysDay);
     });
   });
 }

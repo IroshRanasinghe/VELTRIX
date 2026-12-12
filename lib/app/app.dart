@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../core/constants/app_constants.dart';
 import '../features/settings/domain/entities/app_settings.dart';
 import '../features/settings/presentation/bloc/theme_cubit.dart';
+import '../shared/models/theme_options.dart';
 import 'lifecycle/app_lifecycle_observer.dart';
 import 'theme/app_theme.dart';
 import 'theme/app_tokens.dart';
@@ -41,7 +42,11 @@ class _VeltrixAppState extends State<VeltrixApp> {
       builder: (context, prefs) => MaterialApp.router(
         title: AppConstants.appName,
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.build(mode: prefs.mode, accent: prefs.accent),
+        theme: AppTheme.build(
+          // Interim until the day/night cubit decides: only Always day is resolved here.
+          mode: prefs.dayNight == DayNightMode.alwaysDay ? AppThemeMode.light : prefs.mode,
+          accent: prefs.accent,
+        ),
         themeAnimationDuration: AppDurations.medium,
         routerConfig: widget.router,
       ),

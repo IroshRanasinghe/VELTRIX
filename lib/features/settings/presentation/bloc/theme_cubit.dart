@@ -21,6 +21,9 @@ class ThemeCubit extends Cubit<ThemePreferences> {
 
   Future<Result<void>> setMode(AppThemeMode mode) => _update(state.copyWith(mode: mode));
 
+  Future<Result<void>> setDayNight(DayNightMode dayNight) =>
+      _update(state.copyWith(dayNight: dayNight));
+
   Future<Result<void>> setAccent(AccentColorOption accent) =>
       _update(state.copyWith(accent: accent));
 
