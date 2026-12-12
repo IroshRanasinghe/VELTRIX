@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:injectable/injectable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -17,6 +19,13 @@ abstract class RegisterModule {
   @preResolve
   Future<SharedPreferencesWithCache> get sharedPreferences =>
       SharedPreferencesWithCache.create(cacheOptions: const SharedPreferencesWithCacheOptions());
+
+  @lazySingleton
+  ImagePicker get imagePicker => ImagePicker();
+
+  /// Bundled assets (the vehicle catalogue). Swappable in tests.
+  @lazySingleton
+  AssetBundle get assetBundle => rootBundle;
 
   @lazySingleton
   FlutterSecureStorage get flutterSecureStorage => const FlutterSecureStorage();

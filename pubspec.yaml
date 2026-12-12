@@ -49,6 +49,8 @@ dependencies:
   logger: ^2.8.0
   geolocator: ^14.1.2
   battery_plus: ^7.1.2
+  image_picker: ^1.2.4
+  path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:
@@ -80,6 +82,8 @@ flutter:
     - assets/images/
     - assets/icons/
     - assets/wallpapers/
+    - assets/cars/
+    - assets/vehicles/
     # SIL Open Font License of the bundled display font (shown in About).
     - assets/fonts/OFL.txt
 

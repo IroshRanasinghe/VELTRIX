@@ -11,6 +11,10 @@ abstract final class StorageKeys {
   static const generalSettings = 'settings.general.v1';
   static const mediaPreferences = 'settings.media.v1';
 
+  /// The Garage's saved vehicle. Not in [preferenceKeys]: a settings reset
+  /// keeps it, and the Garage has its own Reset.
+  static const vehicleProfile = 'settings.vehicle.v1';
+
   static const preferenceKeys = {
     themePreferences,
     dashboardPreferences,

@@ -30,9 +30,9 @@ enum FeatureDestination {
   ),
   vehicle(
     '/vehicle',
-    'Vehicle',
+    'My Vehicle',
     Icons.directions_car_filled_rounded,
-    'Vehicle status and diagnostics',
+    'Choose your vehicle and its colour',
   ),
   apps('/apps', 'Apps', Icons.apps_rounded, 'Installed and favorite applications'),
   customization(

@@ -1,0 +1,345 @@
+{
+  "version": 2,
+  "notes": "VELTRIX vehicle catalogue, matching the approved garage-v3 mockup: four models, each with a side image ('image.base') and a paint mask ('image.paint') that the chosen colour is blended through. Paint names and colours are the mockup's; the preview colour is approximate (paintsVerified false). The car images are for development only and must not ship in a release build (CLAUDE.md).",
+  "makes": [
+    {
+      "id": "toyota",
+      "name": "Toyota",
+      "models": [
+        {
+          "id": "aqua",
+          "name": "Aqua",
+          "image": {
+            "base": "assets/cars/toyota_aqua_base.png",
+            "paint": "assets/cars/toyota_aqua_paint.png"
+          },
+          "generations": [
+            {
+              "id": "aqua-1",
+              "label": "1st generation",
+              "yearFrom": 2011,
+              "yearTo": 2014,
+              "bodyStyle": "hatchback",
+              "paints": [
+                {
+                  "id": "super-white-ii",
+                  "name": "Super White II",
+                  "argb": "#F3F4F1"
+                },
+                {
+                  "id": "white-pearl-crystal-shine",
+                  "name": "White Pearl Crystal Shine",
+                  "argb": "#ECEBE3"
+                },
+                {
+                  "id": "silver-metallic",
+                  "name": "Silver Metallic",
+                  "argb": "#C2C7CD"
+                },
+                {
+                  "id": "gray-metallic",
+                  "name": "Gray Metallic",
+                  "argb": "#80858C"
+                },
+                {
+                  "id": "black-mica",
+                  "name": "Black Mica",
+                  "argb": "#202125"
+                },
+                {
+                  "id": "super-red-v",
+                  "name": "Super Red V",
+                  "argb": "#C8151E"
+                },
+                {
+                  "id": "orange-metallic",
+                  "name": "Orange Metallic",
+                  "argb": "#E0661C"
+                },
+                {
+                  "id": "yellow",
+                  "name": "Yellow",
+                  "argb": "#F1C824"
+                },
+                {
+                  "id": "blue-metallic",
+                  "name": "Blue Metallic",
+                  "argb": "#1F4FB8"
+                },
+                {
+                  "id": "light-blue-metallic",
+                  "name": "Light Blue Metallic",
+                  "argb": "#79A9CF"
+                },
+                {
+                  "id": "lime-green",
+                  "name": "Lime Green",
+                  "argb": "#9CC43A"
+                }
+              ],
+              "variants": [
+                {
+                  "id": "hybrid",
+                  "name": "1.5 Hybrid"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "raize",
+          "name": "Raize",
+          "image": {
+            "base": "assets/cars/toyota_raize_side.png",
+            "paint": "assets/cars/toyota_raize_paint.png"
+          },
+          "generations": [
+            {
+              "id": "raize-1",
+              "label": "1st generation",
+              "yearFrom": 2019,
+              "bodyStyle": "compactSuv",
+              "paints": [
+                {
+                  "id": "white-black-roof",
+                  "name": "White / Black Roof",
+                  "argb": "#F2F3F1"
+                },
+                {
+                  "id": "silver-metallic",
+                  "name": "Silver Metallic",
+                  "argb": "#BCC2C8"
+                },
+                {
+                  "id": "black-mica-metallic",
+                  "name": "Black Mica Metallic",
+                  "argb": "#202226"
+                },
+                {
+                  "id": "fiery-red",
+                  "name": "Fiery Red",
+                  "argb": "#C0242B"
+                },
+                {
+                  "id": "turquoise-blue",
+                  "name": "Turquoise Blue",
+                  "argb": "#2E8F9C"
+                },
+                {
+                  "id": "mustard-yellow",
+                  "name": "Mustard Yellow",
+                  "argb": "#D9A72A"
+                },
+                {
+                  "id": "laser-blue",
+                  "name": "Laser Blue",
+                  "argb": "#2B5DB8"
+                },
+                {
+                  "id": "natural-beige",
+                  "name": "Natural Beige",
+                  "argb": "#C9B79A"
+                },
+                {
+                  "id": "grey-metallic",
+                  "name": "Grey Metallic",
+                  "argb": "#73787F"
+                },
+                {
+                  "id": "orange",
+                  "name": "Orange",
+                  "argb": "#E17327"
+                },
+                {
+                  "id": "dark-green",
+                  "name": "Dark Green",
+                  "argb": "#3E5240"
+                }
+              ],
+              "variants": [
+                {
+                  "id": "1.0-turbo",
+                  "name": "1.0 Turbo"
+                },
+                {
+                  "id": "1.0-turbo-4wd",
+                  "name": "1.0 Turbo · 4WD"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "vitz-hybrid",
+          "name": "Vitz Hybrid",
+          "image": {
+            "base": "assets/cars/toyota_vitz_side_view.png",
+            "paint": "assets/cars/toyota_vitz_paint.png"
+          },
+          "generations": [
+            {
+              "id": "vitz-3",
+              "label": "3rd generation",
+              "yearFrom": 2014,
+              "yearTo": 2019,
+              "bodyStyle": "hatchback",
+              "paints": [
+                {
+                  "id": "super-white-ii",
+                  "name": "Super White II",
+                  "argb": "#F3F4F1"
+                },
+                {
+                  "id": "white-pearl-crystal-shine",
+                  "name": "White Pearl Crystal Shine",
+                  "argb": "#ECEBE3"
+                },
+                {
+                  "id": "silver-metallic",
+                  "name": "Silver Metallic",
+                  "argb": "#C0C6CC"
+                },
+                {
+                  "id": "gray-metallic",
+                  "name": "Gray Metallic",
+                  "argb": "#7E838A"
+                },
+                {
+                  "id": "black",
+                  "name": "Black",
+                  "argb": "#1D1E21"
+                },
+                {
+                  "id": "red-mica-metallic",
+                  "name": "Red Mica Metallic",
+                  "argb": "#9E1520"
+                },
+                {
+                  "id": "orange-metallic",
+                  "name": "Orange Metallic",
+                  "argb": "#E06A22"
+                },
+                {
+                  "id": "citrus-mica",
+                  "name": "Citrus Mica",
+                  "argb": "#E2C226"
+                },
+                {
+                  "id": "blue-mica",
+                  "name": "Blue Mica",
+                  "argb": "#2453A6"
+                },
+                {
+                  "id": "light-blue",
+                  "name": "Light Blue",
+                  "argb": "#8DB8D8"
+                },
+                {
+                  "id": "pink-metallic",
+                  "name": "Pink Metallic",
+                  "argb": "#D9849B"
+                }
+              ],
+              "variants": [
+                {
+                  "id": "hybrid",
+                  "name": "1.5 Hybrid"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "honda",
+      "name": "Honda",
+      "models": [
+        {
+          "id": "vezel-hybrid",
+          "name": "Vezel Hybrid",
+          "image": {
+            "base": "assets/cars/honda_vezel_hybrid_side.png",
+            "paint": "assets/cars/honda_vezel_paint.png"
+          },
+          "generations": [
+            {
+              "id": "vezel-1",
+              "label": "1st generation",
+              "yearFrom": 2014,
+              "yearTo": 2021,
+              "bodyStyle": "compactSuv",
+              "paints": [
+                {
+                  "id": "white-orchid-pearl",
+                  "name": "White Orchid Pearl",
+                  "argb": "#F2F2EE"
+                },
+                {
+                  "id": "lunar-silver-metallic",
+                  "name": "Lunar Silver Metallic",
+                  "argb": "#BDC3C9"
+                },
+                {
+                  "id": "modern-steel-metallic",
+                  "name": "Modern Steel Metallic",
+                  "argb": "#5B6068"
+                },
+                {
+                  "id": "crystal-black-pearl",
+                  "name": "Crystal Black Pearl",
+                  "argb": "#1E1F23"
+                },
+                {
+                  "id": "milano-red",
+                  "name": "Milano Red",
+                  "argb": "#B71B24"
+                },
+                {
+                  "id": "ruse-black-metallic",
+                  "name": "Ruse Black Metallic",
+                  "argb": "#3A3532"
+                },
+                {
+                  "id": "misty-green-pearl",
+                  "name": "Misty Green Pearl",
+                  "argb": "#7C8C78"
+                },
+                {
+                  "id": "morpho-blue-pearl",
+                  "name": "Morpho Blue Pearl",
+                  "argb": "#24508F"
+                },
+                {
+                  "id": "passion-red-pearl",
+                  "name": "Passion Red Pearl",
+                  "argb": "#A3141F"
+                },
+                {
+                  "id": "orange-pearl",
+                  "name": "Orange Pearl",
+                  "argb": "#D9661F"
+                },
+                {
+                  "id": "golden-brown",
+                  "name": "Golden Brown",
+                  "argb": "#7A5A3A"
+                }
+              ],
+              "variants": [
+                {
+                  "id": "hybrid",
+                  "name": "1.5 Hybrid"
+                },
+                {
+                  "id": "hybrid-4wd",
+                  "name": "1.5 Hybrid · 4WD"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

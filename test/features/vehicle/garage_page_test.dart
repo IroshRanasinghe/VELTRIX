@@ -1,0 +1,255 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:veltrix/app/router/app_routes.dart';
+import 'package:veltrix/core/di/injection.dart';
+import 'package:veltrix/core/responsive/screen_info.dart';
+import 'package:veltrix/core/utils/result.dart';
+import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
+import 'package:veltrix/features/vehicle/domain/entities/vehicle_catalogue.dart';
+import 'package:veltrix/features/vehicle/domain/entities/vehicle_profile.dart';
+import 'package:veltrix/features/vehicle/presentation/layout/garage_layout.dart';
+import 'package:veltrix/features/vehicle/presentation/widgets/garage_sections.dart';
+import 'package:veltrix/shared/models/theme_options.dart';
+
+import '../../helpers/pump_app.dart';
+import '../../helpers/screens.dart';
+import '../../helpers/vehicle_fakes.dart';
+
+const _saved = VehicleProfile(
+  makeId: 'honda',
+  modelId: 'vezel-hybrid',
+  year: 2019,
+  variantId: 'hybrid',
+  paintId: 'morpho-blue-pearl',
+);
+
+void main() {
+  tearDown(getIt.reset);
+
+  group('layouts', () {
+    test('each screen class gets its own composition', () {
+      GarageLayout of(double w, double h) => GarageLayout.of(ScreenInfo(size: Size(w, h)));
+      expect(of(1920, 720), GarageLayout.wide);
+      expect(of(1280, 720), GarageLayout.wide);
+      expect(of(1024, 768), GarageLayout.wide);
+      expect(of(1280, 480), GarageLayout.compactLandscape);
+      expect(of(800, 480), GarageLayout.compactLandscape);
+      expect(of(844, 390), GarageLayout.compactLandscape);
+      expect(of(820, 1180), GarageLayout.tablet);
+      expect(of(390, 844), GarageLayout.phone);
+      expect(of(1920, 1080), GarageLayout.desktop);
+      expect(of(2560, 1440), GarageLayout.desktop);
+    });
+  });
+
+  group('fits every screen', () {
+    for (final MapEntry(key: name, value: size) in mediaScreens.entries) {
+      testWidgets('empty garage on $name', (tester) async {
+        setMediaScreen(tester, size);
+        await TestApp().pump(tester, initialLocation: FeatureDestination.vehicle.path);
+        expect(tester.takeException(), isNull);
+        expect(find.text('Choose your vehicle'), findsWidgets);
+        expect(find.text('Nothing saved'), findsOneWidget);
+        expect(find.text('Save vehicle'), findsOneWidget);
+      });
+
+      testWidgets('saved vehicle on $name', (tester) async {
+        setMediaScreen(tester, size);
+        await TestApp(
+          vehicleProfiles: FakeVehicleProfileRepository(_saved),
+        ).pump(tester, initialLocation: FeatureDestination.vehicle.path);
+        expect(tester.takeException(), isNull);
+        // The paint name is the headline, as in garage-v3.
+        expect(find.text('Morpho Blue Pearl'), findsWidgets);
+        expect(find.textContaining('Honda Vezel'), findsWidgets);
+        expect(find.text('Shown on dashboard'), findsOneWidget);
+        expect(find.text('Save vehicle'), findsOneWidget);
+        expect(find.byType(GarageStage), findsOneWidget);
+      });
+    }
+  });
+
+  testWidgets('wide head units show the rail, stage and picker side by side', (tester) async {
+    setMediaScreen(tester, const Size(1440, 720));
+    await TestApp(
+      vehicleProfiles: FakeVehicleProfileRepository(_saved),
+    ).pump(tester, initialLocation: FeatureDestination.vehicle.path);
+    expect(find.text('CAR MODEL'), findsOneWidget);
+    expect(find.text('PAINT · 12'), findsOneWidget);
+    expect(find.text('Gloss'), findsOneWidget);
+    expect(find.text('Metallic'), findsOneWidget);
+    expect(find.text('Matte'), findsOneWidget);
+    expect(find.bySemanticsLabel('Custom colour, pick any colour'), findsOneWidget);
+    expect(find.textContaining('not an exact factory paint match'), findsOneWidget);
+    final stage = tester.getRect(find.byType(GarageStage));
+    final picker = tester.getRect(find.text('CAR MODEL'));
+    expect(picker.left, greaterThan(stage.right - 1), reason: 'picker on the right');
+    expect(find.byType(BackButton), findsNothing, reason: 'the rail navigates');
+  });
+
+  testWidgets('light theme renders the garage', (tester) async {
+    setMediaScreen(tester, const Size(1280, 720));
+    await TestApp(
+      stored: const AppSettings(theme: ThemePreferences(mode: AppThemeMode.light)),
+      vehicleProfiles: FakeVehicleProfileRepository(_saved),
+    ).pump(tester, initialLocation: FeatureDestination.vehicle.path);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Morpho Blue Pearl'), findsWidgets);
+  });
+
+  testWidgets('choose, colour and save a vehicle; Home then shows it', (tester) async {
+    setMediaScreen(tester, const Size(1280, 720));
+    final app = TestApp();
+    final router = await app.pump(tester, initialLocation: AppRoutes.home);
+    expect(find.text('Not set up'), findsOneWidget);
+    await tester.tap(find.text('Not set up'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, FeatureDestination.vehicle.path);
+
+    await tester.tap(find.bySemanticsLabel(RegExp('^Car model: none')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'aqua');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Toyota Aqua'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('2013'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Toyota Aqua'), findsWidgets);
+    expect(find.text('Not saved yet'), findsOneWidget);
+
+    await tester.ensureVisible(find.bySemanticsLabel('Super Red V'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Super Red V'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Metallic'));
+    await tester.pumpAndSettle();
+    expect(find.text('Super Red V'), findsWidgets);
+    await tester.tap(find.text('Save vehicle'));
+    await tester.pumpAndSettle();
+    expect(
+      app.vehicleProfileRepository.saves.single,
+      const VehicleProfile(
+        makeId: 'toyota',
+        modelId: 'aqua',
+        year: 2013,
+        variantId: 'hybrid',
+        paintId: 'super-red-v',
+        finish: PaintFinish.metallic,
+      ),
+    );
+    expect(find.text('Vehicle saved. It now appears on Home.'), findsOneWidget);
+    expect(find.text('Shown on dashboard'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Home'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.home);
+    expect(find.text('Toyota Aqua · 2013'), findsOneWidget);
+    expect(find.text('MY VEHICLE · SUPER RED V'), findsOneWidget);
+  });
+
+  testWidgets('a custom colour is picked from the Custom colour medallion', (tester) async {
+    setMediaScreen(tester, const Size(1440, 720));
+    final app = TestApp(vehicleProfiles: FakeVehicleProfileRepository(_saved));
+    await app.pump(tester, initialLocation: FeatureDestination.vehicle.path);
+    await tester.ensureVisible(find.bySemanticsLabel('Custom colour, pick any colour'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Custom colour, pick any colour'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use colour'), findsOneWidget);
+    await tester.tap(find.text('Use colour'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Custom #'), findsWidgets);
+    expect(find.text('Unsaved changes'), findsOneWidget);
+  });
+
+  testWidgets('leaving with unsaved changes asks first', (tester) async {
+    setMediaScreen(tester, const Size(1280, 720));
+    final app = TestApp(vehicleProfiles: FakeVehicleProfileRepository(_saved));
+    final router = await app.pump(tester, initialLocation: AppRoutes.home);
+    unawaited(router.push(FeatureDestination.vehicle.path));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.bySemanticsLabel('Lunar Silver Metallic'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Lunar Silver Metallic'));
+    await tester.pumpAndSettle();
+    expect(find.text('Unsaved changes'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('Leave without saving?'), findsOneWidget);
+    await tester.tap(find.text('Keep editing'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, FeatureDestination.vehicle.path);
+
+    await tester.tap(find.byTooltip('Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard and leave'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.home);
+    expect(app.vehicleProfileRepository.saves, isEmpty);
+  });
+
+  testWidgets('phones go back with the back button, asking first when dirty', (tester) async {
+    setMediaScreen(tester, const Size(390, 844));
+    final app = TestApp(vehicleProfiles: FakeVehicleProfileRepository(_saved));
+    final router = await app.pump(tester, initialLocation: AppRoutes.home);
+    unawaited(router.push(FeatureDestination.vehicle.path));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.bySemanticsLabel('Lunar Silver Metallic'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Lunar Silver Metallic'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard and leave'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.home);
+  });
+
+  testWidgets('reset asks, then empties the garage', (tester) async {
+    setMediaScreen(tester, const Size(1280, 720));
+    final app = TestApp(vehicleProfiles: FakeVehicleProfileRepository(_saved));
+    await app.pump(tester, initialLocation: FeatureDestination.vehicle.path);
+    await tester.tap(find.byTooltip('Reset vehicle'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reset vehicle?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Reset'));
+    await tester.pumpAndSettle();
+    expect(app.vehicleProfileRepository.clears, 1);
+    expect(find.text('Choose your vehicle'), findsWidgets);
+    expect(find.byTooltip('Reset vehicle'), findsNothing);
+  });
+
+  testWidgets('a photo replaces the illustration and disables paints', (tester) async {
+    setMediaScreen(tester, const Size(1440, 720));
+    final photos = FakeVehiclePhotoRepository()..nextPick = const Success('/missing/photo.jpg');
+    await TestApp(
+      vehicleProfiles: FakeVehicleProfileRepository(_saved),
+      vehiclePhotos: photos,
+    ).pump(tester, initialLocation: FeatureDestination.vehicle.path);
+    await tester.tap(find.text('Use my own photo'));
+    await tester.pump();
+    expect(find.textContaining("can't be applied"), findsOneWidget);
+    expect(find.text('Your photo'), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+    await tester.tap(find.text('Remove photo'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining("can't be applied"), findsNothing);
+    expect(find.text('Use my own photo'), findsOneWidget);
+  });
+
+  testWidgets('catalogue failure offers a retry', (tester) async {
+    setMediaScreen(tester, const Size(1280, 720));
+    final catalogue = FakeVehicleCatalogueRepository()..fail = true;
+    await TestApp(
+      vehicleCatalogue: catalogue,
+    ).pump(tester, initialLocation: FeatureDestination.vehicle.path);
+    expect(find.text('The vehicle list is unavailable'), findsOneWidget);
+    catalogue.fail = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose your vehicle'), findsWidgets);
+  });
+}

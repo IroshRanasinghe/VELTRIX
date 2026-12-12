@@ -16,10 +16,13 @@ import 'package:veltrix/features/media/presentation/bloc/volume_cubit.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/bloc/theme_cubit.dart';
 import 'package:veltrix/features/startup/presentation/bloc/startup_cubit.dart';
+import 'package:veltrix/features/vehicle/presentation/bloc/garage_cubit.dart';
+import 'package:veltrix/features/vehicle/presentation/bloc/my_vehicle_cubit.dart';
 
 import 'dashboard_fakes.dart';
 import 'media_fakes.dart';
 import 'mocks.dart';
+import 'vehicle_fakes.dart';
 
 /// Wires the real app with a mocked [SettingsRepository] and fake device
 /// data sources, and registers the route-level factories page builders
@@ -35,6 +38,9 @@ class TestApp {
     FakeMediaAppsRepository? apps,
     FakeRecentTracksRepository? recents,
     FakeMediaPreferencesRepository? mediaPreferences,
+    FakeVehicleCatalogueRepository? vehicleCatalogue,
+    FakeVehicleProfileRepository? vehicleProfiles,
+    FakeVehiclePhotoRepository? vehiclePhotos,
   }) : repository = MockSettingsRepository(),
        locationRepository = FakeLocationRepository(current: location),
        weatherRepository = weather ?? FakeWeatherRepository(),
@@ -43,7 +49,10 @@ class TestApp {
        audioRepository = audio ?? FakeAudioRepository(),
        appsRepository = apps ?? FakeMediaAppsRepository(),
        recentsRepository = recents ?? FakeRecentTracksRepository(),
-       mediaPreferencesRepository = mediaPreferences ?? FakeMediaPreferencesRepository() {
+       mediaPreferencesRepository = mediaPreferences ?? FakeMediaPreferencesRepository(),
+       vehicleCatalogueRepository = vehicleCatalogue ?? FakeVehicleCatalogueRepository(),
+       vehicleProfileRepository = vehicleProfiles ?? FakeVehicleProfileRepository(),
+       vehiclePhotoRepository = vehiclePhotos ?? FakeVehiclePhotoRepository() {
     registerTestFallbacks();
     when(repository.load).thenAnswer((_) async => Success(stored));
     when(() => repository.saveTheme(any())).thenAnswer((_) async => const Success(null));
@@ -67,6 +76,16 @@ class TestApp {
           recentsRepository,
           mediaPreferencesRepository,
         ),
+      )
+      ..registerFactory<MyVehicleCubit>(
+        () => MyVehicleCubit(vehicleCatalogueRepository, vehicleProfileRepository),
+      )
+      ..registerFactory<GarageCubit>(
+        () => GarageCubit(
+          vehicleCatalogueRepository,
+          vehicleProfileRepository,
+          vehiclePhotoRepository,
+        ),
       );
   }
 
@@ -79,6 +98,9 @@ class TestApp {
   final FakeMediaAppsRepository appsRepository;
   final FakeRecentTracksRepository recentsRepository;
   final FakeMediaPreferencesRepository mediaPreferencesRepository;
+  final FakeVehicleCatalogueRepository vehicleCatalogueRepository;
+  final FakeVehicleProfileRepository vehicleProfileRepository;
+  final FakeVehiclePhotoRepository vehiclePhotoRepository;
   late final ThemeCubit themeCubit;
 
   Future<GoRouter> pump(WidgetTester tester, {String? initialLocation}) async {

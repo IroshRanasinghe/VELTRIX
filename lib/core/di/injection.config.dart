@@ -11,8 +11,10 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 
 import 'package:dio/dio.dart' as _i361;
+import 'package:flutter/services.dart' as _i281;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart' as _i558;
 import 'package:get_it/get_it.dart' as _i174;
+import 'package:image_picker/image_picker.dart' as _i183;
 import 'package:injectable/injectable.dart' as _i526;
 import 'package:shared_preferences/shared_preferences.dart' as _i460;
 import 'package:veltrix/app/config/app_config.dart' as _i991;
@@ -91,6 +93,18 @@ import 'package:veltrix/features/settings/presentation/bloc/theme_cubit.dart'
     as _i66;
 import 'package:veltrix/features/startup/presentation/bloc/startup_cubit.dart'
     as _i304;
+import 'package:veltrix/features/vehicle/data/repositories/asset_vehicle_catalogue_repository.dart'
+    as _i545;
+import 'package:veltrix/features/vehicle/data/repositories/device_vehicle_photo_repository.dart'
+    as _i431;
+import 'package:veltrix/features/vehicle/data/repositories/local_vehicle_profile_repository.dart'
+    as _i790;
+import 'package:veltrix/features/vehicle/domain/repositories/vehicle_repositories.dart'
+    as _i173;
+import 'package:veltrix/features/vehicle/presentation/bloc/garage_cubit.dart'
+    as _i34;
+import 'package:veltrix/features/vehicle/presentation/bloc/my_vehicle_cubit.dart'
+    as _i897;
 
 extension GetItInjectableX on _i174.GetIt {
   // initializes the registration of main-scope dependencies inside of GetIt
@@ -104,6 +118,8 @@ extension GetItInjectableX on _i174.GetIt {
       () => registerModule.sharedPreferences,
       preResolve: true,
     );
+    gh.lazySingleton<_i183.ImagePicker>(() => registerModule.imagePicker);
+    gh.lazySingleton<_i281.AssetBundle>(() => registerModule.assetBundle);
     gh.lazySingleton<_i558.FlutterSecureStorage>(
       () => registerModule.flutterSecureStorage,
     );
@@ -123,11 +139,24 @@ extension GetItInjectableX on _i174.GetIt {
     gh.factory<_i237.MediaPlayerCubit>(
       () => _i237.MediaPlayerCubit(gh<_i456.MediaSessionRepository>()),
     );
+    gh.lazySingleton<_i173.VehiclePhotoRepository>(
+      () => _i431.DeviceVehiclePhotoRepository(
+        gh<_i488.PlatformCapabilities>(),
+        gh<_i762.AppLogger>(),
+        gh<_i183.ImagePicker>(),
+      ),
+    );
     gh.lazySingleton<_i862.PowerRepository>(
       () => _i751.DevicePowerRepository(),
     );
     gh.lazySingleton<_i824.SecureStore>(
       () => _i824.FlutterSecureStore(gh<_i558.FlutterSecureStorage>()),
+    );
+    gh.lazySingleton<_i173.VehicleCatalogueRepository>(
+      () => _i545.AssetVehicleCatalogueRepository(
+        gh<_i281.AssetBundle>(),
+        gh<_i762.AppLogger>(),
+      ),
     );
     gh.lazySingleton<_i44.MediaAppsRepository>(
       () => _i656.PlatformMediaAppsRepository(
@@ -190,6 +219,12 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i762.AppLogger>(),
       ),
     );
+    gh.lazySingleton<_i173.VehicleProfileRepository>(
+      () => _i790.LocalVehicleProfileRepository(
+        gh<_i85.KeyValueStore>(),
+        gh<_i762.AppLogger>(),
+      ),
+    );
     gh.lazySingleton<_i158.MediaPreferencesRepository>(
       () => _i438.LocalMediaPreferencesRepository(
         gh<_i85.KeyValueStore>(),
@@ -223,8 +258,21 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i474.WeatherRepository>(
       () => _i464.WeatherRepositoryImpl(gh<_i390.WeatherRemoteDataSource>()),
     );
+    gh.factory<_i897.MyVehicleCubit>(
+      () => _i897.MyVehicleCubit(
+        gh<_i173.VehicleCatalogueRepository>(),
+        gh<_i173.VehicleProfileRepository>(),
+      ),
+    );
     gh.lazySingleton<_i939.SettingsRepository>(
       () => _i329.SettingsRepositoryImpl(gh<_i189.SettingsLocalDataSource>()),
+    );
+    gh.factory<_i34.GarageCubit>(
+      () => _i34.GarageCubit(
+        gh<_i173.VehicleCatalogueRepository>(),
+        gh<_i173.VehicleProfileRepository>(),
+        gh<_i173.VehiclePhotoRepository>(),
+      ),
     );
     gh.lazySingleton<_i66.ThemeCubit>(
       () => _i66.ThemeCubit(gh<_i939.SettingsRepository>()),

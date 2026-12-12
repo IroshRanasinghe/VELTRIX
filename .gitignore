@@ -50,3 +50,7 @@ config/*.local.json
 *.jks
 *.keystore
 key.properties
+
+# Brainstorm mockups
+.superpowers/
+/.claude/

@@ -27,10 +27,24 @@ class LauncherRail extends StatelessWidget {
     required this.onOpen,
     required this.onOpenSettings,
     required this.onCustomize,
+    this.current,
+    this.onOpenHome,
+    this.flat = false,
     super.key,
   });
 
   final List<FeatureDestination> dock;
+
+  /// Full-height strip with only a right border (garage-v3), instead of
+  /// the rounded card used on Home.
+  final bool flat;
+
+  /// The module on screen, highlighted instead of Home. Shown after the
+  /// pinned modules when it isn't pinned. `null` means Home is on screen.
+  final FeatureDestination? current;
+
+  /// Home was tapped while another module is on screen.
+  final VoidCallback? onOpenHome;
 
   /// Labels under icons (tall screens); tooltips only otherwise.
   final bool labelled;
@@ -50,10 +64,12 @@ class LauncherRail extends StatelessWidget {
         width: width,
         decoration: BoxDecoration(
           color: colors.surfaceContainerLow,
-          borderRadius: AppRadius.xlAll,
-          border: Border.all(color: colors.outlineVariant),
+          borderRadius: flat ? null : AppRadius.xlAll,
+          border: flat
+              ? Border(right: BorderSide(color: colors.outlineVariant))
+              : Border.all(color: colors.outlineVariant),
         ),
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        padding: EdgeInsets.symmetric(vertical: flat ? AppSpacing.lg : AppSpacing.sm),
         child: Column(
           children: [
             _BrandMark(labelled: labelled),
@@ -62,18 +78,22 @@ class LauncherRail extends StatelessWidget {
               icon: Icons.space_dashboard_rounded,
               label: 'Home',
               labelled: labelled,
-              selected: true,
-              onTap: () {},
+              selected: current == null,
+              onTap: current == null ? () {} : (onOpenHome ?? () {}),
             ),
             Expanded(
               child: SingleChildScrollView(
                 child: Column(
                   children: [
-                    for (final destination in dock)
+                    for (final destination in [
+                      ...dock,
+                      if (current != null && !dock.contains(current)) current!,
+                    ])
                       _RailItem(
                         icon: destination.icon,
                         label: destination.label,
                         labelled: labelled,
+                        selected: destination == current,
                         onTap: () => onOpen(destination),
                         onLongPress: onCustomize,
                       ),

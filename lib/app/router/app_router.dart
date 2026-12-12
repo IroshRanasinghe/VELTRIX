@@ -8,6 +8,7 @@ import '../../features/dashboard/presentation/pages/home_dashboard_page.dart';
 import '../../features/media/presentation/media_routes.dart';
 import '../../features/settings/presentation/pages/settings_page.dart';
 import '../../features/startup/presentation/pages/startup_page.dart';
+import '../../features/vehicle/presentation/vehicle_routes.dart';
 import '../../shared/widgets/placeholder_page.dart';
 import 'app_routes.dart';
 
@@ -23,7 +24,7 @@ class AppRouter {
 }
 
 /// Modules that contribute their own routes instead of a placeholder.
-const implementedModules = {FeatureDestination.media};
+const implementedModules = {FeatureDestination.media, FeatureDestination.vehicle};
 
 /// Route table. Exposed as a function so tests can build isolated routers.
 ///
@@ -43,6 +44,7 @@ GoRouter createAppRouter({
     GoRoute(path: AppRoutes.home, name: 'home', builder: (_, _) => const HomeDashboardPage()),
     GoRoute(path: AppRoutes.settings, name: 'settings', builder: (_, _) => const SettingsPage()),
     ...mediaRoutes,
+    ...vehicleRoutes,
     for (final destination in FeatureDestination.values)
       if (!implementedModules.contains(destination))
         GoRoute(
