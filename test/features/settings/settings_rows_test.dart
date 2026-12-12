@@ -17,6 +17,28 @@ double _opacityAbove(WidgetTester tester, String label) => tester
     .opacity;
 
 void main() {
+  testWidgets('SettingsColumns leaves a null cell empty on wide panes and skips it on narrow', (
+    tester,
+  ) async {
+    Future<void> pumpAt(double width) => _pump(
+      tester,
+      SizedBox(
+        width: width,
+        child: const SettingsColumns(children: [null, Text('right')]),
+      ),
+    );
+    await pumpAt(700);
+    final wide = tester.getRect(find.text('right'));
+    final box = tester.getRect(find.byType(SettingsColumns));
+    expect(wide.left, greaterThan(box.center.dx));
+
+    await pumpAt(400);
+    expect(
+      tester.getRect(find.text('right')).left,
+      tester.getRect(find.byType(SettingsColumns)).left,
+    );
+  });
+
   testWidgets('SettingsSwitchRow toggles from anywhere on the row', (tester) async {
     final changes = <bool>[];
     await _pump(
@@ -48,6 +70,10 @@ void main() {
     expect(picks, isEmpty);
     expect(_opacityAbove(tester, 'B'), lessThan(1));
     expect(_opacityAbove(tester, 'A'), 1);
+    // Only the selected option is bold (mockup `.seg .on`).
+    FontWeight? weightOf(String t) => tester.widget<Text>(find.text(t)).style?.fontWeight;
+    expect(weightOf('A'), FontWeight.w600);
+    expect(weightOf('B'), FontWeight.w400);
   });
 
   testWidgets('SettingsSegment shows option sublabels', (tester) async {
@@ -63,6 +89,7 @@ void main() {
       ),
     );
     expect(find.text('about a'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('about a')).style?.fontWeight, FontWeight.w600);
   });
 
   testWidgets('a SettingsSegment with no onChanged dims every option', (tester) async {

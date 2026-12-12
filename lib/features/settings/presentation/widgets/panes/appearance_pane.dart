@@ -11,8 +11,9 @@ import '../../bloc/theme_cubit.dart';
 import '../../bloc/ui_preferences_cubit.dart';
 import '../settings_rows.dart';
 
-/// Settings › Appearance (spec §5.4, mockup 17), phase 1: day/night, night
-/// style, accent ("Match my car" first) and full screen.
+/// Settings › Appearance (spec §5.4, mockup 17), phase 1: day/night, accent
+/// ("Match my car" first) and full screen. The night style (Midnight /
+/// Graphite) is not in mockup 17, so it stays at its stored value here.
 class AppearancePane extends StatelessWidget {
   const AppearancePane({super.key});
 
@@ -22,11 +23,10 @@ class AppearancePane extends StatelessWidget {
     children: [
       _DayNightSegment(),
       SizedBox(height: AppSpacing.lg),
-      _NightStyleSegment(),
-      SizedBox(height: AppSpacing.lg),
       _AccentChips(),
-      SizedBox(height: AppSpacing.xl),
-      SettingsColumns(children: [_FullScreenRow()]),
+      SizedBox(height: AppSpacing.lg),
+      // Mockup 17's row grid: Full screen is the right-hand cell.
+      SettingsColumns(children: [null, _FullScreenRow()]),
     ],
   );
 }
@@ -49,8 +49,7 @@ class _DayNightSegment extends StatelessWidget {
         sublabelOf: (mode) => switch (mode) {
           DayNightMode.auto => 'Sunset & sunrise',
           DayNightMode.followCar => 'Headlight / unit night signal',
-          DayNightMode.alwaysDay => AppThemeMode.light.label,
-          DayNightMode.alwaysNight => prefs.mode.label,
+          DayNightMode.alwaysDay || DayNightMode.alwaysNight => null,
         },
         note: _fallbackNote(prefs.dayNight, dayNight),
         onChanged: context.read<ThemeCubit>().setDayNight,
@@ -74,23 +73,7 @@ class _DayNightSegment extends StatelessWidget {
   }
 }
 
-class _NightStyleSegment extends StatelessWidget {
-  const _NightStyleSegment();
-
-  @override
-  Widget build(BuildContext context) {
-    final mode = context.select((ThemeCubit c) => c.state.mode);
-    return SettingsSegment<AppThemeMode>(
-      label: 'Night style',
-      values: const [AppThemeMode.automotive, AppThemeMode.dark],
-      selected: mode,
-      labelOf: (mode) => mode.label,
-      onChanged: context.read<ThemeCubit>().setMode,
-    );
-  }
-}
-
-/// "Match my car", then the 8 accents (mockup 17 `.chip`s), with a line
+/// "Match my car", then the 7 accents (mockup 17 `.chip`s), with a line
 /// under them saying what "Match my car" really uses.
 class _AccentChips extends StatelessWidget {
   const _AccentChips();
@@ -107,13 +90,13 @@ class _AccentChips extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         const SettingsSectionLabel('Accent'),
-        const SizedBox(height: AppSpacing.sm),
+        // The chips' own 56 dp hit areas add the gap under the label.
         Wrap(
           spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
           children: [
             _AccentChip(
               label: 'Match my car',
+              semanticLabel: 'Match my car',
               // The paint as drawn on the car, or a neutral dot with none.
               swatch: paint == null ? context.colors.onSurfaceVariant : Color(paint),
               selected: prefs.matchVehicle,
@@ -122,6 +105,7 @@ class _AccentChips extends StatelessWidget {
             for (final option in AccentColorOption.values)
               _AccentChip(
                 label: option.label,
+                semanticLabel: '${option.label} accent',
                 swatch: Color(option.argb),
                 selected: !prefs.matchVehicle && prefs.accent == option,
                 onTap: () => cubit.setAccent(option),
@@ -129,7 +113,6 @@ class _AccentChips extends StatelessWidget {
           ],
         ),
         if (note != null) ...[
-          const SizedBox(height: AppSpacing.xs),
           Text(
             note,
             maxLines: 2,
@@ -160,12 +143,14 @@ class _AccentChips extends StatelessWidget {
 class _AccentChip extends StatelessWidget {
   const _AccentChip({
     required this.label,
+    required this.semanticLabel,
     required this.swatch,
     required this.selected,
     required this.onTap,
   });
 
   final String label;
+  final String semanticLabel;
 
   /// The colour the chip offers. Data (a palette entry or the car's paint),
   /// not styling.
@@ -173,8 +158,10 @@ class _AccentChip extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  /// Mockup 17 swatch dot.
-  static const double _dotSize = AppSpacing.md;
+  /// Mockup 17 `.chip`: a pill about 36 dp tall (7 dp padding around 13 dp
+  /// text). The tappable area around it stays 56 dp tall.
+  static const double _pillHeight = 36;
+  static const double _dotSize = AppSpacing.sm;
 
   @override
   Widget build(BuildContext context) {
@@ -183,23 +170,28 @@ class _AccentChip extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: label == 'Match my car' ? label : '$label accent',
+      label: semanticLabel,
       excludeSemantics: true,
-      child: Material(
-        color: selected ? colors.primary : colors.surfaceContainerHighest,
-        shape: StadiumBorder(
-          side: BorderSide(color: selected ? colors.primary : colors.outlineVariant),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: AppSpacing.minTouchTarget,
-              minWidth: AppSpacing.minTouchTarget,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: AppSpacing.minTouchTarget,
+            minWidth: AppSpacing.minTouchTarget,
+          ),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: _pillHeight),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              decoration: ShapeDecoration(
+                color: selected ? colors.primary : colors.surfaceContainerHighest,
+                shape: StadiumBorder(
+                  side: BorderSide(color: selected ? colors.primary : colors.outlineVariant),
+                ),
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -207,22 +199,20 @@ class _AccentChip extends StatelessWidget {
                     width: _dotSize,
                     height: _dotSize,
                     decoration: BoxDecoration(
-                      color: swatch,
+                      // Mockup: the selected chip's dot is solid white.
+                      color: selected ? colors.onPrimary : swatch,
                       shape: BoxShape.circle,
-                      border: Border.all(
-                        color: selected ? colors.onPrimary : colors.outlineVariant,
-                      ),
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
+                  const SizedBox(width: AppSpacing.xs),
                   Flexible(
                     child: Text(
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: context.textStyles.labelLarge?.copyWith(
+                      style: context.textStyles.bodySmall?.copyWith(
                         color: foreground,
-                        fontWeight: selected ? FontWeight.w600 : null,
+                        fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                       ),
                     ),
                   ),
@@ -247,7 +237,7 @@ class _FullScreenRow extends StatelessWidget {
     return SettingsSwitchRow(
       title: 'Full screen',
       subtitle: available
-          ? 'Hide the status and navigation bars'
+          ? 'Hide Android status and navigation bars'
           : 'Not available here — this window has no system bars',
       value: available && fullScreen,
       onChanged: available ? cubit.setFullScreen : null,

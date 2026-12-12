@@ -71,6 +71,19 @@ void main() {
       expect(const UiPreferences().reducesMotion, isFalse);
     });
 
+    test('accent: the 7 mockup accents load as themselves; retired Ember loads as Red', () {
+      AccentColorOption read(Object? stored) =>
+          ThemePreferences.fromJson({'accent': stored}).accent;
+      for (final accent in AccentColorOption.values) {
+        expect(read(accent.name), accent);
+      }
+      expect(read('cyan'), AccentColorOption.cyan);
+      expect(read('orange'), AccentColorOption.red);
+      expect(read('gold'), AccentColorOption.cyan);
+      expect(ThemePreferences.fromJson({}).accent, AccentColorOption.cyan);
+      expect(AccentColorOption.cyan.argb, 0xFF00D1FF);
+    });
+
     test('unknown new enum values fall back', () {
       expect(GeneralSettings.fromJson({'speedSource': 'warp'}).speedSource, SpeedSource.auto);
       expect(

@@ -17,6 +17,10 @@ abstract final class AppTheme {
 
     /// Overrides [accent] with any colour, e.g. the paint for "Match my car".
     int? accentArgb,
+
+    /// Settings › Driving › Density. Compact tightens Material components;
+    /// tap targets stay padded and VELTRIX's own controls keep 56 dp.
+    DisplayDensity density = DisplayDensity.comfort,
   }) {
     final accentColor = Color(accentArgb ?? accent.argb);
     final isLight = mode == AppThemeMode.light;
@@ -36,7 +40,10 @@ abstract final class AppTheme {
       fontFamily: AppTypography.fontFamily,
       scaffoldBackgroundColor: palette.surface,
       canvasColor: palette.surface,
-      visualDensity: VisualDensity.standard,
+      visualDensity: switch (density) {
+        DisplayDensity.comfort => VisualDensity.standard,
+        DisplayDensity.compact => VisualDensity.compact,
+      },
       materialTapTargetSize: MaterialTapTargetSize.padded,
       splashFactory: InkSparkle.splashFactory,
       extensions: [

@@ -25,6 +25,10 @@ Object? _readNightStyle(Map<dynamic, dynamic> json, String key) =>
 Object? _readMotion(Map<dynamic, dynamic> json, String key) =>
     json[key] ?? (json['reduceMotion'] == true ? MotionLevel.reduced.name : null);
 
+// The retired Ember accent (`orange`) loads as its nearest hue, Red.
+Object? _readAccent(Map<dynamic, dynamic> json, String key) =>
+    json[key] == 'orange' ? AccentColorOption.red.name : json[key];
+
 @freezed
 abstract class ThemePreferences with _$ThemePreferences {
   const factory ThemePreferences({
@@ -36,7 +40,7 @@ abstract class ThemePreferences with _$ThemePreferences {
     @Default(DayNightMode.auto)
     DayNightMode dayNight,
     @Default(false) bool matchVehicle,
-    @JsonKey(unknownEnumValue: AccentColorOption.cyan)
+    @JsonKey(unknownEnumValue: AccentColorOption.cyan, readValue: _readAccent)
     @Default(AccentColorOption.cyan)
     AccentColorOption accent,
   }) = _ThemePreferences;

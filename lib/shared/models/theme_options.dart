@@ -19,17 +19,18 @@ enum AppThemeMode {
 
 /// Selectable accent colors, stored as ARGB so the domain stays UI-agnostic.
 ///
-/// Stored by name; the labels are the VELTRIX palette names. Ion is the
-/// signature accent and the default.
+/// Stored by name, so the labels can change freely. The palette and order
+/// are mockup 17's chips. Ion is the signature accent and the default. The
+/// retired `orange` (Ember) loads as [red], its nearest hue (see
+/// `ThemePreferences`).
 enum AccentColorOption {
   cyan('Ion', 0xFF00D1FF),
-  electricBlue('Cobalt', 0xFF2F7BFF),
-  teal('Lagoon', 0xFF14C8A8),
-  green('Volt', 0xFF3DDC84),
-  amber('Solar', 0xFFFFB300),
-  orange('Ember', 0xFFFF6D2E),
-  red('Signal', 0xFFFF3B47),
-  purple('Aurora', 0xFF9D6BFF);
+  electricBlue('Blue', 0xFF2F7BFF),
+  teal('Teal', 0xFF14C8A8),
+  green('Green', 0xFF3DDC84),
+  amber('Amber', 0xFFFFB300),
+  red('Red', 0xFFFF3B47),
+  purple('Violet', 0xFF9D6BFF);
 
   const AccentColorOption(this.label, this.argb);
   final String label;

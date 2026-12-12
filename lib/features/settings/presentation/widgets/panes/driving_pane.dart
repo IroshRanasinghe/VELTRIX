@@ -50,12 +50,9 @@ class _SpeedSourceSegment extends StatelessWidget {
       values: const [SpeedSource.auto, SpeedSource.carComputer, SpeedSource.gps],
       selected: source,
       labelOf: (source) => source.label,
-      sublabelOf: (source) => switch (source) {
-        SpeedSource.auto => 'Car, else GPS',
-        SpeedSource.carComputer => 'Needs an OBD-II adapter',
-        SpeedSource.gps => null,
-      },
+      sublabelOf: (source) => source == SpeedSource.auto ? 'Car, else GPS' : null,
       disabled: const {SpeedSource.carComputer},
+      disabledReason: 'Needs an OBD-II adapter',
       onChanged: context.read<GeneralSettingsCubit>().setSpeedSource,
     );
   }

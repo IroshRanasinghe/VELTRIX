@@ -259,7 +259,7 @@ class _GroupTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: context.textStyles.titleMedium?.copyWith(
-                        fontWeight: selected ? FontWeight.w600 : null,
+                        fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                       ),
                     ),
                   ),

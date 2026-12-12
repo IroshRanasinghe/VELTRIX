@@ -77,6 +77,31 @@ void main() {
     expect(_animationsDisabled(tester), isTrue);
   });
 
+  testWidgets('car computer looks like its siblings: one line, reason under the segment', (
+    tester,
+  ) async {
+    await _pumpDriving(tester);
+    final car = find.text(SpeedSource.carComputer.label);
+    final gps = find.text(SpeedSource.gps.label);
+    Size optionOf(Finder label) =>
+        tester.getSize(find.ancestor(of: label, matching: find.byType(InkWell)).first);
+    expect(optionOf(car).height, optionOf(gps).height);
+    final reason = tester.getRect(find.text('Needs an OBD-II adapter'));
+    expect(reason.top, greaterThan(tester.getRect(car).bottom));
+  });
+
+  testWidgets('density Compact makes the app theme compact', (tester) async {
+    await _pumpDriving(tester);
+    VisualDensity density() => Theme.of(tester.element(find.byType(DrivingPane))).visualDensity;
+    expect(density(), VisualDensity.standard);
+
+    await _tapText(tester, DisplayDensity.compact.label);
+    expect(density(), VisualDensity.compact);
+
+    await _tapText(tester, DisplayDensity.comfort.label);
+    expect(density(), VisualDensity.standard);
+  });
+
   testWidgets('choices persist', (tester) async {
     final app = await _pumpDriving(tester);
 

@@ -7,6 +7,7 @@ import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/bloc/day_night_cubit.dart';
 import 'package:veltrix/features/settings/presentation/settings_routes.dart';
 import 'package:veltrix/features/settings/presentation/widgets/panes/appearance_pane.dart';
+import 'package:veltrix/features/settings/presentation/widgets/settings_rows.dart';
 import 'package:veltrix/features/vehicle/domain/entities/vehicle_profile.dart';
 import 'package:veltrix/shared/models/theme_options.dart';
 
@@ -65,17 +66,63 @@ void main() {
     ).called(1);
   });
 
-  testWidgets('choosing Graphite persists the night style', (tester) async {
-    final app = await _pumpAppearance(
+  testWidgets('follows mockup 17: no night style, sublabels only on Auto and Follow car', (
+    tester,
+  ) async {
+    await _pumpAppearance(
       tester,
-      stored: const AppSettings(theme: ThemePreferences(dayNight: DayNightMode.alwaysNight)),
-    );
-    await _tapText(tester, AppThemeMode.dark.label);
-    verify(
-      () => app.repository.saveTheme(
-        const ThemePreferences(dayNight: DayNightMode.alwaysNight, mode: AppThemeMode.dark),
+      stored: const AppSettings(
+        theme: ThemePreferences(dayNight: DayNightMode.alwaysNight, mode: AppThemeMode.dark),
       ),
-    ).called(1);
+    );
+    final pane = find.byType(AppearancePane);
+    Finder inPane(String text) => find.descendant(of: pane, matching: find.text(text));
+    expect(inPane('NIGHT STYLE'), findsNothing);
+    expect(inPane(AppThemeMode.automotive.label), findsNothing);
+    expect(inPane(AppThemeMode.dark.label), findsNothing);
+    expect(inPane(AppThemeMode.light.label), findsNothing);
+    expect(inPane('Sunset & sunrise'), findsOneWidget);
+    expect(inPane('Headlight / unit night signal'), findsOneWidget);
+  });
+
+  testWidgets('accent chips: Match my car then the 7 mockup accents, as small pills', (
+    tester,
+  ) async {
+    await _pumpAppearance(tester);
+    const names = ['Match my car', 'Ion', 'Blue', 'Teal', 'Green', 'Amber', 'Red', 'Violet'];
+    expect(AccentColorOption.values.map((a) => a.label), names.skip(1));
+    // One row at 1280x720 is checked in the real-font render: the test
+    // font draws every glyph a full em wide, so the chips wrap here.
+    // Reading order (rows, then left to right) matches the mockup.
+    final positions = [for (final n in names) tester.getTopLeft(find.text(n))];
+    for (var i = 1; i < positions.length; i++) {
+      final prev = positions[i - 1];
+      final cur = positions[i];
+      expect(cur.dy > prev.dy || (cur.dy == prev.dy && cur.dx > prev.dx), isTrue);
+    }
+    // Each chip's hit area is 56 dp tall around a ~36 dp drawn pill.
+    for (final n in names) {
+      final chip = find.ancestor(of: find.text(n), matching: find.byType(GestureDetector)).first;
+      expect(tester.getSize(chip).height, greaterThanOrEqualTo(56));
+      final pill = find.ancestor(of: find.text(n), matching: find.byType(Container)).first;
+      expect(tester.getSize(pill).height, lessThan(44));
+    }
+  });
+
+  testWidgets('only the selected chip label is bold', (tester) async {
+    await _pumpAppearance(tester);
+    FontWeight? weightOf(String text) => tester.widget<Text>(find.text(text)).style?.fontWeight;
+    expect(weightOf('Ion'), FontWeight.w600);
+    expect(weightOf('Blue'), FontWeight.w400);
+    expect(weightOf('Match my car'), FontWeight.w400);
+  });
+
+  testWidgets('full screen sits in the right column with the mockup subtitle', (tester) async {
+    await _pumpAppearance(tester);
+    final pane = tester.getRect(find.byType(AppearancePane));
+    final row = tester.getRect(find.byType(SettingsSwitchRow));
+    expect(row.left, greaterThan(pane.center.dx));
+    expect(find.text('Hide Android status and navigation bars'), findsOneWidget);
   });
 
   testWidgets('match my car with grey paint explains the Ion fallback', (tester) async {

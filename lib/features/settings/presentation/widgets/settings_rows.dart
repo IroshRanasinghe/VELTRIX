@@ -269,7 +269,7 @@ class _SegmentOption extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: text.labelLarge?.copyWith(
                           color: foreground,
-                          fontWeight: selected ? FontWeight.w600 : null,
+                          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                         ),
                       ),
                       if (sublabel != null)
@@ -277,7 +277,10 @@ class _SegmentOption extends StatelessWidget {
                           sublabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: text.labelSmall?.copyWith(color: foreground),
+                          style: text.labelSmall?.copyWith(
+                            color: foreground,
+                            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                          ),
                         ),
                     ],
                   ),
@@ -297,7 +300,10 @@ class _SegmentOption extends StatelessWidget {
 class SettingsColumns extends StatelessWidget {
   const SettingsColumns({required this.children, super.key});
 
-  final List<Widget> children;
+  /// Cells in reading order. A `null` cell is left empty on wide panes (to
+  /// place the next cell in the right column, as the mockups do) and
+  /// skipped on narrow ones.
+  final List<Widget?> children;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -307,7 +313,7 @@ class SettingsColumns extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final (i, child) in children.indexed) ...[
+            for (final (i, child) in children.nonNulls.indexed) ...[
               if (i > 0) const SizedBox(height: gap),
               child,
             ],
@@ -323,9 +329,11 @@ class SettingsColumns extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: children[i]),
+                  Expanded(child: children[i] ?? const SizedBox()),
                   const SizedBox(width: gap),
-                  Expanded(child: i + 1 < children.length ? children[i + 1] : const SizedBox()),
+                  Expanded(
+                    child: (i + 1 < children.length ? children[i + 1] : null) ?? const SizedBox(),
+                  ),
                 ],
               ),
             ),
