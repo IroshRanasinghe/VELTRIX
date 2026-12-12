@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:veltrix/features/dashboard/domain/entities/now_playing.dart';
 import 'package:veltrix/features/dashboard/domain/entities/power_status.dart';
 import 'package:veltrix/features/dashboard/presentation/formatting/dashboard_format.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/dashboard_widget_info.dart';
@@ -53,17 +52,6 @@ void main() {
     expect(VoltageHealth.of(12.6), VoltageHealth.good);
     expect(VoltageHealth.of(12.2), VoltageHealth.low);
     expect(VoltageHealth.of(11.8), VoltageHealth.critical);
-  });
-
-  test('now playing progress', () {
-    const track = NowPlaying(
-      title: 't',
-      isPlaying: true,
-      position: Duration(seconds: 30),
-      duration: Duration(minutes: 2),
-    );
-    expect(track.progress, 0.25);
-    expect(const NowPlaying(title: 'radio', isPlaying: true).progress, isNull);
   });
 
   test('shortcuts resolve module ids and skip unknown ones', () {

@@ -1,6 +1,6 @@
 # VELTRIX — Automotive Car Launcher
 
-A premium automotive launcher built with Flutter. The repository contains the foundation (architecture, theme system, responsive system, networking, storage, DI, routing and tests) and the **Home Dashboard**. The other launcher modules (media, navigation, OBD2, voice, …) are not built yet; each has a placeholder route.
+A premium automotive launcher built with Flutter. The repository contains the foundation (architecture, theme system, responsive system, networking, storage, DI, routing and tests), the **Home Dashboard** and the **Media Center**. The other launcher modules (navigation, OBD2, voice, …) are not built yet; each has a placeholder route.
 
 - **App ID / bundle ID:** `com.iroshana.veltrix` (Android, iOS, macOS, Linux)
 - **Flutter:** 3.41 stable · **Dart:** 3.11
@@ -48,7 +48,9 @@ Cross-cutting rules:
 | Theme enums live in `shared/models/` | `AppThemeMode` and `AccentColorOption` are used by both the settings domain and the theme layer, and they must not import Flutter. |
 | Modules not built yet are empty folders | Each one gets the `data/domain/presentation` layout when it's implemented. |
 | Dashboard layout model lives in `shared/models/dashboard_layout.dart` | The settings domain persists it, so it can't live inside the dashboard feature without a cross-feature import. |
-| Location, power and media-session repositories live in the dashboard feature for now | The dashboard is their only consumer. Move them to their own feature (or `core/`) when navigation, vehicle or media need them. |
+| Location and power repositories live in the dashboard feature for now | The dashboard is their only consumer. Move them to their own feature (or `core/`) when navigation or vehicle need them. |
+| The dashboard's mini player uses the media feature's `MediaPlayerCubit` | The dashboard composes modules. Its old `MediaSessionRepository`/`NowPlaying` stub was removed instead of being kept as a second copy of the media domain. |
+| Media integration is a platform channel written in the app (`android/.../media/`), not a pub package | No maintained package reads *other* apps' sessions through `MediaSessionManager`. Packages like `audio_service` publish the app's own session, which VELTRIX doesn't have. |
 | Weather uses its own Dio (`createPublicApiDio`), not `ApiClient` | `ApiClient` targets the app's backend and adds the auth token. A third-party API must never receive that token. |
 
 ## Folder structure
@@ -83,7 +85,8 @@ lib/
     ├── startup/                  initialization screen + StartupCubit
     ├── settings/                 preferences (data/domain/presentation), ThemeCubit, settings page
     ├── dashboard/                Home Dashboard (see below)
-    └── media, navigation, connectivity, vehicle, apps, customization,
+    ├── media/                    Media Center (see below)
+    └── navigation, connectivity, vehicle, apps, customization,
         voice_assistant, driving_mode, screen_saver   (empty, to be built)
 assets/  images/ icons/ fonts/ wallpapers/
 config/  env.example.json
@@ -101,14 +104,13 @@ The entry route (`/`). Every widget runs on real data where the platform provide
 | Weather | [Open-Meteo](https://open-meteo.com) (free, no key) at the vehicle's position. Coordinates are rounded to about 1 km before they leave the device. Refreshes every 15 min or after 10 km. | Last known report; otherwise “Needs location” or “Tap to retry” |
 | Trip | Trip computer built from GPS fixes: distance, drive time, average and top speed. Rejects inaccurate fixes, jitter while parked, and jumps. Resettable. | Zeros |
 | Battery | **Vehicle** 12 V voltage with health bands, once a vehicle data link exists. Until then the **device** battery (`battery_plus`), clearly labelled “Device battery”. | “No battery data” (most desktops) |
-| Music | The active media session. Controls appear only while something plays. | “Nothing playing · Tap to open Media” |
+| Music | The device's active media session (any app), with its artwork and live progress. Controls appear only while there is a session, and only for the actions the app accepts. | “Nothing playing · Tap to open Media”, or “Tap to connect your music” before notification access is granted |
 | Navigation | Opens the navigation module. | — |
 | Favorites | Large shortcuts to modules. Users choose and order them. | — |
 
 Hardware integrations that belong to later modules sit behind interfaces, so those modules can plug in without touching the dashboard:
 
 - `PowerRepository.vehicleVoltage()` returns `null` until the **vehicle** module (OBD2) provides bus voltage.
-- `MediaSessionRepository` is bound to `IdleMediaSessionRepository` until the **media** module reads Android `MediaSessionManager`.
 - Favorites store `module:<name>` ids. Installed-app ids (package names) can be added once the **apps** module can launch them; unknown ids are skipped.
 
 ### Customization
@@ -134,11 +136,58 @@ The layout is saved in `DashboardPreferences.layout` (`null` = default). Every c
 
 | Platform | Added |
 |---|---|
-| Android | `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` |
+| Android | `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`. Media Center: a notification-listener service (the user grants access in Settings) and package-visibility `<queries>`; no new runtime permission |
 | iOS | `NSLocationWhenInUseUsageDescription` |
 | macOS | `NSLocationUsageDescription` and `NSLocationWhenInUseUsageDescription`, plus the `com.apple.security.personal-information.location` entitlement (Debug and Release) |
 
 The dashboard asks for location permission when it first opens. When the app returns to the foreground it checks again, so a permission granted in system settings takes effect without a restart.
+
+## Media Center
+
+Route `/media`, opened from the Media favorite or the dashboard mini player. It controls whatever plays on the device (Spotify, YouTube Music, podcasts, a tuner app, a phone over Bluetooth) through Android's media sessions. **VELTRIX never plays, simulates or guesses audio.** Every state on screen comes from the app that owns the session, and every button sends a real command to that app.
+
+| Feature | How it works | Without it |
+|---|---|---|
+| Now playing | `MediaSessionManager.getActiveSessions` + `MediaController.Callback`: title, artist, album, state, duration, position, errors. Updates are pushed, not polled. | “Nothing playing”, with how to start music |
+| Album artwork | The session's bitmap (or `content://` art URI) is downscaled to ≤640 px on a background thread and fetched once per image by a content hash. Web art URLs load directly. Shown large, plus a blurred backdrop. | Tinted tile with the source icon |
+| Progress & duration | The platform's position is brought up to date when sent, then extrapolated in Dart; the UI wakes once per displayed second. Seeking is offered only if the app accepts `ACTION_SEEK_TO`. | Read-only bar, or **LIVE** for streams/radio |
+| Play / Pause / Next / Previous | `TransportControls`. A button the app doesn't accept is **disabled**, not silently ignored. The play/pause icon changes only when the app reports the new state. Buffering shows a ring. | Disabled |
+| Several players | Sessions in system priority order; the one playing is shown. **Choose player** pins another. A different app starting playback takes over again, like the system media controls. | — |
+| Volume | `AudioManager` media stream: slider, −/+, mute. Hardware keys and steering-wheel buttons update it live (`VOLUME_CHANGED_ACTION`). | “Volume is set by the vehicle” (fixed-volume devices) |
+| Bluetooth audio | Connected A2DP / LE Audio outputs (`AudioDeviceCallback`, no Bluetooth permission needed). A phone streaming *to* a head unit appears as a “Bluetooth audio” session and can be controlled. | “Not connected · Tap to pair” opens Bluetooth settings |
+| FM Radio shortcut | Opens the first installed tuner app from `MediaCatalog.fmRadioPackages` (AAOS, MTC, FYT, AOSP, Qualcomm, Samsung, Xiaomi, …). Android has no standard radio intent, so add a head unit's package there if it is missing. | “No radio app found” (disabled) |
+| Spotify / YouTube Music | Opens the app; if it is not installed, opens its Play Store page. | — |
+| More media apps | Every installed app that exposes a `MediaBrowserService`, with its real icon. | — |
+| Recently played | `ListeningHistoryRecorder` (started in bootstrap, so it runs whichever screen is open) records a track after **10 s** of real playback, so skipped tracks stay out. Stored locally (`media.recent_tracks.v1`, 30 entries). Tap to replay: the app's session `playFromMediaId`/`playFromSearch`, else the standard `MEDIA_PLAY_FROM_SEARCH` intent, else open the app; the snackbar says which. | “Songs you listen to for a while appear here” |
+| Media notification controls | The controls act on the same sessions that apps publish with their media notifications, so anything with a media notification can be controlled from VELTRIX. VELTRIX posts no notification of its own: it plays nothing. | — |
+
+### Notification access
+
+Android shares other apps' media sessions only with apps that hold **notification access** (`MediaNotificationListener`, which reads no notification contents). The Media Center asks for it with an explanation and an **Allow access** button that opens the right settings screen. Access is re-checked when the app resumes and as soon as the system binds the listener, so nothing needs a restart.
+
+On Android 13+, a **sideloaded** APK may show the switch greyed out (“restricted setting”). The user must first open *App info › ⋮ › Allow restricted settings*; the screen says so. Play Store installs are not affected. For development: `adb shell cmd notification allow_listener com.iroshana.veltrix/com.iroshana.veltrix.media.MediaNotificationListener 0`.
+
+### Layout
+
+- **Landscape** (≥ 640 px wide): player on the left, *Sources / Recent* on the right. Only the right-hand list scrolls, so the controls never move. Button and artwork sizes scale with the panel height. Below 340 px of height (phones in landscape), volume moves to the right panel to keep the transport buttons large.
+- **Portrait**: large artwork, then track, seek bar, transport and volume, then sources and history in one scroll.
+- Targets are at least 56 dp; Play/Pause is 64–96 dp.
+
+### Native side
+
+`android/app/src/main/kotlin/com/iroshana/veltrix/media/`
+
+| File | Role |
+|---|---|
+| `MediaCenterPlugin.kt` | Registers the channels `com.iroshana.veltrix/media` (methods), `…/sessions` and `…/audio` (events) in `MainActivity` |
+| `MediaSessionMonitor.kt` | Tracks sessions, sends commands, encodes artwork, replays history |
+| `AudioMonitor.kt` | Media volume, mute and Bluetooth outputs |
+| `MediaApps.kt` | Labels, icons, launching, Play Store pages, Bluetooth settings |
+| `MediaNotificationListener.kt` | The notification-access grant |
+
+The Dart side shares one native subscription per event channel (`SharedLatestStream`) between the dashboard, the Media Center and the history recorder. The manifest adds the listener service and `<queries>` for launcher activities, media browser services, play-from-search and `market://` (package visibility, Android 11+).
+
+On iOS, macOS, Windows and Linux the Media Center says that media control needs Android: those platforms don't let an app read or control other apps' playback (`PlatformCapabilities.canControlMediaSessions`).
 
 ## Responsive system
 
@@ -212,6 +261,10 @@ flutter test --coverage
 | Weather (WMO mapping, Open-Meteo parsing, coordinate rounding, refresh policy) | `test/features/dashboard/weather_test.dart` |
 | Startup flow | `test/features/startup/startup_cubit_test.dart` |
 | Dependency injection | `test/core/di/injection_test.dart` |
+| Media Center: every state (needs access, unsupported, nothing playing, playing, long text with artwork and several players, live radio) on 16 screens, 1.3× text, light theme, fixed volume; commands, seek, player switching, access flow, volume, shortcuts, Bluetooth, history | `test/features/media/media_center_page_test.dart` |
+| Media domain (position extrapolation, capabilities, primary session, inventory, history JSON, formatting) | `test/features/media/media_domain_test.dart` |
+| Media platform channel: payload parsing, method contract, error handling, artwork cache, one shared native listener, non-Android behaviour | `test/features/media/media_platform_test.dart` |
+| Listening history (10 s rule, skips, several apps), history storage, player/volume/library cubits | `test/features/media/media_state_test.dart` |
 | Routing | `test/app/router/app_router_test.dart` |
 | Theme configuration | `test/app/theme/app_theme_test.dart` |
 | Responsive utilities | `test/core/responsive/responsive_test.dart` |
@@ -234,6 +287,7 @@ External dependencies are mocked with `mocktail`. SharedPreferences uses the off
 More limitations:
 
 - Installed-app listing, launching apps, orientation locking and running as the default launcher are platform features for later modules. `PlatformCapabilities` already exposes flags for them.
-- Dashboard: vehicle voltage needs the OBD2 module, and now-playing needs the media module (see *Home Dashboard*). GPS speed and heading need a sky view: in tunnels the last values stay on screen. Desktop location (macOS/Windows/Linux) usually comes from Wi-Fi positioning, so speed and heading are often missing there, while weather still works.
+- Dashboard: vehicle voltage needs the OBD2 module (see *Home Dashboard*). GPS speed and heading need a sky view: in tunnels the last values stay on screen. Desktop location (macOS/Windows/Linux) usually comes from Wi-Fi positioning, so speed and heading are often missing there, while weather still works.
+- Media Center: Android only (see above). Volume controls the device's media stream; a cast/remote session's own volume is not controlled yet. Some apps keep a session open after playback ends; sessions with no track are hidden. Apps decide what “previous” and replaying a track do, and some ignore replay requests; history keeps no artwork.
 - The auth interceptor is ready, but there is no auth API yet, so a 401 only clears stored tokens. Token refresh will go in `AuthTokenProvider`.
 - No custom font is bundled. Add one under `assets/fonts/`, then set `AppTypography.fontFamily`.

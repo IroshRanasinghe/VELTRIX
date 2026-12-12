@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:veltrix/app/router/app_router.dart';
 import 'package:veltrix/app/router/app_routes.dart';
 import 'package:veltrix/core/di/injection.dart';
 import 'package:veltrix/features/dashboard/presentation/pages/home_dashboard_page.dart';
+import 'package:veltrix/features/media/presentation/pages/media_center_page.dart';
 import 'package:veltrix/features/settings/presentation/pages/settings_page.dart';
 import 'package:veltrix/shared/widgets/placeholder_page.dart';
 
@@ -22,9 +24,16 @@ void main() {
     expect(find.byType(SettingsPage), findsOneWidget);
   });
 
-  testWidgets('every planned module has a placeholder route', (tester) async {
+  testWidgets('media route renders the Media Center', (tester) async {
+    await TestApp().pump(tester, initialLocation: FeatureDestination.media.path);
+    expect(find.byType(MediaCenterPage), findsOneWidget);
+    expect(find.byType(PlaceholderPage), findsNothing);
+  });
+
+  testWidgets('every module not built yet has a placeholder route', (tester) async {
     final router = await TestApp().pump(tester, initialLocation: AppRoutes.home);
     for (final destination in FeatureDestination.values) {
+      if (implementedModules.contains(destination)) continue;
       router.go(destination.path);
       await tester.pumpAndSettle();
       expect(

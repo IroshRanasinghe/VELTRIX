@@ -9,8 +9,8 @@ import '../../../../core/responsive/responsive_layout.dart';
 import '../../../../core/utils/result.dart';
 import '../../../../shared/components/veltrix_wordmark.dart';
 import '../../../../shared/models/dashboard_layout.dart';
+import '../../../media/presentation/bloc/media_player_cubit.dart';
 import '../bloc/dashboard_cubit.dart';
-import '../bloc/media_cubit.dart';
 import '../bloc/power_cubit.dart';
 import '../bloc/telemetry_cubit.dart';
 import '../bloc/weather_cubit.dart';
@@ -39,7 +39,7 @@ class HomeDashboardPage extends StatelessWidget {
       BlocProvider(create: (_) => getIt<TelemetryCubit>()..start()),
       BlocProvider(create: (_) => getIt<WeatherCubit>()),
       BlocProvider(create: (_) => getIt<PowerCubit>()..start()),
-      BlocProvider(create: (_) => getIt<MediaCubit>()..start()),
+      BlocProvider(create: (_) => getIt<MediaPlayerCubit>()..start()),
     ],
     child: const HomeDashboardView(),
   );

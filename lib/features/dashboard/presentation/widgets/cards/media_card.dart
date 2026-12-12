@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../../app/theme/app_tokens.dart';
-import '../../../../../core/extensions/context_extensions.dart';
-import '../../../domain/entities/now_playing.dart';
-import '../../bloc/media_cubit.dart';
+import '../../../../media/domain/entities/media_session.dart';
+import '../../../../media/presentation/bloc/media_player_cubit.dart';
+import '../../../../media/presentation/widgets/media_common.dart';
 import '../dashboard_panel.dart';
 
-/// Mini player for the active media session. Transport controls appear only
-/// when something is actually playing.
+/// Mini player for the device's active media session (any app). Transport
+/// controls appear only while there is a session to control.
 class MediaCard extends StatelessWidget {
   const MediaCard({required this.onOpen, super.key});
 
@@ -18,35 +18,41 @@ class MediaCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nowPlaying = context.watch<MediaCubit>().state;
+    final state = context.watch<MediaPlayerCubit>().state;
+    final session = state.current;
+    final emptyCaption = state.access == MediaAccess.needsPermission
+        ? 'Tap to connect your music'
+        : 'Tap to open Media';
     return DashboardPanel(
       onTap: onOpen,
-      semanticLabel: nowPlaying == null
+      semanticLabel: session == null
           ? 'Music. Nothing playing. Open media'
-          : 'Now playing ${nowPlaying.title}${nowPlaying.artist == null ? '' : ' by ${nowPlaying.artist}'}',
+          : 'Now playing ${session.title ?? session.appName}'
+                '${session.artist == null ? '' : ' by ${session.artist}'}',
       child: LayoutBuilder(
         builder: (context, constraints) {
           // Budget height explicitly: controls and progress first, then the
           // body takes what is left and picks a layout that fits it.
-          final showControls = nowPlaying != null && constraints.maxHeight >= 120;
-          final progress = nowPlaying?.progress;
+          final showControls = session != null && constraints.maxHeight >= 120;
+          final showProgress = session != null && !session.isLive && session.position != null;
           final reserved =
               (showControls ? _Controls.height + AppSpacing.xs : 0) +
-              (progress != null ? 3 + AppSpacing.sm : 0);
+              (showProgress ? 3 + AppSpacing.sm : 0);
           final bodyHeight = constraints.maxHeight - reserved;
           final stacked = bodyHeight >= 170 && constraints.maxWidth >= 150;
           final info = _TrackInfo(
-            nowPlaying: nowPlaying,
+            session: session,
+            emptyCaption: emptyCaption,
             // Title + caption need ~46 px at 1x text; scale with the user's
             // text size so large text drops the caption instead of clipping.
             showCaption: bodyHeight >= MediaQuery.textScalerOf(context).scale(46),
           );
-          final artwork = _Artwork(playing: nowPlaying?.isPlaying ?? false);
+          final artwork = MediaArtwork(session: session);
           final body = stacked
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: artwork),
+                    Expanded(child: Center(child: artwork)),
                     const SizedBox(height: AppSpacing.md),
                     info,
                   ],
@@ -69,16 +75,22 @@ class MediaCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(child: body),
-              if (progress != null) ...[
+              if (showProgress) ...[
                 const SizedBox(height: AppSpacing.sm),
-                ClipRRect(
-                  borderRadius: AppRadius.pillAll,
-                  child: LinearProgressIndicator(value: progress, minHeight: 3),
+                PlaybackTicker(
+                  session: session,
+                  builder: (context, _) => ClipRRect(
+                    borderRadius: AppRadius.pillAll,
+                    child: LinearProgressIndicator(
+                      value: session.progressAt(DateTime.now()) ?? 0,
+                      minHeight: 3,
+                    ),
+                  ),
                 ),
               ],
               if (showControls) ...[
                 const SizedBox(height: AppSpacing.xs),
-                _Controls(isPlaying: nowPlaying.isPlaying),
+                _Controls(session: session),
               ],
             ],
           );
@@ -88,65 +100,30 @@ class MediaCard extends StatelessWidget {
   }
 }
 
-class _Artwork extends StatelessWidget {
-  const _Artwork({required this.playing});
-
-  final bool playing;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return AspectRatio(
-      aspectRatio: 1,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: AppRadius.lgAll,
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              colors.primary.withValues(alpha: 0.55),
-              colors.primary.withValues(alpha: 0.12),
-            ],
-          ),
-        ),
-        child: LayoutBuilder(
-          builder: (context, box) => Icon(
-            playing ? Icons.graphic_eq_rounded : Icons.music_note_rounded,
-            size: box.maxWidth * 0.45,
-            color: colors.onPrimary.withValues(alpha: 0.9),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _TrackInfo extends StatelessWidget {
-  const _TrackInfo({required this.nowPlaying, required this.showCaption});
+  const _TrackInfo({required this.session, required this.emptyCaption, required this.showCaption});
 
-  final NowPlaying? nowPlaying;
+  final MediaSession? session;
+  final String emptyCaption;
   final bool showCaption;
 
   @override
   Widget build(BuildContext context) {
-    final playing = nowPlaying;
+    final playing = session;
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          playing?.title ?? 'Nothing playing',
+          playing == null ? 'Nothing playing' : playing.title ?? playing.appName,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: context.textStyles.titleMedium,
+          style: Theme.of(context).textTheme.titleMedium,
         ),
         if (showCaption)
           TileCaption(
-            playing == null
-                ? 'Tap to open Media'
-                : [playing.artist, playing.source].nonNulls.join(' · '),
+            playing == null ? emptyCaption : [playing.artist, playing.appName].nonNulls.join(' · '),
           ),
       ],
     );
@@ -154,15 +131,16 @@ class _TrackInfo extends StatelessWidget {
 }
 
 class _Controls extends StatelessWidget {
-  const _Controls({required this.isPlaying});
+  const _Controls({required this.session});
 
-  final bool isPlaying;
+  final MediaSession session;
 
   static const double height = 56;
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.read<MediaCubit>();
+    final cubit = context.read<MediaPlayerCubit>();
+    final playing = session.isPlaying;
     return SizedBox(
       height: height,
       child: FittedBox(
@@ -173,21 +151,21 @@ class _Controls extends StatelessWidget {
               tooltip: 'Previous',
               iconSize: 32,
               icon: const Icon(Icons.skip_previous_rounded),
-              onPressed: cubit.skipPrevious,
+              onPressed: session.can(MediaControl.previous) ? cubit.skipPrevious : null,
             ),
             const SizedBox(width: AppSpacing.sm),
             IconButton.filled(
-              tooltip: isPlaying ? 'Pause' : 'Play',
+              tooltip: playing ? 'Pause' : 'Play',
               iconSize: 36,
-              icon: Icon(isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
-              onPressed: cubit.togglePlayPause,
+              icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+              onPressed: session.canTogglePlayback ? cubit.togglePlayPause : null,
             ),
             const SizedBox(width: AppSpacing.sm),
             IconButton(
               tooltip: 'Next',
               iconSize: 32,
               icon: const Icon(Icons.skip_next_rounded),
-              onPressed: cubit.skipNext,
+              onPressed: session.can(MediaControl.next) ? cubit.skipNext : null,
             ),
           ],
         ),

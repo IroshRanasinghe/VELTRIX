@@ -3,11 +3,9 @@ import 'dart:async';
 import 'package:veltrix/core/errors/failures.dart';
 import 'package:veltrix/core/utils/result.dart';
 import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
-import 'package:veltrix/features/dashboard/domain/entities/now_playing.dart';
 import 'package:veltrix/features/dashboard/domain/entities/power_status.dart';
 import 'package:veltrix/features/dashboard/domain/entities/weather_report.dart';
 import 'package:veltrix/features/dashboard/domain/repositories/location_repository.dart';
-import 'package:veltrix/features/dashboard/domain/repositories/media_session_repository.dart';
 import 'package:veltrix/features/dashboard/domain/repositories/power_repository.dart';
 import 'package:veltrix/features/dashboard/domain/repositories/weather_repository.dart';
 
@@ -76,34 +74,6 @@ class FakePowerRepository implements PowerRepository {
   @override
   Stream<double?> vehicleVoltage() => Stream.value(voltage);
 }
-
-class FakeMediaSessionRepository implements MediaSessionRepository {
-  FakeMediaSessionRepository(this.nowPlaying);
-
-  final NowPlaying? nowPlaying;
-  int toggles = 0;
-
-  @override
-  Stream<NowPlaying?> watch() => Stream.value(nowPlaying);
-
-  @override
-  Future<void> togglePlayPause() async => toggles++;
-
-  @override
-  Future<void> skipNext() async {}
-
-  @override
-  Future<void> skipPrevious() async {}
-}
-
-const sampleTrack = NowPlaying(
-  title: 'Midnight Drive (Extended Mix)',
-  artist: 'Neon Avenue',
-  source: 'Spotify',
-  isPlaying: true,
-  position: Duration(minutes: 1, seconds: 20),
-  duration: Duration(minutes: 4),
-);
 
 LocationFix fixAt(
   DateTime time, {

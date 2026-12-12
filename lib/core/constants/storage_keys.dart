@@ -18,6 +18,9 @@ abstract final class StorageKeys {
     generalSettings,
   };
 
+  // Media Center listening history (not a setting: a settings reset keeps it).
+  static const recentTracks = 'media.recent_tracks.v1';
+
   // Secure storage.
   static const accessToken = 'auth.access_token';
   static const refreshToken = 'auth.refresh_token';

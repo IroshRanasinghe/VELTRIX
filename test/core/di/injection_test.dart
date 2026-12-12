@@ -11,6 +11,15 @@ import 'package:veltrix/core/platform/platform_capabilities.dart';
 import 'package:veltrix/core/storage/key_value_store.dart';
 import 'package:veltrix/core/storage/secure_store.dart';
 import 'package:veltrix/core/utils/app_logger.dart';
+import 'package:veltrix/features/media/data/repositories/platform_media_session_repository.dart';
+import 'package:veltrix/features/media/domain/repositories/audio_repository.dart';
+import 'package:veltrix/features/media/domain/repositories/media_apps_repository.dart';
+import 'package:veltrix/features/media/domain/repositories/media_session_repository.dart';
+import 'package:veltrix/features/media/domain/repositories/recent_tracks_repository.dart';
+import 'package:veltrix/features/media/domain/services/listening_history_recorder.dart';
+import 'package:veltrix/features/media/presentation/bloc/media_library_cubit.dart';
+import 'package:veltrix/features/media/presentation/bloc/media_player_cubit.dart';
+import 'package:veltrix/features/media/presentation/bloc/volume_cubit.dart';
 import 'package:veltrix/features/settings/domain/repositories/settings_repository.dart';
 import 'package:veltrix/features/settings/presentation/bloc/theme_cubit.dart';
 import 'package:veltrix/features/startup/presentation/bloc/startup_cubit.dart';
@@ -47,6 +56,14 @@ void main() {
     expect(container<StartupCubit>(), isA<StartupCubit>());
     expect(container<AppRouter>(), isA<AppRouter>());
     expect(container<AppLifecycleObserver>(), isA<AppLifecycleObserver>());
+    expect(container<MediaSessionRepository>(), isA<PlatformMediaSessionRepository>());
+    expect(container<AudioRepository>(), isA<AudioRepository>());
+    expect(container<MediaAppsRepository>(), isA<MediaAppsRepository>());
+    expect(container<RecentTracksRepository>(), isA<RecentTracksRepository>());
+    expect(container<ListeningHistoryRecorder>(), isA<ListeningHistoryRecorder>());
+    expect(container<MediaPlayerCubit>(), isA<MediaPlayerCubit>());
+    expect(container<VolumeCubit>(), isA<VolumeCubit>());
+    expect(container<MediaLibraryCubit>(), isA<MediaLibraryCubit>());
   });
 
   test('Dio is configured from AppConfig', () {

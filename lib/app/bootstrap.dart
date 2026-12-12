@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/di/injection.dart';
 import '../core/utils/app_logger.dart';
+import '../features/media/domain/services/listening_history_recorder.dart';
 import '../features/settings/presentation/bloc/theme_cubit.dart';
 import 'app.dart';
 import 'app_bloc_observer.dart';
@@ -31,6 +32,9 @@ Future<void> bootstrap() async {
     runApp(FatalErrorApp(error: error));
     return;
   }
+
+  // "Recently played" records real listening app-wide, whichever screen is open.
+  getIt<ListeningHistoryRecorder>().start();
 
   logger.info(
     'VELTRIX starting · ${config.environment.name}'

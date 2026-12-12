@@ -11,11 +11,13 @@ import 'package:veltrix/features/dashboard/domain/entities/power_status.dart';
 import 'package:veltrix/features/dashboard/presentation/bloc/dashboard_cubit.dart';
 import 'package:veltrix/features/dashboard/presentation/pages/home_dashboard_page.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/cards/compass_card.dart';
+import 'package:veltrix/features/media/domain/entities/media_session.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/shared/models/dashboard_layout.dart';
 import 'package:veltrix/shared/models/theme_options.dart';
 
 import '../../helpers/dashboard_fakes.dart';
+import '../../helpers/media_fakes.dart';
 import '../../helpers/pump_app.dart';
 
 const screens = {
@@ -56,7 +58,7 @@ TestApp liveDataApp({AppSettings stored = const AppSettings()}) => TestApp(
   stored: stored,
   weather: FakeWeatherRepository(result: Success(sampleWeather)),
   power: FakePowerRepository(device: const DeviceBattery(levelPercent: 82, charging: false)),
-  media: FakeMediaSessionRepository(sampleTrack),
+  media: FakeMediaSessionRepository(samplePlaying),
 );
 
 /// Feeds a fix (90 km/h heading east) and lets every widget update.
@@ -158,7 +160,7 @@ void main() {
 
     testWidgets('mini player controls reach the media session', (tester) async {
       setScreen(tester, const Size(1280, 720));
-      final media = FakeMediaSessionRepository(sampleTrack);
+      final media = FakeMediaSessionRepository(samplePlaying);
       await TestApp(
         stored: const AppSettings(
           dashboard: DashboardPreferences(
@@ -173,7 +175,9 @@ void main() {
         media: media,
       ).pump(tester);
       await tester.tap(find.byTooltip('Pause'));
-      expect(media.toggles, 1);
+      await tester.tap(find.byTooltip('Next'));
+      expect(media.commands.map((c) => c.$2), [MediaCommand.pause, MediaCommand.next]);
+      expect(media.commands.first.$1, sampleSession.id);
     });
 
     testWidgets('denied location explains itself and asks again on tap', (tester) async {

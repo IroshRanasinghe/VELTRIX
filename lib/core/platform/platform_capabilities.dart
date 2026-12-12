@@ -31,6 +31,12 @@ class PlatformCapabilities {
   /// Installed-app enumeration and launching (future `apps` feature).
   bool get canListInstalledApps => isAndroid;
 
+  /// Reading and controlling other apps' media sessions, the media volume
+  /// and launching media apps. Android exposes these through
+  /// `MediaSessionManager` (with notification access); iOS and desktop
+  /// platforms don't let an app see other apps' playback.
+  bool get canControlMediaSessions => isAndroid;
+
   /// Orientation locking is meaningful only on mobile/head-unit hardware.
   bool get supportsOrientationLock => isMobile;
 }

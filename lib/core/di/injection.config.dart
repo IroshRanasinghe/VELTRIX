@@ -35,28 +35,48 @@ import 'package:veltrix/features/dashboard/data/repositories/device_power_reposi
     as _i751;
 import 'package:veltrix/features/dashboard/data/repositories/geolocator_location_repository.dart'
     as _i416;
-import 'package:veltrix/features/dashboard/data/repositories/idle_media_session_repository.dart'
-    as _i496;
 import 'package:veltrix/features/dashboard/data/repositories/weather_repository_impl.dart'
     as _i464;
 import 'package:veltrix/features/dashboard/domain/repositories/location_repository.dart'
     as _i660;
-import 'package:veltrix/features/dashboard/domain/repositories/media_session_repository.dart'
-    as _i521;
 import 'package:veltrix/features/dashboard/domain/repositories/power_repository.dart'
     as _i862;
 import 'package:veltrix/features/dashboard/domain/repositories/weather_repository.dart'
     as _i474;
 import 'package:veltrix/features/dashboard/presentation/bloc/dashboard_cubit.dart'
     as _i130;
-import 'package:veltrix/features/dashboard/presentation/bloc/media_cubit.dart'
-    as _i1025;
 import 'package:veltrix/features/dashboard/presentation/bloc/power_cubit.dart'
     as _i141;
 import 'package:veltrix/features/dashboard/presentation/bloc/telemetry_cubit.dart'
     as _i761;
 import 'package:veltrix/features/dashboard/presentation/bloc/weather_cubit.dart'
     as _i611;
+import 'package:veltrix/features/media/data/datasources/media_platform_channel.dart'
+    as _i35;
+import 'package:veltrix/features/media/data/repositories/local_recent_tracks_repository.dart'
+    as _i585;
+import 'package:veltrix/features/media/data/repositories/platform_audio_repository.dart'
+    as _i461;
+import 'package:veltrix/features/media/data/repositories/platform_media_apps_repository.dart'
+    as _i656;
+import 'package:veltrix/features/media/data/repositories/platform_media_session_repository.dart'
+    as _i189;
+import 'package:veltrix/features/media/domain/repositories/audio_repository.dart'
+    as _i412;
+import 'package:veltrix/features/media/domain/repositories/media_apps_repository.dart'
+    as _i44;
+import 'package:veltrix/features/media/domain/repositories/media_session_repository.dart'
+    as _i456;
+import 'package:veltrix/features/media/domain/repositories/recent_tracks_repository.dart'
+    as _i659;
+import 'package:veltrix/features/media/domain/services/listening_history_recorder.dart'
+    as _i696;
+import 'package:veltrix/features/media/presentation/bloc/media_library_cubit.dart'
+    as _i944;
+import 'package:veltrix/features/media/presentation/bloc/media_player_cubit.dart'
+    as _i237;
+import 'package:veltrix/features/media/presentation/bloc/volume_cubit.dart'
+    as _i147;
 import 'package:veltrix/features/settings/data/datasources/settings_local_data_source.dart'
     as _i189;
 import 'package:veltrix/features/settings/data/repositories/settings_repository_impl.dart'
@@ -86,21 +106,45 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i488.PlatformCapabilities>(
       () => registerModule.platformCapabilities,
     );
+    gh.lazySingleton<_i35.MediaPlatformChannel>(
+      () => const _i35.MediaPlatformChannel(),
+    );
+    gh.lazySingleton<_i456.MediaSessionRepository>(
+      () => _i189.PlatformMediaSessionRepository(
+        gh<_i35.MediaPlatformChannel>(),
+        gh<_i488.PlatformCapabilities>(),
+        gh<_i762.AppLogger>(),
+      ),
+    );
+    gh.factory<_i237.MediaPlayerCubit>(
+      () => _i237.MediaPlayerCubit(gh<_i456.MediaSessionRepository>()),
+    );
     gh.lazySingleton<_i862.PowerRepository>(
       () => _i751.DevicePowerRepository(),
     );
     gh.lazySingleton<_i824.SecureStore>(
       () => _i824.FlutterSecureStore(gh<_i558.FlutterSecureStorage>()),
     );
+    gh.lazySingleton<_i44.MediaAppsRepository>(
+      () => _i656.PlatformMediaAppsRepository(
+        gh<_i35.MediaPlatformChannel>(),
+        gh<_i488.PlatformCapabilities>(),
+        gh<_i762.AppLogger>(),
+      ),
+    );
     gh.lazySingleton<_i754.AppRouter>(
       () => _i754.AppRouter(gh<_i762.AppLogger>()),
       dispose: (i) => i.dispose(),
     );
-    gh.lazySingleton<_i521.MediaSessionRepository>(
-      () => const _i496.IdleMediaSessionRepository(),
-    );
     gh.factory<_i141.PowerCubit>(
       () => _i141.PowerCubit(gh<_i862.PowerRepository>()),
+    );
+    gh.lazySingleton<_i412.AudioRepository>(
+      () => _i461.PlatformAudioRepository(
+        gh<_i35.MediaPlatformChannel>(),
+        gh<_i488.PlatformCapabilities>(),
+        gh<_i762.AppLogger>(),
+      ),
     );
     gh.lazySingleton<_i356.AuthTokenProvider>(
       () => _i356.SecureStoreAuthTokenProvider(gh<_i824.SecureStore>()),
@@ -117,6 +161,9 @@ extension GetItInjectableX on _i174.GetIt {
       () => registerModule.weatherDio(gh<_i991.AppConfig>()),
       instanceName: 'weatherDio',
     );
+    gh.factory<_i147.VolumeCubit>(
+      () => _i147.VolumeCubit(gh<_i412.AudioRepository>()),
+    );
     gh.lazySingleton<_i903.AppLifecycleObserver>(
       () => _i903.AppLifecycleObserver(gh<_i762.AppLogger>()),
       dispose: (i) => i.dispose(),
@@ -126,9 +173,6 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i488.PlatformCapabilities>(),
         gh<_i762.AppLogger>(),
       ),
-    );
-    gh.factory<_i1025.MediaCubit>(
-      () => _i1025.MediaCubit(gh<_i521.MediaSessionRepository>()),
     );
     gh.lazySingleton<_i189.SettingsLocalDataSource>(
       () => _i189.SettingsLocalDataSource(
@@ -147,6 +191,19 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i361.Dio>(instanceName: 'weatherDio'),
       ),
     );
+    gh.lazySingleton<_i659.RecentTracksRepository>(
+      () => _i585.LocalRecentTracksRepository(
+        gh<_i85.KeyValueStore>(),
+        gh<_i762.AppLogger>(),
+      ),
+    );
+    gh.lazySingleton<_i696.ListeningHistoryRecorder>(
+      () => _i696.ListeningHistoryRecorder(
+        gh<_i456.MediaSessionRepository>(),
+        gh<_i659.RecentTracksRepository>(),
+      ),
+      dispose: (i) => i.dispose(),
+    );
     gh.lazySingleton<_i361.Dio>(
       () => registerModule.dio(
         gh<_i991.AppConfig>(),
@@ -161,6 +218,13 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i66.ThemeCubit>(
       () => _i66.ThemeCubit(gh<_i939.SettingsRepository>()),
+    );
+    gh.factory<_i944.MediaLibraryCubit>(
+      () => _i944.MediaLibraryCubit(
+        gh<_i44.MediaAppsRepository>(),
+        gh<_i456.MediaSessionRepository>(),
+        gh<_i659.RecentTracksRepository>(),
+      ),
     );
     gh.lazySingleton<_i525.ApiClient>(
       () => _i525.ApiClient(gh<_i361.Dio>(), gh<_i991.AppConfig>()),

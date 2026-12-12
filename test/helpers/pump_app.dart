@@ -5,19 +5,20 @@ import 'package:veltrix/app/app.dart';
 import 'package:veltrix/app/router/app_router.dart';
 import 'package:veltrix/core/di/injection.dart';
 import 'package:veltrix/core/utils/result.dart';
-import 'package:veltrix/features/dashboard/data/repositories/idle_media_session_repository.dart';
 import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
-import 'package:veltrix/features/dashboard/domain/repositories/media_session_repository.dart';
 import 'package:veltrix/features/dashboard/presentation/bloc/dashboard_cubit.dart';
-import 'package:veltrix/features/dashboard/presentation/bloc/media_cubit.dart';
 import 'package:veltrix/features/dashboard/presentation/bloc/power_cubit.dart';
 import 'package:veltrix/features/dashboard/presentation/bloc/telemetry_cubit.dart';
 import 'package:veltrix/features/dashboard/presentation/bloc/weather_cubit.dart';
+import 'package:veltrix/features/media/presentation/bloc/media_library_cubit.dart';
+import 'package:veltrix/features/media/presentation/bloc/media_player_cubit.dart';
+import 'package:veltrix/features/media/presentation/bloc/volume_cubit.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/bloc/theme_cubit.dart';
 import 'package:veltrix/features/startup/presentation/bloc/startup_cubit.dart';
 
 import 'dashboard_fakes.dart';
+import 'media_fakes.dart';
 import 'mocks.dart';
 
 /// Wires the real app with a mocked [SettingsRepository] and fake device
@@ -29,12 +30,18 @@ class TestApp {
     LocationAvailability location = LocationAvailability.available,
     FakeWeatherRepository? weather,
     FakePowerRepository? power,
-    MediaSessionRepository? media,
+    FakeMediaSessionRepository? media,
+    FakeAudioRepository? audio,
+    FakeMediaAppsRepository? apps,
+    FakeRecentTracksRepository? recents,
   }) : repository = MockSettingsRepository(),
        locationRepository = FakeLocationRepository(current: location),
        weatherRepository = weather ?? FakeWeatherRepository(),
        powerRepository = power ?? FakePowerRepository(),
-       mediaRepository = media ?? const IdleMediaSessionRepository() {
+       mediaRepository = media ?? FakeMediaSessionRepository(),
+       audioRepository = audio ?? FakeAudioRepository(),
+       appsRepository = apps ?? FakeMediaAppsRepository(),
+       recentsRepository = recents ?? FakeRecentTracksRepository() {
     registerTestFallbacks();
     when(repository.load).thenAnswer((_) async => Success(stored));
     when(() => repository.saveTheme(any())).thenAnswer((_) async => const Success(null));
@@ -49,14 +56,21 @@ class TestApp {
       ..registerFactory<TelemetryCubit>(() => TelemetryCubit(locationRepository, MockAppLogger()))
       ..registerFactory<WeatherCubit>(() => WeatherCubit(weatherRepository))
       ..registerFactory<PowerCubit>(() => PowerCubit(powerRepository))
-      ..registerFactory<MediaCubit>(() => MediaCubit(mediaRepository));
+      ..registerFactory<MediaPlayerCubit>(() => MediaPlayerCubit(mediaRepository))
+      ..registerFactory<VolumeCubit>(() => VolumeCubit(audioRepository))
+      ..registerFactory<MediaLibraryCubit>(
+        () => MediaLibraryCubit(appsRepository, mediaRepository, recentsRepository),
+      );
   }
 
   final MockSettingsRepository repository;
   final FakeLocationRepository locationRepository;
   final FakeWeatherRepository weatherRepository;
   final FakePowerRepository powerRepository;
-  final MediaSessionRepository mediaRepository;
+  final FakeMediaSessionRepository mediaRepository;
+  final FakeAudioRepository audioRepository;
+  final FakeMediaAppsRepository appsRepository;
+  final FakeRecentTracksRepository recentsRepository;
   late final ThemeCubit themeCubit;
 
   Future<GoRouter> pump(WidgetTester tester, {String? initialLocation}) async {
