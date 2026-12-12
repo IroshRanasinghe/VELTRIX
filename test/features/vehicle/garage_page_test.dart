@@ -309,30 +309,21 @@ void main() {
     expect(find.text('Unsaved changes'), findsOneWidget);
   });
 
-  testWidgets('garage pickers are locked while moving', (tester) async {
+  testWidgets('garage pickers keep working while moving', (tester) async {
     setMediaScreen(tester, const Size(1280, 720));
     final app = TestApp(vehicleProfiles: FakeVehicleProfileRepository(_saved));
     await app.pump(tester, initialLocation: FeatureDestination.vehicle.path);
     final cubit = tester.element(find.byType(GarageView)).read<GarageCubit>();
     final initial = cubit.state.draft.paintId;
-    expect(find.bySemanticsLabel(RegExp('Locked while driving')), findsNothing);
 
-    // Parked: the same tap changes the paint, so the locked check below
-    // isn't vacuous.
+    await _startMoving(tester, app);
     await tester.ensureVisible(find.byType(GaragePaintMedallion).at(1));
     await tester.tap(find.byType(GaragePaintMedallion).at(1));
     await tester.pump();
-    final picked = cubit.state.draft.paintId;
-    expect(picked, isNot(initial));
-
-    await _startMoving(tester, app);
-    expect(find.bySemanticsLabel(RegExp('Locked while driving')), findsOneWidget);
-    await tester.tap(find.byType(GaragePaintMedallion).at(2), warnIfMissed: false);
-    await tester.pump();
-    expect(cubit.state.draft.paintId, picked);
+    expect(cubit.state.draft.paintId, isNot(initial));
   });
 
-  testWidgets('the model search closes when the car starts moving', (tester) async {
+  testWidgets('the model search stays open when the car starts moving', (tester) async {
     setMediaScreen(tester, const Size(1280, 720));
     final app = TestApp(vehicleProfiles: FakeVehicleProfileRepository(_saved));
     await app.pump(tester, initialLocation: FeatureDestination.vehicle.path);
@@ -342,7 +333,7 @@ void main() {
 
     await _startMoving(tester, app);
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(TextField), findsOneWidget);
   });
 
   testWidgets('leaving with unsaved changes asks first', (tester) async {
