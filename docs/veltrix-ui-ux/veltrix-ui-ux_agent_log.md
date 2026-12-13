@@ -4444,3 +4444,321 @@ _Agent ID: a5a9b77a5ebfe3460_
 > **Fix round:** All findings addressed, no new Critical/Important breakage.
 
 _Agent ID: ab59445201c7b5c02_
+
+## Session 38 — 2026-12-13 — Task 10 implementation (Home Hero)
+
+**You (dispatching `flutter-ui-developer-agent`):**
+
+> You are implementing Task 10: Home Hero matches mockups 02 and 05 — part of the VELTRIX phase 1 plan (Flutter automotive launcher).
+>
+> ## Task Description
+> Read your task brief first — it is your requirements, with the exact values to use verbatim:
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-10-brief.md
+> Then read the binding global constraints: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/global-constraints.md
+>
+> ## Context
+> - Done so far: Tasks 1–9 incl. owner corrections (real car photos, no moving locks, spec palettes, Settings typography). Task 9 added `LauncherStatusBar` and the fixed rail — read `task-9-report.md` for what it left to you.
+> - From Task 9's fix round (commit 9eff90c): `LauncherStatusBar` now owns the clock and its 12/24-hour tap toggle; it takes `use24HourClock`, `onToggleClock`, `volumePercent`, `volumeSilent` (passed from `_HomeStatusBar` in home_dashboard_page.dart) and reads only app-wide cubits. The old wide hero still has its own duplicate clock: remove it (mockup 02 has one clock, in the status bar), and drop the `.last` workaround in the hero clock test.
+> - Since Task 9, Home's layouts receive the content-area `ScreenInfo` (below the status bar), so `HomeMetrics.gap`, `screen.height < 640` and `isUltraWide` now judge the content area. Check the hero still sizes as in mockups 02/25 at 1280×720, 1280×480 and 853×480.
+> - The owner insists the UI match the mockups literally. Targets (Read them): `/Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/mockup-shots/02-home-hero.jpg` (live: "SPEED · GPS" big numeral top-left, TRIP / DRIVING / HEADING top-right; the real Aqua photo large (~575 px wide at 1280×720) centred low on the ring turntable; "Where to?" bar with mic button + Home and Work chips; right column = media card, weather card, map card) and `05-home-nothing.jpg` (honest states: muted bar instead of the number, "No GPS fix · Check status ›" amber chip, TRIP/HEADING dashes, "Nothing playing / No controls until a player is active / Open Spotify" card with dashed border, "Weather paused · No internet · last update 08:10, 24°", map card "No location yet / The map appears once GPS has a fix"). Also `25-home-short.jpg` (1280×480: car left, speed right, Where to? + Home, chips row along the bottom) and `26-home-phone.jpg` (portrait) — keep those layouts working and as close as the brief allows.
+> - Controller rulings (binding):
+>   - Right column = media → weather → map card (mockup), replacing the current "Widgets & shortcuts" tile area and battery tile on wide layouts. The app has no real map yet: never draw fake streets. The map card shows the mockup-05 placeholder ("No location yet / The map appears once GPS has a fix") when there's no fix, and with a fix a plain muted card with the chip "Your area · tap for Maps" opening `/navigation` — no invented map lines. Say so in the report as an honesty deviation from mockup 02.
+>   - Home/Work chips: show "Not set" honestly when no place is saved (Places are a later phase).
+>   - Media card follows the existing media session data (real now playing); "Live radio" styling only when the source really is radio.
+> - Visual acceptance: render Home at 1280×720 (live and nothing-available states), 1280×480 and 390×844 with the harness, Read them next to 02/05/25/26, fix every difference that isn't an honesty deviation, and list what remains.
+> ## Before You Begin
+> If anything in the requirements is unclear, ask now.
+>
+> ## Your Job
+> 1. Implement exactly what the task specifies (TDD: run failing tests first, record RED output).
+> 2. Verify: `flutter analyze` → No issues found! Run the full `flutter test` once before committing.
+> 3. Commit with the message in the brief, ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+> 4. Self-review your diff (completeness, quality, YAGNI, test quality), fix issues, then report.
+>
+> Work from: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX (branch dev; commit there).
+>
+> ## You Do Not Dispatch Subagents
+> Do all the work yourself. Never spawn subagents or reviewers; review is scheduled by the controller after you report.
+>
+> ## Code Organization
+> Follow the plan's file structure; follow existing patterns; if a file grows beyond intent, report DONE_WITH_CONCERNS rather than restructuring. If over your head, report BLOCKED/NEEDS_CONTEXT with specifics.
+>
+> ## After Review Findings
+> If resumed with findings: fix, re-run covering tests, append a fix report (changes, command, output) to your report file, reply with the same short status contract.
+>
+> ## Report Format
+> Write your full report to: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-10-report.md
+> (what you implemented, tests + results, TDD evidence RED/GREEN with commands and output, files changed, self-review findings, concerns, and any mockup gaps where the mockup was silent).
+> Then reply with ONLY (under 15 lines): Status (DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT), commits (short SHA + subject), one-line test summary, concerns, report path.
+> IMPORTANT (required, often missed): append that short reply, verbatim, to the end of your report file under a heading `## Final reply` (and do the same after any fix round).
+
+**`flutter-ui-developer-agent`:**
+
+>
+> Status: DONE_WITH_CONCERNS
+> Commit: e83d164 feat(home): Hero layout with status bar and honest empty states
+> Tests: analyze clean; full suite 1082 passed (14 new hero/media tests plus a 10-case nothing-available 1.3x/day-night matrix; customization and favorites-route tests moved to the portrait tablet); renders 02/05(new)/25/26 compared.
+> Concerns: wide Home no longer has user tiles (controller ruling); DashboardPanel restyle (flat s2, 20 px corners, new AppRadius.panel token) and media controls restyle reach the other layouts too; map card is a plain honest card (no streets); weather has no sunset or chevron; car sits about 40 px higher than in the mockup; not checked with flutter run -d macos.
+> Report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-10-report.md
+
+_Agent ID: aaf795b3f7545ab2e_
+
+## Session 39 — 2026-12-13 — Task 10 review (spec + quality)
+
+**You (dispatching `general-purpose`):**
+
+> You are reviewing Task 10 of the VELTRIX phase 1 plan (Flutter). Work from /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX; the `flutter-code-review` skill has the project checklist. Ignore the uncommitted CLAUDE.md and agent-log edits. Your full instructions are in this file — read it first and follow it exactly (including the section at the end). Write your complete report VERBATIM (not condensed) to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-10-review.md:
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/log/t10-review-prompt.md
+
+**`general-purpose`:**
+
+> ### Spec Compliance
+>
+> - ✅ Spec compliant. Every brief item has its hunk:
+>   - Landscape hero drops the greeting, clock and weather. `HeroPanel(showcase: true)` has no `HeroHeader` (hero_panel.dart:1218-1301; home_dashboard_page.dart:337-348). The test `wide home shows status bar above hero` checks `bar.bottom <= hero.top` and that no `HeroHeader` is in the hero (home_dashboard_page_test.dart:2821-2834). The clock test now finds exactly one `^Clock` node (test:3056).
+>   - Top row: "SPEED · GPS", the number and the unit on the left. Trip, Driving and Heading on the right (hero_panel.dart:1251-1285; trip_stats.dart:1775-1833). Tested at test:2836-2858.
+>   - Car on the turntable, then "Where to?" with Home and Work (hero_panel.dart:1231-1298). Tested at test:2855.
+>   - Right column: media, weather, then the map card (home_dashboard_page.dart:360-386). The brief says "tile area" here. The binding controller ruling in `log/t10-context.md:4` replaces it with the map card, so this is justified.
+>   - No fix: a muted `—`, the chip "No GPS fix · Check status ›" that opens `/connectivity`, Trip and Heading `—`, Driving hidden (speed_block.dart:1617-1623; trip_stats.dart:1789-1797). Tested at test:2860-2881, including the ≥ 56 dp chip target.
+>   - Nothing playing: "Nothing playing" and "Open <preferred app>", with no transport controls (media_panel.dart:2004, 2520-2529). Tested at test:2983-3010.
+>   - Weather offline: "Weather paused" with the last update time (home_weather_card.dart:594-606). Tested at test:2911-2940.
+>   - Portrait keeps `HeroHeader` (the `_classic` branch, hero_panel.dart:1303-1354). `hero_header.dart` was not touched, and it needed no change.
+>   - All the brief's Step 1 tests are present, and the 16-screen fit matrix is kept.
+> - ⚠️ Cannot verify from the diff:
+>   - The two Task 10 controller rulings (map card instead of the tile area; Home/Work "Not set") are only in `log/t10-context.md`. They are not in the `progress.md` ledger. The controller should record them there.
+>   - Atlas and Cockpit Home layouts: none exist in `lib/`. `grep -rni "atlas\|cockpit" lib` returned nothing, so the restyle can't have broken them. They will need checking when they are built.
+>   - Portrait tablet: there is no render. Only the fit matrix covers 820×1180 and 1024×1366 (no overflow), plus the customization tests that now run at 820×1180. A by-eye tablet render is recommended.
+>   - I did not re-run the tests. The reported `+1082 All tests passed`, `flutter analyze` clean and `dart format` clean are taken as reported.
+>
+> ### Strengths
+>
+> - **Honest data:**
+>   - The map card never draws fake streets (home_map_card.dart:413-415, 442-491).
+>   - The weather card keeps the last real reading, its time and the reason (home_weather_card.dart:594-606, 663-667), and the test asserts the stale high is gone (test:2923).
+>   - The trip row dims and drops Driving without a fix, instead of showing zeros (trip_stats.dart:1789-1797).
+>   - A saved car loses its caption, but the generic illustration always keeps its "generic illustration" caption (vehicle_stage.dart:1926).
+> - **Touch targets:**
+>   - The reason chip wraps a slim pill in a 56 dp `InkWell` (speed_block.dart:1688-1696).
+>   - The mic sits in a 56 dp-wide target (destination_bar.dart:1050-1051).
+>   - The 40 dp "Open media" icon button, which broke the rule, is gone (media_panel.dart:2099-2107).
+> - **Layering and design system:** no domain or data leakage. New sizes are named constants with mockup references (`_Controls.playLarge` etc. at media_panel.dart:2242-2245; `HeroTripStats.valueSize`; `HomeWeatherCard.iconSize`). A new `AppRadius.panel` token was added rather than a literal (app_tokens.dart:92-100).
+> - **Clean refactors:**
+>   - The duplicated reset dialog was lifted into one `confirmTripReset` (trip_stats.dart:1860-1873), with no copy left behind (speed_block.dart:1729-1742 removed).
+>   - The progress bar is dropped when it would leave no line for the title (media_panel.dart:2161-2164), which fixes a real overflow at 1024×600.
+> - **DI is right:** `MediaLibraryCubit` is `@injectable` (a factory: media_library_cubit.dart:61, injection.config.dart:375), so the new `BlocProvider(create:)` on Home owns its own instance. Closing it on dispose is safe, and `refreshApps()` is wired on resume (home_dashboard_page.dart:236, 258).
+> - **Good tests:**
+>   - The 10-case "nothing available" matrix covers 1.3× text and day/night at 1280×720, 1024×600, 1280×480, 853×480 and 390×844 (test:2942-2968).
+>   - The tests check positions (left/right halves, above the car), not just that widgets exist (test:2847-2857).
+>
+> ### Issues
+>
+> #### Critical (Must Fix)
+>
+> None.
+>
+> #### Important (Should Fix)
+>
+> 1. **Hero eyebrow labels are not muted. The report's claim doesn't match the render. This is mockup drift.**
+>    - Where: speed_block.dart:1429-1435 (`Eyebrow('Speed · GPS')`, no colour) and trip_stats.dart:1846 (`Eyebrow(label)`).
+>    - What's wrong: the report says "The eyebrow is now muted, as in mockups 02 and 25". `Eyebrow` (home_common.dart:50-55) falls back to the theme's `labelSmall` colour. In `renders/02-home-hero.png` and `05-home-nothing.png`, "SPEED · GPS", "TRIP", "DRIVING" and "HEADING" are bright, near-white and bold. In both mockups they are muted grey, lighter weight and widely letter-spaced.
+>    - Why it matters: this is the most visible type difference in the hero, and the owner treats the mockups as literal.
+>    - Fix: pass `color: colors.onSurfaceVariant` (and a lighter weight if the mockup's `.lbl` calls for it) on the hero eyebrows, then re-render.
+>
+> 2. **The car sits about 40 px too high and is slightly too big. The report admits it, but nothing justifies it.**
+>    - Where: hero_panel.dart:1222-1236.
+>    - What's wrong: the context brief said the car should be "centred low on the ring turntable". In render 02 the wheel line is at about y = 560 and the car spans roughly x 170–790. In mockup 02 the wheel line is at about y = 600 and the car spans roughly x 185–760. The rings in the render are drawn well below the wheels and stand out more than in the mockup.
+>    - Why it matters: this isn't honest-data, a ruling or the brief. It is drift, and the car is the hero's main element in both 02 and 05.
+>    - Fix: offset the stage down. For example, give the showcase `VehicleStage` an alignment or bottom inset, or let `VehiclePreview` take a "rings at the wheel line" option. Don't change the shared painter's default.
+>
+> #### Minor (Nice to Have)
+>
+> 1. **Mockup 05: the media panel keeps its live height when empty.**
+>    - Where: home_dashboard_page.dart:364-365.
+>    - In mockup 05 the dashed panel ends at about y = 272, the weather card sits at about y 289–363 and the map starts at about y = 379. In render 05 the panel ends at about y = 304, the weather card sits at about y 322–390 and the map starts at about y = 408.
+>    - This is drift. `HomeMetrics.mediaHeight` could take a smaller share when `empty`.
+>
+> 2. **Mockup 05: the dash is narrower and the unit is placed differently.**
+>    - The render's `—` is about 66 px wide at about y = 184, with KM/H at about x = 203. The mockup's bar is about 120 px wide at about y = 166, with KM/H at about x = 250.
+>    - The trip dashes are also shorter (about 14 px against about 26 px). This is drift from the glyph; a drawn bar would match.
+>
+> 3. **The "Open Spotify" pill is about 230 px wide against about 120 px in the mockup, and its text renders as boxes.**
+>    - The boxes are the known harness font gap (render_screens_test.dart:3214-3216).
+>    - The width is partly that gap. Recheck on a device.
+>
+> 4. **The trip row can scale below 56 dp.**
+>    - Where: hero_panel.dart:1273-1279.
+>    - `HeroTripStats` (whose target has a minimum height of 56 dp, trip_stats.dart:1815) sits inside `FittedBox(scaleDown)` capped at 60 % of the hero width. Any scale-down also shrinks the tap target below 56 dp.
+>    - That's likely at 1024×600 with 1.3× text and long values ("1 h 20 min").
+>    - Focused test to add: wide 1024×600, 1.3× text, a long trip, and assert the `HeroTripStats` `InkWell` height ≥ 56. Better still, scale only the row's content, not the hit box.
+>
+> 5. **No test for the trip reset path.**
+>    - The trip row is now the only reset entry on wide Home (trip_stats.dart:1812), and no test taps it, confirms the dialog or checks `resetTrip`.
+>    - Also untested: `HomeWeatherCard`'s `locationUnavailable` and `loading` states (home_weather_card.dart:614-634), and the `unsupported` reason chip (speed_block.dart:1611-1616).
+>
+> 6. **The trip stats rebuild on every fix.**
+>    - Where: trip_stats.dart:1787 (`context.watch<TelemetryCubit>()`).
+>    - It rebuilds on every telemetry emission, as `SpeedBlock` already does. A `BlocSelector` on (fix present, trip, heading) would follow the checklist's narrow-rebuild rule.
+>
+> 7. **The stage offset doesn't account for the demo badge.**
+>    - Where: hero_panel.dart:1222-1224.
+>    - `stageTop` assumes the label line is `labelSmall × 1.5`. With demo data the label row also holds a `DemoBadge` (speed_block.dart:1433), which may be taller, so the number can overlap the stage top.
+>    - It's cosmetic, because the layout is a `Stack`, but the offset should come from a measured or shared constant.
+>
+> 8. **Unnamed sizes in `_ReasonChip`.**
+>    - Where: speed_block.dart:1641, 1619 and 1668.
+>    - `iconSize = 18`, `iconSize: 10` and `dimension: 18` are literals without a mockup reference. Every other size in the diff is named.
+>
+> 9. **The weather card's switch is dense.**
+>    - Where: home_weather_card.dart:550-606.
+>    - The two report states use immediately invoked closures inside the switch expression. Two small private builder methods would read better. The implementer flagged this too.
+>
+> 10. **"No GPS fix" shows while location is still initialising.**
+>     - `availability == null` (the "Locating…" state in location_status.dart:7) now shows "No GPS fix · Check status ›" at startup (speed_block.dart:1617).
+>     - The mockup sanctions it, but it is slightly less precise during the first second.
+>
+> 11. **Product consequence of the ruling.**
+>     - Wide Home (every landscape screen at least `compactHeight` tall, desktops included) no longer has a tile area. "Customize dashboard" (only in tile_area.dart:162), favourites and the battery tile can't be reached at 1280×720 or on any desktop.
+>     - This follows the binding ruling, but it is worth the owner's explicit sign-off in the final summary.
+>
+> #### Visual check (renders vs mockup-shots)
+>
+> **02-home-hero (1280×720)**
+>
+> | Difference | Verdict |
+> |---|---|
+> | Status bar shows "Toyota Aqua" where the mockup has "Good afternoon", and the clock is 24-hour | Task 9 scope and the user's clock setting. Not this task. |
+> | "SPEED · GPS" and TRIP/DRIVING/HEADING are bright and bold, not muted grey | **Drift.** Important 1. |
+> | Speed numeral slightly taller (about 110 px against about 90 px); KM/H a little lower and further right; trip values about 7 px lower | Minor drift, from the 0.9 line height against the mockup's .8. |
+> | Car about 40 px higher and about 30 px wider; rings show below the wheels | **Drift.** Important 2. |
+> | Home/Work chips wider, with a "Not set" subtitle; Work uses a briefcase icon where the mockup has ▣ | Justified: ruling (log/t10-context.md:5) and Material icon stand-ins. |
+> | Mic, Ion search icon and chip icons in Ion | Match. |
+> | Media shows "NOW PLAYING · Spotify" with a progress bar, about 58 px art, a 60 px Play and 56 px side buttons; the mockup has "LIVE RADIO", 76 px art, a 74 px Play and 60 px side buttons | Justified by different sample content: a track with progress has less height. The radio path is tested (test:3012-3031). |
+> | Equaliser glyph is small at the top right where the mockup has a waveform bar | Minor drift (icon stand-in). |
+> | Weather shows 31°/24° with an amber cloud; no "Sunset" and no chevron | Different sample data. Sunset and chevron are justified: no sunset field, and no destination page. |
+> | Map card is a blank s1 card with the chip, no streets or dot | Justified: honesty ruling. |
+> | Panel corners, flat s2 fill, column width and order | Match. |
+>
+> **05-home-nothing (1280×720)**
+>
+> | Difference | Verdict |
+> |---|---|
+> | Status bar: no battery pill, "Auto · Night" where the mockup has "Auto" | Task 9 scope. |
+> | Labels bright, not muted | **Drift.** Important 1. |
+> | Dash about 66 px wide (mockup about 120 px), sits lower; KM/H at about x = 203 (mockup about 250); short trip dashes | Minor drift (Minor 2). |
+> | Amber "● No GPS fix · Check status ›" chip, position and colour | Match (slightly bolder type). |
+> | Car high, as in 02 | **Drift.** Important 2. The car is the same size in 02 and 05, as intended. |
+> | Home/Work chips shown; the mockup hides them in 05 | Justified-ish: the ruling says show "Not set". The mockup 05 hiding them is not addressed explicitly. Controller to confirm. |
+> | Media panel about 32 px taller, so weather and map start lower | Drift (Minor 1). |
+> | "Open Spotify" pill is wider, and its text renders as boxes | Harness gap and possible drift (Minor 3). |
+> | MEDIA eyebrow, dashed border, "Nothing playing" and the body text | Match. |
+> | Weather uses a cloud-off icon where the mockup has a plain grey cloud; "last update 10:00, 29°" against "08:10, 24°" | The icon is minor drift; the values are sample data. |
+> | Map: "No location yet / The map appears once GPS has a fix" | Match. |
+>
+> **25-home-short (1280×480)**
+>
+> | Difference | Verdict |
+> |---|---|
+> | The restyled media controls (s3 squares, Ion Play with glow, 76 px art, volume square), uppercase KM/H and the Ion search icon | Applied correctly. No overflow, and nothing broken. |
+> | Saved-car caption ("MY VEHICLE · GRAY METALLIC / Toyota Aqua · 2013 Garage ›") is still shown; the mockup has none | Drift, but outside this brief, which only covers the wide hero. `captionForSavedVehicle: false` could be applied on compact too. |
+> | Stats row: three stats with labels under the values, plus a reset icon and divider; the mockup has HEAD/TRIP with labels above | The classic layout predates this task, and the brief keeps it. Note for Task 11. |
+> | Extra Work chip; status bar and chip strip | Ruling, and Task 9 rulings (progress.md:134-136). |
+>
+> **26-home-phone (390×844)**
+>
+> - The restyled media controls match mockup 26's squares and Ion Play. The title is one line with an ellipsis.
+> - The rest of the layout is unchanged by this task, and the brief says portrait keeps `HeroHeader`. Those differences predate this task and belong to Task 11:
+>   - the "SPEED · GPS" label and stacked stats;
+>   - the "Where to?" bar where the mockup has a big card;
+>   - icon-only place buttons;
+>   - the date line under the greeting.
+>
+> **Other layouts**
+>
+> - The `DashboardPanel` restyle (flat s2 fill, 20 px corners) also reaches `BatteryCard`, `WeatherCard` and `FavoritesCard`. These are the only other `DashboardPanel(` users: `grep -rln "DashboardPanel(" lib` returned battery_card, weather_card, favorites_card, media_panel and home_weather_card. That is consistent with the mockup's `.panel`.
+> - The compact chip strip in render 25 shows no regressions.
+> - Atlas and Cockpit: not implemented (see ⚠️).
+>
+> **Named-risk checks run**
+>
+> | Risk | Check | Result |
+> |---|---|---|
+> | `HomeMediaPanel` now reads `MediaLibraryCubit`, so a `ProviderNotFound` wherever it is used outside Home | `grep -rn "HomeMediaPanel(" lib` | Only home_dashboard_page.dart:271, 327, 374 and 433, all under the page's `MultiBlocProvider`. Safe. |
+> | Home's `BlocProvider(create:)` closing a shared `MediaLibraryCubit` | Checked the annotation | `@injectable` factory (media_library_cubit.dart:61, injection.config.dart:375). Safe. |
+> | `locationProblem(state)!` could be null in the chip | Read location_status.dart:6-13 | Non-null for denied, deniedForever and serviceDisabled. Safe. |
+> | Rulings claimed by the implementer | Read log/t10-context.md | Both rulings exist and are binding. They are missing from progress.md. |
+>
+> ### Assessment
+>
+> **Task quality:** Needs fixes
+>
+> **Reasoning:** Functionally the task is complete and well-built. The honest states, layering, DI, touch targets and tests are all sound, and the diff matches the brief and the binding rulings. But two visible, unjustified mockup drifts remain against the owner's literal-mockup rule: the hero eyebrows are bright, not muted (contrary to the report's claim), and the car sits about 40 px high. Both are cheap to fix and should be fixed before the task is signed off.
+
+_Agent ID: aa1bbff16f29a2bea_
+
+## Session 40 — 2026-12-13 — Task 10 fix round 1
+
+**You (dispatching `flutter-ui-developer-agent`):**
+
+> Fix round 1 for Task 10. Findings from the task review (full review: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-10-review.md), with my rulings:
+>
+> 1. [Important] Hero eyebrow labels are not muted (speed_block.dart `Eyebrow('Speed · GPS')`, trip_stats.dart `Eyebrow(label)`). The renders show "SPEED · GPS", TRIP, DRIVING, HEADING bright and bold. Mockups 02/05 have them muted grey, lighter weight, widely letter-spaced. Match the mockup's `.lbl` style (onSurfaceVariant colour, the mockup's weight and letter-spacing). Your report claimed this was done; verify it in the render.
+> 2. [Important] The car sits ~40 px too high and is slightly too big (hero_panel.dart stage). Mockup 02: wheel line ≈ y 600, car spans ≈ x 185–760; render: wheel line ≈ y 560, x 170–790, and the rings show well below the wheels. Move the showcase stage down and size it to match, with the rings at the wheel line as in the mockup. Don't change the shared painter's default.
+> 3. [Minor → fix] Mockup 05: the empty media panel keeps its live height; the panel should end ≈ y 272, weather ≈ y 289–363, map from ≈ y 379 (render: 304 / 322–390 / 408). Give the empty media panel the mockup's smaller height.
+> 4. [Minor → fix] Mockup 05: the no-fix speed dash is ≈ 66 px wide (mockup ≈ 120 px bar at ≈ y 166, KM/H at ≈ x 250) and the trip dashes ≈ 14 px (mockup ≈ 26 px). Match the mockup (a drawn bar is fine), keeping the semantics label "no speed".
+> 5. [Minor → fix] The trip row sits in `FittedBox(scaleDown)` (hero_panel.dart), so its 56 dp tap target can shrink. Scale only the content, not the hit box; test wide 1024×600 at 1.3× text with a long trip ("1 h 20 min") and assert the HeroTripStats target is ≥ 56 dp tall.
+> 6. [Minor → fix] There's no test for the trip reset path, which is now the only reset entry on wide Home. Tap the trip row, confirm the dialog, verify `resetTrip`.
+>
+> Do these with TDD where testable. Covering tests: test/features/dashboard/home_dashboard_page_test.dart and any hero/trip widget tests you touch. Run them, `flutter analyze`, then the full `flutter test`. Regenerate renders (`flutter test tool/render_screens/render_screens_test.dart`) and Read 02-home-hero and 05-home-nothing next to mockup-shots/02-home-hero.jpg and 05-home-nothing.jpg; measure positions again rather than eyeballing. Commit on dev (never stage CLAUDE.md, the agent log or assets/cars). Append a "## Fix round 1" section to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-10-report.md with: what changed, covering tests, the commands run and their output, and the measured positions after the fix. Then append your verbatim final reply under "## Final reply (fix 1)" in that file and return: status, commits, one-line test summary, concerns. Do not dispatch subagents.
+
+**`flutter-ui-developer-agent`:**
+
+>
+> Status: DONE_WITH_CONCERNS
+> Commits: 5bc67f6 fix(home): hero labels, car placement and empty states match mockups 02/05
+> Tests: analyze clean; full suite 1086 passed (5 new: muted labels, car box, empty media height, trip reset flow, 56 dp trip target at 1.3x; no-fix test now checks drawn bars); renders regenerated and measured (car (186,391)–(759,604) against the mockup's (186,390)–(758,604); empty media ends at 273 in both).
+> Concerns: Eyebrow restyle also mutes the Garage caption and tile-area header (same mockup .label style); the 56 dp trip-target test passed before the fix (it guards against regressions; the hit box is now structurally outside the FittedBox); I draw both turntable rings in mockup 05 as well; still not checked with flutter run -d macos.
+> Report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-10-report.md
+
+_Agent ID: aaf795b3f7545ab2e_
+
+## Session 41 — 2026-12-13 — Task 10 re-review round 1
+
+**You (dispatching `general-purpose`):**
+
+> You are doing a scoped re-review of Task 10 fix round 1 in the VELTRIX Flutter repo at /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX. Ignore the uncommitted CLAUDE.md and agent-log edits. Read your instructions in this file and follow them exactly. Write your complete report VERBATIM (not condensed) to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-10-rereview-1.md:
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/log/t10-rereview-1-prompt.md
+
+**`general-purpose`:**
+
+> ### Finding Verdicts
+>
+> 1. **Hero eyebrow labels not muted** — ADDRESSED. home_common.dart `Eyebrow` now uses fontSize 11, FontWeight.w400, letterSpacing 1.76 (0.16 em) and `colors.onSurfaceVariant` by default. The render `renders/02-home-hero.png` shows "SPEED · GPS", TRIP, DRIVING and HEADING muted grey, light and widely spaced, matching mockup 02's labels. Test `hero labels are muted like the mockup` asserts colour, w400 and spacing >= 1.7 for all four labels. Side effects: the other `Eyebrow` users are the tile-area header (tile_area.dart:160) and the vehicle caption (vehicle_stage.dart:77). Both get the same muted `.label` style, which is consistent with the mockups. No caller passes `color:`, so nothing else changes.
+>
+> 2. **Car too high / too big, rings below wheels** — ADDRESSED. hero_panel.dart now places the car in mockup 02's 3:1 `.car` box (10 px overhang, 6 px above the search bar), and draws its own rings via `_HeroTurntablePainter`. The render shows the wheel line at about y 600-604 and the car spanning about x 186-759, against the mockup's about x 186-758. The rings sit at the wheel line (visible around y 570-600, x 175-790), as in the mockup. `VehicleArtwork` defaults are untouched; `showPlatform` and `carScale` are opt-in pass-throughs on `VehicleStage`. The `_containScale` 1.1 and `_groundLift` 0.04 constants are empirical, see Minor notes below.
+>
+> 3. **Empty media panel height** — ADDRESSED. `HomeMetrics.mediaHeight(column, empty: true)` is wired through `_WideLayout` via `HomeMediaPanel.isEmpty`. In `renders/05-home-nothing.png` the media panel ends at about y 273 (mockup about 273), weather runs about 290-365 (mockup 289-364) and the map starts about 381 (mockup about 379). The 3 px residue is the 16 dp gap against the mockup's 14 px, which the implementer disclosed. Test `an empty media panel is shorter` asserts 80 to 273 empty and a live height of 225.
+>
+> 4. **No-fix dashes** — ADDRESSED. The speed shows a muted 120 px bar (`SpeedBlock.missingKey`) with KM/H at about x 250, which is about the mockup's x 250 and y about 190. Trip and Heading show 26 x 3 px bars (`HeroTripStats.missingKey`). The semantics label "Speed unavailable. ..." is kept (speed_block.dart:~91; the test asserts it). Visually the render matches mockup 05: bar at x 124-243, y 158-169, KM/H below it, and the chip in the same place. The test asserts a 120 px speed bar and 26 px trip bars.
+>
+> 5. **Trip row `FittedBox` shrinks the tap target** — ADDRESSED. trip_stats.dart now has `InkWell > ConstrainedBox(minHeight 56) > FittedBox > Opacity > Row`. The hit box is outside the `FittedBox` and only the content scales. The hero's own `FittedBox` around `HeroTripStats` is removed (replaced by a `ConstrainedBox(maxWidth 0.6)`). Test `the trip row keeps a 56 dp target ...` runs 1024x600 at 1.3x text with a long trip ("1:20", "144 km") and asserts the InkWell is at least 56 dp tall. The implementer admits it passed before the fix, so it is only a regression guard. The structure itself resolves the defect. Minor: the test finds the display as "1:20" rather than the brief's "1 h 20 min" wording, which is just the app's formatter.
+>
+> 6. **No trip reset test** — ADDRESSED. Test `tapping the trip row asks, then resets the trip` feeds an 80-minute trip, then covers Cancel (the trip is kept) and Reset (`telemetry.state.trip == const TripSummary()` and the row shows "0.0 km"). That is the real `resetTrip` path through the real cubit.
+>
+> ### New Breakage in the Fix Diff
+>
+> None Critical or Important. Minor notes:
+>
+> - Minor: hero_panel.dart `_containScale = 1.1` and `_groundLift = 0.04` are empirical constants that undo `VehicleArtwork`'s fit for a photo aspect of about 2.8-3. Cars with a different aspect will sit slightly off. This is acceptable for now, but fragile if the artwork's fit changes.
+> - Minor: the custom turntable rings are drawn in every Hero state, but mockup 05 shows only the outer ring. The implementer disclosed this. The rings are faint, so the difference is negligible.
+> - Minor: speed_block.dart: the bar width equals `maxSpeedFontSize`, so it is 120 px only at the 1280 layout (hero under 1000 px). At 156 it is 156 px wide. That is proportional by design, not a bug.
+>
+> ### Out-of-Scope Observations
+>
+> - In `renders/05-home-nothing.png` the "Open Spotify" button label renders as black blocks. This is almost certainly the render tool's test font (Ahem) and predates this fix, but the final review should confirm that real fonts render the label.
+> - The Wi-Fi status icon differs from the mockup (a crossed Wi-Fi icon in both). No action.
+>
+> ### Verdict
+>
+> **Fix round:** All findings addressed, no new Critical/Important breakage. No open findings. Findings 1-4 were confirmed visually by comparing `renders/02-home-hero.png` and `renders/05-home-nothing.png` against `mockup-shots/02-home-hero.jpg` and `05-home-nothing.jpg`. The fix report names the covering tests and shows RED then GREEN output. I did not re-run the suite.
+
+_Agent ID: a09cbe255fbdfebb5_
