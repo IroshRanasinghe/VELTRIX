@@ -24,9 +24,7 @@ class HomeMapCard extends StatelessWidget {
     final muted = colors.onSurfaceVariant;
     return Semantics(
       button: true,
-      label: hasFix
-          ? 'Your area. Open Maps'
-          : 'No location yet. The map appears once GPS has a fix. Open Maps',
+      label: hasFix ? 'Your area. Open Maps' : 'No location yet. Maps opens your map app',
       excludeSemantics: true,
       child: Material(
         color: colors.surfaceContainerLow,
@@ -77,7 +75,7 @@ class HomeMapCard extends StatelessWidget {
                           style: text.bodyMedium?.copyWith(color: muted),
                         ),
                         Text(
-                          'The map appears once GPS has a fix',
+                          'Maps opens your map app',
                           textAlign: TextAlign.center,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,

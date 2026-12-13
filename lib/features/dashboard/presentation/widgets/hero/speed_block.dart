@@ -26,6 +26,7 @@ class SpeedBlock extends StatelessWidget {
     required this.onOpenStatus,
     this.maxSpeedFontSize = 124,
     this.headline = false,
+    this.showLabel = true,
     super.key,
   });
 
@@ -41,6 +42,10 @@ class SpeedBlock extends StatelessWidget {
   /// The wide hero's top-left block (mockup 02): label, number and chip
   /// only, at their natural height. The trip computer sits elsewhere.
   final bool headline;
+
+  /// The "SPEED · GPS" eyebrow above a [headline] number. The phone card
+  /// (mockup 26) draws the number alone; a DEMO DATA badge still shows.
+  final bool showLabel;
 
   /// The reason chip's touch target, for tests.
   static const statusChipKey = ValueKey('speed-status-chip');
@@ -161,7 +166,7 @@ class SpeedBlock extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          label,
+          if (showLabel) label else const DemoBadge(),
           // CSS centres a glyph's whole content area in a line box shorter
           // than the font, so mockup 02's numeral rises into the space
           // above it; shift the painted number the same way (layout and

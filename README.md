@@ -119,9 +119,9 @@ The entry route (`/`). Every widget runs on real data where the platform provide
 
 ### Status bar and navigation
 
-On landscape screens Home sits under the **status bar** (`LauncherStatusBar`, 64 dp; 56 dp on short head units) and beside the fixed **rail**.
+On wide landscape screens Home sits under the **status bar** (`LauncherStatusBar`, 64 dp) and beside the fixed **rail**. Short landscape screens (shorter than 520 dp, mockup 25) have no status bar: the rail runs the full height with the VELTRIX mark at its top, and a one-line strip above the content shows "Good evening · Sat 12 Dec" and the clock (`HomeTopStrip`; tap toggles 12/24-hour; a 56 dp target).
 
-- **Status bar:** the VELTRIX mark, the saved car's name (“VELTRIX” until one is saved) and the date; the clock (follows the 12/24-hour setting; tap toggles it); pills for Bluetooth and internet (open Status), GPS satellites in the fix or `—` (opens GPS status), media volume (Android only, where it can be read) and day/night (opens Settings › Appearance). Every pill and the clock are at least 56 × 56 dp; when space runs out the pill labels ellipsise, the targets never shrink. The bar reads only app-wide cubits; the screen passes the clock setting and volume.
+- **Status bar:** the VELTRIX mark, the saved car's name (“VELTRIX” until one is saved) and the date; the clock (follows the 12/24-hour setting; tap toggles it); pills for Bluetooth and internet (open Status), GPS (opens GPS status), media volume (Android only, where it can be read; opens Media, which holds the volume control) and day/night (opens Settings › Appearance). The GPS pill follows the Status screen's GPS card: Ion with the satellites in the fix; Ion with the accuracy (`± 3 m`, or a check without one) when the fix is live but no satellite count exists (approximate location only, a network fix, or a platform without GNSS); `—` only when GPS isn't live. Every pill and the clock are at least 56 × 56 dp; when space runs out the pill labels ellipsise, the targets never shrink. After a pill opens its screen, taps are ignored for 0.8 s, so a double tap never stacks two pages. The bar reads only app-wide cubits; the screen passes the clock setting and volume.
 - **Rail:** Home, Maps, Music, Phone, Radio, Apps, with Settings at the bottom, always in that order. Labels show on screens at least 1000 × 600; shorter screens show icons with tooltips. Phone and Radio open placeholders until their modules ship.
 - **Phones:** a bottom bar with Home, Maps, Music, Apps and Settings.
 - The rail can no longer be customised. `DashboardPreferences.dock` from older versions stays in storage, unused.
@@ -134,16 +134,24 @@ Honest states:
 - No GPS fix: a muted `—`, the amber chip "No GPS fix · Check status ›" (opens Status), Trip and Heading `—`, Driving hidden. Denied or switched-off location keeps its own chip, which fixes it.
 - Nothing playing: "Nothing playing · No controls until a player is active" in a dashed panel, with "Open <preferred player>" (or "Open Media" when no player app is known). No transport controls. The action pill always fits: the hint takes two lines where there is room, else one (ellipsised), else it is left out. The same applies to "Connect your music" (Allow access) and, off Android, "Media control unavailable" (Open Media).
 - Weather offline: "Weather paused · No internet · last update 08:10, 24°" from the last reading; tap retries.
-- Map: VELTRIX has no map renderer yet, so the card never draws streets. With a fix it says "Your area · tap for Maps"; without one, "No location yet · The map appears once GPS has a fix".
+- Map: VELTRIX has no map renderer yet, so the card never draws streets. With a fix it says "Your area · tap for Maps"; without one, "No location yet · Maps opens your map app".
 
 Hardware integrations that belong to later modules sit behind interfaces, so those modules can plug in without touching the dashboard:
 
 - `PowerRepository.vehicleVoltage()` returns `null` until the **vehicle** module (OBD2) provides bus voltage.
 - Favorites store `module:<name>` ids. Installed-app ids (package names) can be added once the **apps** module can launch them; unknown ids are skipped.
 
+### Short landscape Home (mockup 25)
+
+Under the greeting-and-clock strip: the hero (car, speed, Heading/Trip/Drive time, "Where to?" with Home and Work) beside a narrow media panel, then a **chip strip** in mockup 25's order: battery (`82%`, or the car's voltage once OBD exists), weather (`29° Partly cloudy`), heading (`NE 45°` from the GPS course; opens Vehicle & device status, since short screens have no status pills), **Favourites** (opens a sheet with your shortcuts) and a dashed **Edit** chip (Customize home). Battery, weather and Favourites follow the tiles you show (Edit hides or shows them); heading is always there. Honest values: no battery reading, no chip; weather says "Weather…", "Weather needs location" (tap allows location) or "Weather offline · retry"; heading is `—` without a fix or while parked. Each chip is a 56 dp tall target around the slim pill; the strip scrolls sideways when it runs out of room, with Edit pinned at the end.
+
+### Phone Home (mockup 26)
+
+Above the bottom bar: "Good evening" and the clock (tap toggles 12/24-hour), the chamfered hero card (the car across the top; the speed and KM/H at the left; heading over "trip · drive time" at the right, `—` without a fix, tap to reset the trip), a large **"Where to?"** card that fills the space left (opens Navigation), and the media card. The user's tiles (mockup notes: "a grid on phones") follow below the fold. On short phones or with large text, "Where to?" keeps a 56 dp height and the page scrolls.
+
 ### Customization
 
-Only on the layouts that show user tiles: short landscape head units (shorter than 520 dp, for example 1280×480 and 800×480: the **Edit** chip at the end of the chip strip) and portrait phones and tablets (the tile grid). Wide Home (mockups 02/05) has no Customize, Favorites or Battery tile; its right column is media, weather and map. A layout saved before the hero keeps only its tile widgets.
+Only on the layouts that show user tiles: short landscape head units (shorter than 520 dp, for example 1280×480 and 800×480: the **Edit** chip at the end of the chip strip) and portrait phones (below the fold) and tablets (the tile grid). Wide Home (mockups 02/05) has no Customize, Favorites or Battery tile; its right column is media, weather and map. A layout saved before the hero keeps only its tile widgets.
 
 Tap **Customize** (or the **Edit** chip, or long-press any widget):
 
@@ -238,7 +246,7 @@ Route `/connectivity` (the Status screen, mockup 11) and `/connectivity/gps` (GP
 | OBD-II | Always NOT SET UP in phase 1 | — |
 | Power | Car voltage once a vehicle link exists, else the device battery | NOT AVAILABLE ("No battery data") |
 
-The GPS page shows accuracy, last fix, satellites used / heard, best signal (dB-Hz), speed, a plain-words health note and one bar per satellite heard (used in the Ion gradient, heard-only muted; satellites with no signal are left out). Off Android the chart says "Not available on this device".
+The GPS page shows accuracy, last fix, satellites used / heard, best signal (dB-Hz), speed, a plain-words health note and one bar per satellite heard (used in the Ion gradient, heard-only muted; satellites with no signal are left out). Off Android the chart says "Not available on this device". The header follows the Status card's rule: "Working · 15 satellites used" only with satellites in the fix; a fresh fix without any says "Working · ± 12 m" (never "0 satellites used" or "GPS is healthy"). When Android allows only approximate location, the receiver won't share satellites (`GnssPermissionMissing`): `GpsStatusState.gnssBlocked` makes the chart say "Satellite detail needs precise location", with a **Location settings** button; it clears as soon as satellites arrive (the page listens again on resume).
 
 Honest departures from the mockups: no **Restart GPS** (an app can't restart the receiver) and no time-to-first-fix or restart counts (not reported to apps); Bluetooth shows only the adapter state, not a connected phone's name; Power shows the device battery or car voltage, not "Car power · head unit on ignition" (no API says so); OBD-II has no **Set up adapter** button until the OBD module exists. Below a card height that fits (head units under ~600 px tall, phones, 1.3× text) the grid scrolls instead of filling the screen.
 
@@ -255,7 +263,8 @@ Native side (`android/.../connectivity/`): `GnssStatusPlugin.kt` (`com.iroshana.
 | Speed source | GPS ground speed from the shared `LocationRepository` stream. Every *Speedometer source* setting (Auto, GPS, Car computer) uses GPS in phase 1; Car computer is disabled until OBD-II exists. |
 | Moving starts | Speed above **8 km/h** |
 | Moving ends | Speed below **3 km/h** for **5 s** without interruption (creeping at 3–8 km/h keeps moving) |
-| No speed source | Not moving: location denied, off or unavailable, a negative or missing speed, a stream error, or no fix for **10 s** |
+| No speed source | Not moving: location denied, off or unavailable, a negative or missing speed, a stream error, or no fix for **10 s** (aged by the fix's own timestamp, so a replayed old fix doesn't count) |
+| Location not available | Asked again every **10 s** (not every second), and at once after the stream drops |
 | What locks while moving | **Nothing in phase 1.** Settings, the Garage, their pickers and dialogs stay usable (owner decision, 2026-12-13, overriding spec §8 and mockup 24). There is no `MovingLock`, moving banner or Moving chip. |
 
 ### Status sources at a glance
@@ -264,11 +273,16 @@ Native side (`android/.../connectivity/`): `GnssStatusPlugin.kt` (`com.iroshana.
 |---|---|---|
 | Bluetooth | Adapter on (muted icon, per mockups 02/05) | Crossed-out icon; the Status card says OFFLINE or NOT AVAILABLE |
 | Internet | A Wi-Fi, wired or mobile link | Crossed-out icon; Status says OFFLINE |
-| GPS | Satellites used in the fix | `—` |
-| Volume | Media volume (Android, where readable) | Hidden |
+| GPS | Satellites used in the fix, or the accuracy (`± 3 m`, or a check) when the fix is live without a satellite count (Ion) | `—` (semantics say why: "GPS: Searching", "GPS: Location denied"…) |
+| Volume | Media volume (Android, where readable); opens Media | Hidden |
 | Day/night | `Auto · Night`, `Day`, `Night` (Ion) | — |
 
 The cards behind them are in *Status* above.
+
+### Settings details
+
+- **Full screen** is applied only once startup has loaded the stored value (`UiPreferencesCubit.loaded`), so a user who turned it off never sees the default's immersive mode flash at start.
+- **Reset all settings** finishes even if the About pane closes meanwhile: `AboutCubit.resetAll` returns the outcome, and the pane hands the defaults to the app-wide theme, display and general cubits it captured before the dialog, so the live app always matches the cleared storage.
 
 ### Verification (Task 11, 2026-12-13)
 
@@ -295,10 +309,10 @@ Visible differences that stay:
 | Home 02/05 | Status bar shows the saved car's name (or VELTRIX), not "Good afternoon" | Plan IA; the greeting moved to portrait Home |
 | Home 02 | Map card has no streets; weather card has no sunset or chevron | No map renderer yet (honest data); sunset not in the weather model yet |
 | Home 02/05 | Home and Work chips always show, with "Not set" | They are the entry point to set places; mockup 05 hides them |
-| Home 25 (1280×480) | Pill row and 7-entry rail instead of the mockup's slim bar; saved-car caption and Heading/Trip/Drive-time row differ | Plan IA is newer than the home-v2 draft; the compact bar is 56 dp so every pill is a 56 dp target |
-| Home 26 (phone) | Greeting with date, larger speed card, Home/Work buttons beside "Where to?" | Portrait layout predates mockup 26 |
+| Home 25 (1280×480) | The rail keeps all 7 entries (the mockup shows 4) at 56 dp; the hero keeps the saved-car caption, the Heading/Trip/Drive-time row and both Home and Work; the greeting strip is 56 dp tall so the clock is a full target; no status pills on short screens (the heading chip opens Status instead, as does the hero's reason chip without a fix) | Spec IA (7 entries), 56 dp rule; final-review ruling: the top strip and chip strip follow mockup 25 literally |
+| Home 26 (phone) | The media card keeps its NOW PLAYING header; the user's tiles follow below the fold | The shared media panel's honest states; mockup notes put "a grid on phones" |
 | Garage 06 | The rail is the fixed launcher rail (no Garage item selected); a reset icon top right; the colour disclaimer can wrap | Fixed rail since phase 1; reset is the only way to empty the Garage |
-| Settings 17 | Full screen sits alone in the right-hand cell; the header adds the group name | The other cells are later-phase rows |
+| Settings 17 | Full screen sits alone in the grid's first cell; the header adds the group name | The other cells are later-phase rows |
 | Status 11 | Bluetooth shows the adapter state, Power the device battery or car voltage, OBD-II has no Set up button | Honest data: no API for a phone's name or ignition; no OBD flow yet |
 | GPS 12 | No Restart GPS, time to first fix or restart count | Not available to apps |
 | Home 02/05 | No Customize, Favorites or Battery tile on wide Home: the right column is media → weather → map. Customize is on short landscape and portrait layouts | Task 10 ruling, mockups 02/05 literal; **pending owner sign-off** |
@@ -308,7 +322,7 @@ Visible differences that stay:
 | Settings › Driving and Status at 800×480 | The pane and the card grid scroll | Cards keep a readable height on 480-tall screens |
 | GPS 12 at 800×480 | The satellite chart scrolls sideways (about 15 of 27 bars visible) with no scroll hint | Bars keep a 16 dp minimum width |
 | Moving (spec §8) | `DrivingStateCubit` runs app-wide but no screen reads it yet | Settings and the Garage never lock (owner); it is kept for Driving mode and later typing screens |
-| GPS 12 (emulator) | "Working · 0 satellites used" and the "healthy" note when the receiver reports a fix but flags no satellites as used | The emulator never flags satellites as used; real receivers do. Revisit if a head unit behaves the same |
+| GPS 12 (emulator) | "Working · ± n m" with "No satellites are in this position yet" when the receiver reports a fix but flags no satellites as used | The emulator never flags satellites as used; real receivers do |
 
 ## Responsive system
 
@@ -335,7 +349,7 @@ Width classes follow Material 3: compact < 600, medium < 840, expanded < 1200, l
 
 It re-decides every minute (aligned to the minute), on a setting change and on every fix. It never asks for location permission itself; it uses location once Home's permission flow has granted it (re-checked every minute). If the fix stream fails or ends, or the availability check throws, it keeps the last fix and tries again on the next tick. `GeolocatorLocationRepository.watch()` shares one provider subscription between all consumers through `SharedLatestStream`, and late listeners get the latest fix at once. `SharedLatestStream` now also ends its listeners when the upstream ends, and reconnects for the next listener.
 
-**Match my car.** With `matchVehicle` on and a saved vehicle with a paint, the accent is the paint colour (`vehicleAccentArgb`, `domain/services/vehicle_accent.dart`). Paints too neutral to be an accent (HSL saturation below 0.25, lightness above 0.85 or below 0.15) use Ion. With no vehicle or no paint, the chosen accent applies. `MyVehicleCubit` is one app-wide instance provided by `VeltrixApp`, so a Garage save updates the accent and Home together. Because it lives as long as the app, Home calls its `refresh()` on every visit and on resume: this retries a catalogue that failed to load and re-resolves the vehicle for the current year.
+**Match my car.** With `matchVehicle` on and a saved vehicle with a paint, the accent is the paint colour (`vehicleAccentArgb`, `domain/services/vehicle_accent.dart`). Paints too neutral to be an accent (HSL saturation below 0.25, lightness above 0.85 or below 0.15) use Ion. On the night styles (Midnight, Graphite) `AppTheme` raises the paint's lightness, keeping its hue, until it reads at least 4.5:1 on the surface (`AppTheme.readableOn`), because the accent colours labels a driver glances at; dark paints such as Blue Metallic `#1F4FB8` (2.6:1 as painted) come out lighter. Daylight already derives a contrast-safe tone. With no vehicle or no paint, the chosen accent applies. `MyVehicleCubit` is one app-wide instance provided by `VeltrixApp`, so a Garage save updates the accent and Home together. Because it lives as long as the app, Home calls its `refresh()` on every visit and on resume: this retries a catalogue that failed to load and re-resolves the vehicle for the current year.
 
 Design tokens are in `app_tokens.dart`: `AppSpacing` (4-pt scale, 56 dp minimum touch target), `AppRadius` and `AppDurations`. Component themes for buttons, cards, inputs, list tiles, dialogs and snackbars are defined centrally. Named variants are in `AppButtonStyles`, `AppCardStyles` and `AppInputStyles`. Extra colors such as success, warning, danger and accentGlow come from the `AppSemanticColors` theme extension.
 
@@ -369,6 +383,8 @@ Run code generation after you change any `@freezed`, `@JsonSerializable`, `@inje
 
 ## Build commands
 
+> Profile and release builds on every platform drop the dev-only car photos in `assets/cars/` (Android Gradle filter, an Xcode build phase running `tool/strip_dev_car_assets.sh` on iOS/macOS, a CMake install step on Windows/Linux); debug builds keep them.
+
 ```bash
 flutter build apk --release              # Android
 flutter build appbundle --release        # Android (Play Store)
@@ -390,7 +406,7 @@ flutter test tool/render_screens/render_screens_test.dart
 
 | Area | File |
 |---|---|
-| App initialization, theme application (day/night, Match my car), responsive no-overflow at 7 screen sizes | `test/app/app_test.dart` |
+| App initialization, theme application (day/night, Match my car), Full screen applied only once stored prefs load (no immersive flash), responsive no-overflow at 7 screen sizes | `test/app/app_test.dart` |
 | Dashboard: every widget at every size on 16 screens (phones, tablets, iPads, head units, POS, laptop, desktop), light theme, 1.3× text, data flows, permission flow, customization; Hero layout (mockups 02/05) and its honest states; the media panel's action pill is never clipped; the short-unit stats keep a gap between values | `test/features/dashboard/home_dashboard_page_test.dart` |
 | Dashboard layout engine, catalog, grid metrics | `test/features/dashboard/dashboard_layout_test.dart` |
 | Dashboard state and persistence | `test/features/dashboard/dashboard_cubit_test.dart` |
@@ -404,29 +420,29 @@ flutter test tool/render_screens/render_screens_test.dart
 | Listening history (10 s rule, skips, several apps), history storage, player/volume/library cubits | `test/features/media/media_state_test.dart` |
 | Routing | `test/app/router/app_router_test.dart` |
 | Moving detection: starts above 8 km/h, parked at 7, stop-and-go below the hold time stays moving, stops after 5 s below 3 km/h, no speed source never moves | `test/core/driving/moving_detector_test.dart` |
-| Driving state: m/s → km/h, missing/negative speed, location unavailable, stream error, a silent stream ends moving | `test/core/driving/driving_state_cubit_test.dart` |
-| Status bar: car name, clock (12/24 h, tap toggles), pill routes, `—` without a fix, volume hidden where not controllable, muted Bluetooth/network, 56 × 56 dp targets at 1× and 1.3×, short screens | `test/shared/launcher_status_bar_test.dart` |
+| Driving state: m/s → km/h, missing/negative speed, location unavailable (rechecked every 10 s, not every second), stream error, a silent stream ends moving, speed aged by the fix's own time | `test/core/driving/driving_state_cubit_test.dart` |
+| Status bar: car name, clock (12/24 h, tap toggles), pill routes (volume opens Media), GPS pill from the GPS status (count, accuracy on macOS and with approximate location on Android, `—` and its reason), double tap opens one page, volume hidden where not controllable, muted Bluetooth/network, 56 × 56 dp targets at 1× and 1.3×; short screens show the greeting strip instead | `test/shared/launcher_status_bar_test.dart` |
 | Hero panel surface: Daylight soft shadow, flat night panels, accent wash | `test/shared/hero_surface_test.dart` |
 | Garage: per-screen composition and fit (every theme, 1.3× text), mockup 06 structure (round 90 dp medallions, ON tag, Custom colour last), choose/colour/save, pickers keep working while moving, unsaved-changes prompt, reset, own photo, catalogue failure, missing photo falls back to the illustration | `test/features/vehicle/garage_page_test.dart` |
 | Vehicle domain: bundled catalogue, parser, model years, profile resolution, storage, GarageCubit, app-wide MyVehicleCubit | `test/features/vehicle/vehicle_domain_test.dart` |
 | Dashboard formatting (time, date, units, heading, trip, voltage bands, shortcuts) | `test/features/dashboard/dashboard_format_test.dart` |
 | Demo data: only when requested and never in production, demo repositories, DEMO DATA badge | `test/features/dashboard/demo_data_test.dart` |
 | Device status rules (OBD not set up, offline with reason, denied, live count, desktop Bluetooth, stale fix, compass, power) and formatting | `test/features/connectivity/device_status_test.dart` |
-| GPS status cubit and page: tiles, chart, legend, health note, unavailable chart off Android, Location settings; fit matrix | `test/features/connectivity/gps_status_test.dart` |
+| GPS status cubit and page: tiles, chart, legend, health note, unavailable chart off Android ("Working · ± 3 m"), approximate location only on Android (`gnssBlocked`, "Satellite detail needs precise location" with Location settings), never "0 satellites used", Location settings; fit matrix (also approximate location at 1.3×) | `test/features/connectivity/gps_status_test.dart` |
 | Connectivity channels: GNSS payload parsing, adapter state, network kind, method contract, errors, one shared native listener, non-Android behaviour | `test/features/connectivity/connectivity_platform_test.dart` |
 | Status page: six cards with honest pills, actions, denied and desktop states; fit matrix in Midnight/Graphite/Daylight at 1.3× text | `test/features/connectivity/status_page_test.dart` |
 | Settings shell: wide two-pane vs portrait push, URL follows the group, never locked while moving, every screen × Midnight/Graphite/Daylight, 1.3× text | `test/features/settings/settings_page_test.dart` |
-| Appearance pane: day/night (honest Follow car / clock notes), night style, Match my car (neutral paint → Ion), full screen; fit matrix | `test/features/settings/appearance_pane_test.dart` |
+| Appearance pane: day/night (honest Follow car / clock notes), night style, Match my car (neutral paint → Ion), full screen (first grid cell); fit matrix | `test/features/settings/appearance_pane_test.dart` |
 | Driving pane: units, speed source (Car computer disabled: needs OBD-II), density, motion (Reduced/Off disable animations); persistence; fit matrix | `test/features/settings/driving_pane_test.dart` |
 | My vehicle pane: saved car card (make, model, years, paint · finish) opens the Garage; "Set up your car" with none; header version; fit matrix | `test/features/settings/my_vehicle_pane_test.dart` |
-| About pane: version matches pubspec, platform name, licences, privacy sheet, Reset all settings (keeps the car unless "Also forget my car"), live defaults after reset, failed reset; fit matrix | `test/features/settings/about_pane_test.dart` |
+| About pane: version matches pubspec, platform name, licences, privacy sheet, Reset all settings (keeps the car unless "Also forget my car"), live defaults after reset (also when the pane closed mid-reset), failed reset; fit matrix | `test/features/settings/about_pane_test.dart` |
 | Settings row widgets: switch row, segment (sublabels, disabled reason, locked dimming), status pill tones | `test/features/settings/settings_rows_test.dart` |
-| Theme configuration | `test/app/theme/app_theme_test.dart` |
+| Theme configuration; Match my car at night: every coloured catalogue paint reaches 4.5:1 on the Midnight and Graphite surfaces, hue kept | `test/app/theme/app_theme_test.dart` |
 | Day/night (solar calculator, polar day/night, location loss, clock fallback, Follow car) and the Match-my-car accent | `test/features/settings/day_night_test.dart`; app-level theme wiring in `test/app/app_test.dart` |
 | Responsive utilities | `test/core/responsive/responsive_test.dart` |
 | Storage services | `test/core/storage/storage_test.dart`, `test/features/settings/settings_test.dart` |
 | Network layer | `test/core/network/network_test.dart` |
-| Release builds leave out the supplied car images (Android exclusion present, none tracked by git) | `test/app/release_assets_test.dart` |
+| Release and profile builds leave out the supplied car images (Android profile and release filters, the iOS/macOS strip phase placed before embedding, the Windows/Linux install step; none tracked by git) | `test/app/release_assets_test.dart` |
 | Mockup screenshots (run on its own): real fonts, icons and car photos; Toyota Aqua in Gray Metallic with a live fix and music playing; Home at 1280×720, 1280×480 and 390×844, Garage, Settings › Appearance and › Driving, Status and GPS status (15 of 27 satellites, network offline), plus every phase-1 screen at 800×480 (`800x480-*`), written as `<mockup-number>-<screen>.png` to `.superpowers/sdd/2026-12-12-veltrix-phase-1/renders/` | `tool/render_screens/render_screens_test.dart` |
 
 External dependencies are mocked with `mocktail`. SharedPreferences uses the official in-memory platform fake, and HTTP uses an in-process Dio adapter.
@@ -448,5 +464,5 @@ More limitations:
 - Dashboard: vehicle voltage needs the OBD2 module (see *Home Dashboard*). GPS speed and heading need a sky view: in tunnels the last values stay on screen. Desktop location (macOS/Windows/Linux) usually comes from Wi-Fi positioning, so speed and heading are often missing there, while weather still works.
 - Media Center: Android only (see above). Volume controls the device's media stream; a cast/remote session's own volume is not controlled yet. Some apps keep a session open after playback ends; sessions with no track are hidden. Apps decide what “previous” and replaying a track do, and some ignore replay requests; history keeps no artwork.
 - The auth interceptor is ready, but there is no auth API yet, so a 401 only clears stored tokens. Token refresh will go in `AuthTokenProvider`.
-- Car pictures: the Garage, Home and the model selector show each model's side photo, recoloured through its paint mask, as in the mockups. The photos in `assets/cars/` are for development and the mockups only (spec 6.6): they are git-ignored (only `.gitkeep` is committed) and Android release APKs and app bundles leave them out (`android/app/build.gradle.kts`). Without them, as in a clean checkout or a release build, every car surface falls back to the code-drawn car. Only the Android **release** copy step drops them: Android **profile** builds and release builds for iOS, macOS, Windows and Linux still bundle them, so build those from a checkout without the photos (known gap).
+- Car pictures: the Garage, Home and the model selector show each model's side photo, recoloured through its paint mask, as in the mockups. The photos in `assets/cars/` are for development and the mockups only (spec 6.6): they are git-ignored (only `.gitkeep` is committed) and Android release APKs and app bundles leave them out (`android/app/build.gradle.kts`). Without them, as in a clean checkout or a release build, every car surface falls back to the code-drawn car. Every profile and release build leaves them out: Android drops them in `copyFlutterAssetsRelease` and `copyFlutterAssetsProfile`; iOS and macOS run `tool/strip_dev_car_assets.sh` in a "Strip development car images" build phase after Flutter builds `App.framework` and before it is embedded (re-signing it if it was signed); Windows and Linux remove `data/flutter_assets/assets/cars` in a CMake install step outside Debug. Debug builds keep them. Verified on a real macOS release and profile build and an Android profile APK (0 car files each; debug has 10); the Windows and Linux steps are untested here (no Windows/Linux host).
 - No custom font is bundled. Add one under `assets/fonts/`, then set `AppTypography.fontFamily`.

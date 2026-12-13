@@ -130,6 +130,70 @@ class _Stat extends StatelessWidget {
   }
 }
 
+/// The phone hero's trip lines, bottom right (mockup 26): heading over
+/// trip distance · drive time, small and muted. `—` without a fix (and
+/// heading `—` while parked). Tapping offers to reset the trip.
+class HeroTripLine extends StatelessWidget {
+  const HeroTripLine({required this.units, super.key});
+
+  final UnitSystem units;
+
+  /// Mockup 26: 12 px (×1.3 on a 390 dp phone).
+  static const double textSize = 15;
+
+  @override
+  Widget build(BuildContext context) {
+    final telemetry = context.watch<TelemetryCubit>();
+    final state = telemetry.state;
+    final noFix = !state.isAvailable || state.fix == null;
+    final heading = noFix ? null : state.headingDegrees;
+    final headingText = heading == null
+        ? '—'
+        : '${DashboardFormat.cardinal(heading)} ${(heading % 360).round()}°';
+    final tripText = noFix
+        ? '—'
+        : '${DashboardFormat.distance(state.trip.distanceMeters, units)} · '
+              '${DashboardFormat.duration(state.trip.movingTime)}';
+    final style = context.textStyles.bodySmall?.copyWith(
+      fontSize: textSize,
+      color: context.colors.onSurfaceVariant,
+    );
+    return Tooltip(
+      message: 'Reset trip',
+      child: Semantics(
+        button: true,
+        label:
+            '${heading == null ? 'Heading unavailable' : 'Heading $headingText'}, '
+            '${noFix ? 'trip unavailable' : 'trip $tripText'}. Reset trip',
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: () => confirmTripReset(context, telemetry.resetTrip),
+          borderRadius: AppRadius.mdAll,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: AppSpacing.minTouchTarget,
+              minHeight: AppSpacing.minTouchTarget,
+            ),
+            child: Align(
+              alignment: Alignment.bottomRight,
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(headingText, maxLines: 1, style: style),
+                  Text(tripText, maxLines: 1, style: style),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Asks before zeroing the trip distance and drive time.
 Future<void> confirmTripReset(BuildContext context, VoidCallback onReset) async {
   final confirmed = await showDialog<bool>(
