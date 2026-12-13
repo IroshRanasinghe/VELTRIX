@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:injectable/injectable.dart';
 
 import '../../../../core/platform/platform_capabilities.dart';
@@ -20,8 +23,23 @@ class PlatformGnssRepository implements GnssRepository {
 
   /// One native callback for the Status screen and the GPS page.
   late final SharedLatestStream<List<SatelliteSignal>> _satellites = SharedLatestStream(
-    () => _channel.gnss().map(ConnectivityPlatformChannel.parseSatellites),
+    () => _channel
+        .gnss()
+        .map(ConnectivityPlatformChannel.parseSatellites)
+        .transform(_permissionErrors),
   );
+
+  /// The plugin's `permission` error becomes the domain's
+  /// [GnssPermissionMissing]; no platform type leaves the data layer.
+  static final _permissionErrors =
+      StreamTransformer<List<SatelliteSignal>, List<SatelliteSignal>>.fromHandlers(
+        handleError: (error, stackTrace, sink) => sink.addError(
+          error is PlatformException && error.code == 'permission'
+              ? const GnssPermissionMissing()
+              : error,
+          stackTrace,
+        ),
+      );
 
   @override
   Stream<List<SatelliteSignal>> watch() =>

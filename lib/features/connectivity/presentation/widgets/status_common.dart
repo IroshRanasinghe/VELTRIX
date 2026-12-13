@@ -208,3 +208,26 @@ class DashedBorderPainter extends CustomPainter {
   bool shouldRepaint(DashedBorderPainter oldDelegate) =>
       oldDelegate.color != color || oldDelegate.radius != radius;
 }
+
+/// Mockup `.label`: 11 px, uppercase, 0.16 em tracking, muted, regular
+/// (the GPS page's tile and chart labels).
+class StatusLabel extends StatelessWidget {
+  const StatusLabel(this.text, {super.key});
+
+  final String text;
+
+  static const double _size = 11;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text.toUpperCase(),
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: context.textStyles.labelSmall?.copyWith(
+      fontSize: _size,
+      fontWeight: FontWeight.w400,
+      letterSpacing: _size * 0.16,
+      color: context.colors.onSurfaceVariant,
+    ),
+  );
+}

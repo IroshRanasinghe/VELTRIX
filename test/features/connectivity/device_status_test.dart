@@ -1,7 +1,11 @@
+import 'dart:async';
+
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:veltrix/core/platform/platform_capabilities.dart';
 import 'package:veltrix/features/connectivity/domain/entities/source_status.dart';
+import 'package:veltrix/features/connectivity/domain/repositories/gnss_repository.dart';
 import 'package:veltrix/features/connectivity/domain/repositories/network_repository.dart';
 import 'package:veltrix/features/connectivity/presentation/bloc/device_status_cubit.dart';
 import 'package:veltrix/features/connectivity/presentation/formatting/status_format.dart';
@@ -10,11 +14,24 @@ import 'package:veltrix/features/dashboard/domain/entities/power_status.dart';
 
 import '../../helpers/connectivity_fakes.dart';
 import '../../helpers/dashboard_fakes.dart';
+import '../../helpers/mocks.dart';
 
 const _android = PlatformCapabilities(platform: TargetPlatform.android);
 const _macOS = PlatformCapabilities(platform: TargetPlatform.macOS);
 
 final _now = DateTime.utc(2026, 12, 12, 10);
+
+class _CountingLocation extends FakeLocationRepository {
+  _CountingLocation(LocationAvailability current) : super(current: current);
+
+  int checks = 0;
+
+  @override
+  Future<LocationAvailability> availability({bool request = false}) {
+    checks++;
+    return super.availability(request: request);
+  }
+}
 
 class _Harness {
   _Harness({
@@ -24,10 +41,11 @@ class _Harness {
     DeviceBattery? battery = const DeviceBattery(levelPercent: 82, charging: false),
     double? voltage,
     PlatformCapabilities platform = _android,
-  }) : locationRepository = FakeLocationRepository(current: location),
+    GnssRepository? gnss,
+  }) : locationRepository = _CountingLocation(location),
        networkRepository = FakeNetworkRepository(network),
        bluetoothRepository = FakeBluetoothRepository(bluetooth),
-       gnssRepository = FakeGnssRepository(isSupported: platform.canReadGnssStatus),
+       gnssRepository = gnss ?? FakeGnssRepository(isSupported: platform.canReadGnssStatus),
        powerRepository = FakePowerRepository(device: battery, voltage: voltage) {
     cubit = DeviceStatusCubit(
       locationRepository,
@@ -36,14 +54,20 @@ class _Harness {
       bluetoothRepository,
       gnssRepository,
       platform,
+      lifecycle,
+      MockAppLogger(),
       now: () => now,
     );
   }
 
-  final FakeLocationRepository locationRepository;
+  final _CountingLocation locationRepository;
   final FakeNetworkRepository networkRepository;
   final FakeBluetoothRepository bluetoothRepository;
-  final FakeGnssRepository gnssRepository;
+  final GnssRepository gnssRepository;
+  final FakeAppLifecycleObserver lifecycle = FakeAppLifecycleObserver();
+
+  /// Set by fake_async tests (see tearDown).
+  bool fakeZone = false;
   final FakePowerRepository powerRepository;
   late final DeviceStatusCubit cubit;
   DateTime now = _now;
@@ -65,7 +89,13 @@ class _Harness {
 void main() {
   late _Harness h;
 
-  tearDown(() => h.cubit.close());
+  // fake_async tests close their cubit inside the fake zone.
+  tearDown(() async {
+    if (h.cubit.isClosed) return;
+    // A cubit made in a fake zone can't finish closing in the real one.
+    if (h.fakeZone) return unawaited(h.cubit.close());
+    await h.cubit.close();
+  });
 
   test('obd is not set up', () async {
     h = _Harness();
@@ -104,7 +134,7 @@ void main() {
     // offline; OBD not set up → 4 of 6.
     h = _Harness(network: NetworkKind.none);
     await h.start();
-    h.gnssRepository.emit(sampleSatellites());
+    (h.gnssRepository as FakeGnssRepository).emit(sampleSatellites());
     await h.fix(speedMps: 12, heading: 42);
 
     final state = h.cubit.state;
@@ -128,7 +158,7 @@ void main() {
     expect(bluetooth.state, SourceState.unavailable);
     expect(bluetooth.reason, 'Not available on this device');
     expect(h.cubit.canOpenConnectivitySettings, isFalse);
-    expect(h.gnssRepository.listens, 0, reason: 'no GNSS on desktop');
+    expect((h.gnssRepository as FakeGnssRepository).listens, 0, reason: 'no GNSS on desktop');
   });
 
   test('bluetooth with no adapter is unavailable, off is offline', () async {
@@ -146,7 +176,7 @@ void main() {
     h = _Harness();
     expect((await h.start()).of(StatusSource.gps).state, SourceState.degraded);
 
-    h.gnssRepository.emit(sampleSatellites());
+    (h.gnssRepository as FakeGnssRepository).emit(sampleSatellites());
     await h.fix(accuracy: 3);
     final gps = h.cubit.state.of(StatusSource.gps);
     expect(gps.state, SourceState.live);
@@ -201,6 +231,87 @@ void main() {
     final gps = (await h.start()).of(StatusSource.gps);
     expect(gps.state, SourceState.unavailable);
     expect(gps.reason, 'Not available on this device');
+  });
+
+  test('a live fix with no satellites in it shows accuracy, not 0 satellites', () async {
+    h = _Harness();
+    await h.start();
+    (h.gnssRepository as FakeGnssRepository).emit(const []);
+    await h.fix(accuracy: 3);
+    final gps = h.cubit.state.of(StatusSource.gps);
+    expect(gps.state, SourceState.live);
+    expect(gps.headline, '± 3 m');
+    expect(gps.unit, 'accuracy');
+  });
+
+  group('re-checking location', () {
+    test('backs off to every 10 s, and re-checks at once on resume', () {
+      fakeAsync((async) {
+        h = _Harness(location: LocationAvailability.denied)..fakeZone = true;
+        unawaited(h.cubit.start());
+        async.flushMicrotasks();
+        expect(h.locationRepository.checks, 1);
+
+        async.elapse(const Duration(seconds: 9));
+        expect(h.locationRepository.checks, 1, reason: 'no 1 Hz polling');
+        async.elapse(const Duration(seconds: 1));
+        expect(h.locationRepository.checks, 2);
+
+        // Granted in system settings, then back to the app.
+        h.locationRepository.current = LocationAvailability.available;
+        h.lifecycle.resume();
+        async.flushMicrotasks();
+        expect(h.locationRepository.checks, 3);
+        expect(h.cubit.state.locationAvailability, LocationAvailability.available);
+        unawaited(h.cubit.close());
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a GNSS permission refusal is not retried until resume', () {
+      fakeAsync((async) {
+        final gnss = RefusingGnssRepository();
+        h = _Harness(gnss: gnss)..fakeZone = true;
+        unawaited(h.cubit.start());
+        async.flushMicrotasks();
+        expect(gnss.listens, 1);
+
+        async.elapse(const Duration(seconds: 30));
+        expect(gnss.listens, 1, reason: 'blocked until something changes');
+
+        gnss.refuses = false;
+        h.lifecycle.resume();
+        async.flushMicrotasks();
+        expect(gnss.listens, 2);
+        expect(h.cubit.state.satellitesUsed, 15);
+        unawaited(h.cubit.close());
+        async.flushMicrotasks();
+      });
+    });
+
+    test('a fix that stops arriving turns stale on the 1 s tick', () {
+      fakeAsync((async) {
+        h = _Harness()..fakeZone = true;
+        unawaited(h.cubit.start());
+        async.flushMicrotasks();
+        h.locationRepository.emit(fixAt(_now, accuracy: 3));
+        async.flushMicrotasks();
+        expect(h.cubit.state.of(StatusSource.gps).state, SourceState.live);
+
+        h.now = _now.add(const Duration(seconds: 11));
+        async.elapse(const Duration(seconds: 1));
+        expect(h.cubit.state.of(StatusSource.gps).state, SourceState.degraded);
+        unawaited(h.cubit.close());
+        async.flushMicrotasks();
+      });
+    });
+
+    test('location off shows offline', () async {
+      h = _Harness(location: LocationAvailability.serviceDisabled);
+      final gps = (await h.start()).of(StatusSource.gps);
+      expect(gps.state, SourceState.offline);
+      expect(gps.headline, 'Location off');
+    });
   });
 
   test('status format', () {

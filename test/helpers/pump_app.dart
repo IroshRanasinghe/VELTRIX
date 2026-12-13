@@ -80,7 +80,8 @@ class TestApp {
        vehiclePhotoRepository = vehiclePhotos ?? FakeVehiclePhotoRepository(),
        networkRepository = network ?? FakeNetworkRepository(),
        bluetoothRepository = bluetooth ?? FakeBluetoothRepository(),
-       gnssRepository = gnss ?? FakeGnssRepository(isSupported: platform.canReadGnssStatus) {
+       gnssRepository = gnss ?? FakeGnssRepository(isSupported: platform.canReadGnssStatus),
+       lifecycle = FakeAppLifecycleObserver() {
     registerTestFallbacks();
     when(repository.load).thenAnswer((_) async => Success(stored));
     when(() => repository.saveTheme(any())).thenAnswer((_) async => const Success(null));
@@ -107,6 +108,8 @@ class TestApp {
       bluetoothRepository,
       gnssRepository,
       platform,
+      lifecycle,
+      MockAppLogger(),
     );
     getIt
       ..registerFactory<StartupCubit>(
@@ -116,7 +119,9 @@ class TestApp {
       ..registerFactory<TelemetryCubit>(() => TelemetryCubit(locationRepository, MockAppLogger()))
       ..registerFactory<WeatherCubit>(() => WeatherCubit(weatherRepository))
       ..registerFactory<PowerCubit>(() => PowerCubit(powerRepository))
-      ..registerFactory<GpsStatusCubit>(() => GpsStatusCubit(gnssRepository, locationRepository))
+      ..registerFactory<GpsStatusCubit>(
+        () => GpsStatusCubit(gnssRepository, locationRepository, MockAppLogger()),
+      )
       ..registerFactory<MediaPlayerCubit>(() => MediaPlayerCubit(mediaRepository))
       ..registerFactory<VolumeCubit>(() => VolumeCubit(audioRepository))
       ..registerFactory<MediaLibraryCubit>(
@@ -156,6 +161,9 @@ class TestApp {
   final FakeNetworkRepository networkRepository;
   final FakeBluetoothRepository bluetoothRepository;
   final FakeGnssRepository gnssRepository;
+
+  /// What `DeviceStatusCubit` hears about resumes.
+  final FakeAppLifecycleObserver lifecycle;
   late final ThemeCubit themeCubit;
   late final UiPreferencesCubit uiPreferencesCubit;
   late final GeneralSettingsCubit generalSettingsCubit;

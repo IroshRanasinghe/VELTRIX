@@ -263,15 +263,16 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i220.DrivingStateCubit>(
       () => _i220.DrivingStateCubit(gh<_i660.LocationRepository>()),
     );
+    gh.lazySingleton<_i189.SettingsLocalDataSource>(
+      () => _i189.SettingsLocalDataSource(
+        gh<_i85.KeyValueStore>(),
+        gh<_i762.AppLogger>(),
+      ),
+    );
     gh.factory<_i991.GpsStatusCubit>(
       () => _i991.GpsStatusCubit(
         gh<_i320.GnssRepository>(),
         gh<_i660.LocationRepository>(),
-      ),
-    );
-    gh.lazySingleton<_i189.SettingsLocalDataSource>(
-      () => _i189.SettingsLocalDataSource(
-        gh<_i85.KeyValueStore>(),
         gh<_i762.AppLogger>(),
       ),
     );
@@ -334,6 +335,8 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i782.BluetoothRepository>(),
         gh<_i320.GnssRepository>(),
         gh<_i488.PlatformCapabilities>(),
+        gh<_i903.AppLifecycleObserver>(),
+        gh<_i762.AppLogger>(),
       ),
     );
     gh.lazySingleton<_i939.SettingsRepository>(

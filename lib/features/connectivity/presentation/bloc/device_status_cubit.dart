@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:equatable/equatable.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
+import '../../../../app/lifecycle/app_lifecycle_observer.dart';
 import '../../../../core/platform/platform_capabilities.dart';
+import '../../../../core/utils/app_logger.dart';
 import '../../../dashboard/domain/entities/location_fix.dart';
 import '../../../dashboard/domain/entities/power_status.dart';
 import '../../../dashboard/domain/repositories/location_repository.dart';
@@ -55,9 +58,12 @@ class DeviceStatusCubit extends Cubit<DeviceStatusState> {
     this._network,
     this._bluetooth,
     this._gnss,
-    this._capabilities, {
+    this._capabilities,
+    this._lifecycle,
+    this._logger, {
     @ignoreParam DateTime Function() now = DateTime.now,
     @ignoreParam this.staleAfter = const Duration(seconds: 10),
+    @ignoreParam this.recheckInterval = const Duration(seconds: 10),
   }) : _now = now,
        super(
          DeviceStatusState(sources: _derive(const _Inputs(), _capabilities, now(), staleAfter)),
@@ -69,24 +75,36 @@ class DeviceStatusCubit extends Cubit<DeviceStatusState> {
   final BluetoothRepository _bluetooth;
   final GnssRepository _gnss;
   final PlatformCapabilities _capabilities;
+  final AppLifecycleObserver _lifecycle;
+  final AppLogger _logger;
   final DateTime Function() _now;
 
   /// A fix older than this no longer counts as live.
   final Duration staleAfter;
+
+  /// How often location availability is re-checked (and lost streams
+  /// re-opened) while the app runs. Returning to the app re-checks at once.
+  final Duration recheckInterval;
 
   _Inputs _inputs = const _Inputs();
   final List<StreamSubscription<Object?>> _subscriptions = [];
   StreamSubscription<LocationFix>? _fixes;
   StreamSubscription<List<SatelliteSignal>>? _satellites;
   Timer? _ticker;
+  Timer? _recheck;
   bool _started = false;
   bool _checking = false;
 
+  /// Set when GNSS refused for want of the location permission: satellites
+  /// aren't asked for again until availability changes or the app resumes.
+  bool _gnssBlocked = false;
+
   bool get canOpenConnectivitySettings => _capabilities.canOpenConnectivitySettings;
 
-  /// Subscribes to every source and re-evaluates every second, so a fix
-  /// that stops arriving turns stale and a permission granted in system
-  /// settings is picked up.
+  /// Subscribes to every source. Re-derives every second (no platform
+  /// calls) so a fix that stops arriving turns stale; re-checks location
+  /// every [recheckInterval] and whenever the app resumes, so a permission
+  /// granted in system settings is picked up.
   Future<void> start() async {
     if (_started) return;
     _started = true;
@@ -94,32 +112,33 @@ class DeviceStatusCubit extends Cubit<DeviceStatusState> {
       ..add(
         _power.deviceBattery().listen(
           (b) => _update(_inputs.copyWith(battery: () => b, batteryKnown: true)),
-          onError: (Object _) {},
+          onError: (Object e, StackTrace s) => _logger.warning('Status: battery failed', e, s),
         ),
       )
       ..add(
         _power.vehicleVoltage().listen(
           (v) => _update(_inputs.copyWith(voltage: () => v)),
-          onError: (Object _) {},
+          onError: (Object e, StackTrace s) => _logger.warning('Status: voltage failed', e, s),
         ),
       )
       ..add(
         _network.watch().listen(
           (k) => _update(_inputs.copyWith(network: () => k)),
-          onError: (Object _) {},
+          onError: (Object e, StackTrace s) => _logger.warning('Status: network failed', e, s),
         ),
       )
       ..add(
         _bluetooth.adapterEnabled().listen(
           (on) => _update(_inputs.copyWith(bluetooth: () => on, bluetoothKnown: true)),
-          onError: (Object _) =>
-              _update(_inputs.copyWith(bluetooth: () => null, bluetoothKnown: true)),
+          onError: (Object e, StackTrace s) {
+            _logger.warning('Status: Bluetooth failed', e, s);
+            _update(_inputs.copyWith(bluetooth: () => null, bluetoothKnown: true));
+          },
         ),
       );
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      _update(_inputs);
-      unawaited(_listenLocation());
-    });
+    _lifecycle.state.addListener(_onLifecycle);
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _update(_inputs));
+    _recheck = Timer.periodic(recheckInterval, (_) => unawaited(_listenLocation()));
     await _listenLocation();
   }
 
@@ -130,19 +149,29 @@ class DeviceStatusCubit extends Cubit<DeviceStatusState> {
 
   Future<bool> openWifiSettings() => _network.openSettings();
 
+  void _onLifecycle() {
+    if (_lifecycle.state.value != AppLifecycleState.resumed) return;
+    _gnssBlocked = false;
+    unawaited(_listenLocation());
+  }
+
+  bool get _wantsSatellites => _gnss.isSupported && !_gnssBlocked;
+
   Future<void> _listenLocation() async {
     if (_checking || isClosed) return;
-    if (_fixes != null && (_satellites != null || !_gnss.isSupported)) return;
+    if (_fixes != null && (_satellites != null || !_wantsSatellites)) return;
     _checking = true;
     LocationAvailability availability;
     try {
       availability = await _location.availability();
-    } on Object {
+    } on Object catch (e, s) {
+      _logger.warning('Status: location availability check failed', e, s);
       return;
     } finally {
       _checking = false;
     }
     if (isClosed) return;
+    if (availability != _inputs.availability) _gnssBlocked = false;
     if (availability != LocationAvailability.available) {
       await _dropLocation();
       _update(_inputs.copyWith(availability: () => availability));
@@ -150,13 +179,23 @@ class DeviceStatusCubit extends Cubit<DeviceStatusState> {
     }
     _fixes ??= _location.watch().listen(
       (fix) => _update(_inputs.copyWith(fix: () => fix)),
-      onError: (Object _) => _dropFixes(),
+      onError: (Object e, StackTrace s) {
+        _logger.warning('Status: location stream failed', e, s);
+        _dropFixes();
+      },
       onDone: _dropFixes,
     );
-    if (_gnss.isSupported) {
+    if (_wantsSatellites) {
       _satellites ??= _gnss.watch().listen(
         (list) => _update(_inputs.copyWith(satellites: () => list)),
-        onError: (Object _) => _dropSatellites(),
+        onError: (Object e, StackTrace s) {
+          if (e is GnssPermissionMissing) {
+            _gnssBlocked = true;
+          } else {
+            _logger.warning('Status: GNSS stream failed', e, s);
+          }
+          _dropSatellites();
+        },
         onDone: _dropSatellites,
       );
     }
@@ -201,6 +240,8 @@ class DeviceStatusCubit extends Cubit<DeviceStatusState> {
   @override
   Future<void> close() async {
     _ticker?.cancel();
+    _recheck?.cancel();
+    _lifecycle.state.removeListener(_onLifecycle);
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }
@@ -279,7 +320,9 @@ class DeviceStatusCubit extends Cubit<DeviceStatusState> {
     }
     final accuracy = fix.accuracyMeters;
     final accuracyText = accuracy == null ? null : '± ${accuracy.round()} m';
-    if (used != null) {
+    // A fresh fix with no satellites in it (GNSS stopped, or a network
+    // fix) shows its accuracy, never "0 satellites".
+    if (used != null && used > 0) {
       return SourceStatus(
         source: StatusSource.gps,
         state: SourceState.live,

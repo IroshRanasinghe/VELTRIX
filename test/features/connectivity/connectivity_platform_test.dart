@@ -9,6 +9,7 @@ import 'package:veltrix/features/connectivity/data/repositories/connectivity_plu
 import 'package:veltrix/features/connectivity/data/repositories/platform_bluetooth_repository.dart';
 import 'package:veltrix/features/connectivity/data/repositories/platform_gnss_repository.dart';
 import 'package:veltrix/features/connectivity/domain/entities/satellite_signal.dart';
+import 'package:veltrix/features/connectivity/domain/repositories/gnss_repository.dart';
 import 'package:veltrix/features/connectivity/domain/repositories/network_repository.dart';
 
 import '../../helpers/mocks.dart';
@@ -201,7 +202,7 @@ void main() {
       final errors = <Object>[];
       repository.watch().listen((_) {}, onError: errors.add, onDone: done.complete);
       await done.future;
-      expect(errors.single, isA<PlatformException>());
+      expect(errors.single, isA<GnssPermissionMissing>(), reason: 'no platform type leaks');
     });
 
     test('bluetooth events map to the adapter state', () async {

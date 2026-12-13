@@ -387,7 +387,7 @@ class _StatTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          SettingsSectionLabel(label),
+          StatusLabel(label),
           const SizedBox(height: AppSpacing.xs),
           Text.rich(
             TextSpan(
@@ -509,7 +509,7 @@ class _ChartPanel extends StatelessWidget {
             spacing: AppSpacing.md,
             runSpacing: AppSpacing.xs,
             children: [
-              const SettingsSectionLabel('Signal per satellite (dB-Hz)'),
+              const StatusLabel('Signal per satellite (dB-Hz)'),
               if (state.supported) const SatelliteLegend(),
             ],
           ),

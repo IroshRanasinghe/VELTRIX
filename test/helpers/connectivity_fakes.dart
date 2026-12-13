@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
+import 'package:veltrix/app/lifecycle/app_lifecycle_observer.dart';
+
 import 'package:veltrix/features/connectivity/domain/entities/satellite_signal.dart';
 import 'package:veltrix/features/connectivity/domain/repositories/bluetooth_repository.dart';
 import 'package:veltrix/features/connectivity/domain/repositories/gnss_repository.dart';
@@ -95,3 +99,39 @@ List<SatelliteSignal> sampleSatellites({int used = 15, int heard = 27}) => [
       usedInFix: i < used,
     ),
 ];
+
+/// Lifecycle without a binding: set [state] to simulate a resume.
+class FakeAppLifecycleObserver implements AppLifecycleObserver {
+  @override
+  final ValueNotifier<AppLifecycleState> state = ValueNotifier(AppLifecycleState.resumed);
+
+  void resume() {
+    state.value = AppLifecycleState.paused;
+    state.value = AppLifecycleState.resumed;
+  }
+
+  @override
+  void start() {}
+
+  @override
+  void dispose() => state.dispose();
+}
+
+/// Whether [watch] fails with [GnssPermissionMissing] (precise location
+/// missing), like the plugin.
+class RefusingGnssRepository implements GnssRepository {
+  bool refuses = true;
+  int listens = 0;
+
+  @override
+  bool get isSupported => true;
+
+  @override
+  Stream<List<SatelliteSignal>> watch() async* {
+    listens++;
+    if (refuses) throw const GnssPermissionMissing();
+    yield sampleSatellites();
+    // Stays open, like the plugin, until cancelled.
+    yield* StreamController<List<SatelliteSignal>>().stream;
+  }
+}

@@ -13,6 +13,7 @@ import 'package:veltrix/shared/models/theme_options.dart';
 
 import '../../helpers/connectivity_fakes.dart';
 import '../../helpers/dashboard_fakes.dart';
+import '../../helpers/mocks.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/screens.dart';
 
@@ -48,7 +49,7 @@ void main() {
     test('listens to satellites and fixes, sorted used-first by strength', () async {
       final location = FakeLocationRepository();
       final gnss = FakeGnssRepository();
-      final cubit = GpsStatusCubit(gnss, location);
+      final cubit = GpsStatusCubit(gnss, location, MockAppLogger());
       addTearDown(cubit.close);
       await cubit.start();
       gnss.emit(const [
@@ -72,11 +73,35 @@ void main() {
 
     test('unsupported platform never listens for satellites', () async {
       final gnss = FakeGnssRepository(isSupported: false);
-      final cubit = GpsStatusCubit(gnss, FakeLocationRepository());
+      final cubit = GpsStatusCubit(gnss, FakeLocationRepository(), MockAppLogger());
       addTearDown(cubit.close);
       await cubit.start();
       expect(cubit.state.supported, isFalse);
       expect(gnss.listens, 0);
+    });
+
+    test('location going away clears satellites and stops listening', () async {
+      final location = FakeLocationRepository();
+      final gnss = FakeGnssRepository(initial: sampleSatellites());
+      final cubit = GpsStatusCubit(gnss, location, MockAppLogger());
+      addTearDown(cubit.close);
+      await cubit.start();
+      await pumpEventQueue();
+      expect(cubit.state.satellites, hasLength(27));
+
+      location.current = LocationAvailability.serviceDisabled;
+      await cubit.start(); // as on resume
+      expect(cubit.state.availability, LocationAvailability.serviceDisabled);
+      expect(cubit.state.satellites, isEmpty);
+
+      gnss.emit(sampleSatellites(used: 4, heard: 6));
+      await pumpEventQueue();
+      expect(cubit.state.satellites, isEmpty, reason: 'no longer listening');
+
+      location.current = LocationAvailability.available;
+      await cubit.start();
+      await pumpEventQueue();
+      expect(cubit.state.satellites, hasLength(6), reason: 'listens again');
     });
 
     test('denied location does not listen', () async {
@@ -84,6 +109,7 @@ void main() {
       final cubit = GpsStatusCubit(
         gnss,
         FakeLocationRepository(current: LocationAvailability.denied),
+        MockAppLogger(),
       );
       addTearDown(cubit.close);
       await cubit.start();

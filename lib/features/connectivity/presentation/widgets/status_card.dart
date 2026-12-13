@@ -37,11 +37,12 @@ class StatusCard extends StatelessWidget {
   static const double _gap = AppSpacing.sm;
   static const double radius = 20;
 
-  /// Mockup sizes: 18 px title, 40 px numeral with an 18 px suffix, 20 px
-  /// phrase.
+  /// Mockup sizes: 18 px title, 40 px numeral (CSS line box ≈ 1.2) with a
+  /// lighter, smaller muted suffix, 20 px phrase.
   static const double _titleSize = 18;
   static const double _numeralSize = 40;
-  static const double _unitSize = 18;
+  static const double _numeralHeight = 1.2;
+  static const double _unitSize = 16;
   static const double _phraseSize = 20;
 
   static ValueKey<String> keyOf(StatusSource source) => ValueKey('status-card-${source.name}');
@@ -61,15 +62,18 @@ class StatusCard extends StatelessWidget {
     final headline = status.numeric
         ? Text.rich(
             TextSpan(
-              text: status.headline,
+              // The space is set in the numeral's size, as in the mockup
+              // ("NE 42°"), so the suffix doesn't read as joined.
+              text: status.unit == null ? status.headline : '${status.headline} ',
               children: [
                 if (status.unit case final unit?)
                   TextSpan(
-                    text: ' $unit',
+                    text: unit,
                     style: AppTypography.numeral(
                       fontSize: _unitSize,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                       color: colors.onSurfaceVariant,
+                      height: _numeralHeight,
                     ),
                   ),
               ],
@@ -80,6 +84,7 @@ class StatusCard extends StatelessWidget {
               fontSize: _numeralSize,
               fontWeight: FontWeight.w600,
               color: colors.onSurface,
+              height: _numeralHeight,
             ),
           )
         : Text(
@@ -128,13 +133,15 @@ class StatusCard extends StatelessWidget {
             const SizedBox(width: AppSpacing.sm),
             Flexible(
               flex: 2,
-              child: StatusPill(text: StatusFormat.pill(status.state), tone: _toneOf(status.state)),
+              child: _StatePill(text: StatusFormat.pill(status.state), tone: _toneOf(status.state)),
             ),
           ],
         ),
         const SizedBox(height: _gap),
         headline,
-        if (lines.isNotEmpty) const SizedBox(height: _gap),
+        // The mockup's 40 px `.num` line box sits taller than the glyphs;
+        // the extra space under a reading puts the muted line where its is.
+        if (lines.isNotEmpty) SizedBox(height: status.numeric ? _gap + AppSpacing.sm : _gap),
         if (fill)
           // The grid only fills when the cards fit (see StatusPage); this
           // clips, rather than overflows, a line that still doesn't.
@@ -189,4 +196,48 @@ class StatusCard extends StatelessWidget {
     SourceState.denied => PillTone.error,
     SourceState.notSetUp || SourceState.unavailable => PillTone.neutral,
   };
+}
+
+/// The card's state pill, drawn as mockup 11's `.chip`: 7 × 13 px padding,
+/// s3 fill, line border, 13 px regular text in the tone colour. (Settings
+/// keeps its own [StatusPill] style, which matches its mockups.)
+class _StatePill extends StatelessWidget {
+  const _StatePill({required this.text, required this.tone});
+
+  final String text;
+  final PillTone tone;
+
+  static const double _labelSize = 13;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final semantic = context.semanticColors;
+    final foreground = switch (tone) {
+      PillTone.ok => semantic.success,
+      PillTone.warn => semantic.warning,
+      PillTone.error => semantic.danger,
+      PillTone.neutral => colors.onSurface,
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md + 1,
+        vertical: AppSpacing.sm - 1,
+      ),
+      decoration: ShapeDecoration(
+        color: colors.surfaceContainerHigh,
+        shape: StadiumBorder(side: BorderSide(color: colors.outlineVariant)),
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: context.textStyles.bodySmall?.copyWith(
+          color: foreground,
+          fontSize: _labelSize,
+          fontWeight: FontWeight.w400,
+        ),
+      ),
+    );
+  }
 }

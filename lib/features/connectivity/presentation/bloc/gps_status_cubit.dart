@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
+import '../../../../core/utils/app_logger.dart';
 import '../../../dashboard/domain/entities/location_fix.dart';
 import '../../../dashboard/domain/repositories/location_repository.dart';
 import '../../domain/entities/satellite_signal.dart';
@@ -61,10 +62,12 @@ final class GpsStatusState extends Equatable {
 /// The GPS page (mockup 12): satellites and signal in plain words.
 @injectable
 class GpsStatusCubit extends Cubit<GpsStatusState> {
-  GpsStatusCubit(this._gnss, this._location) : super(GpsStatusState(supported: _gnss.isSupported));
+  GpsStatusCubit(this._gnss, this._location, this._logger)
+    : super(GpsStatusState(supported: _gnss.isSupported));
 
   final GnssRepository _gnss;
   final LocationRepository _location;
+  final AppLogger _logger;
   StreamSubscription<LocationFix>? _fixes;
   StreamSubscription<List<SatelliteSignal>>? _satellites;
 
@@ -74,21 +77,36 @@ class GpsStatusCubit extends Cubit<GpsStatusState> {
     final LocationAvailability availability;
     try {
       availability = await _location.availability();
-    } on Object {
+    } on Object catch (e, s) {
+      _logger.warning('GPS status: availability check failed', e, s);
       return;
     }
     if (isClosed) return;
+    if (availability != LocationAvailability.available) {
+      // Location went away: stop listening and drop the satellites, so the
+      // chart never shows what the receiver heard before.
+      final fixes = _fixes;
+      final satellites = _satellites;
+      _fixes = null;
+      _satellites = null;
+      await fixes?.cancel();
+      await satellites?.cancel();
+      if (isClosed) return;
+      emit(state.copyWith(availability: availability, satellites: const []));
+      return;
+    }
     emit(state.copyWith(availability: availability));
-    if (availability != LocationAvailability.available) return;
     _fixes ??= _location.watch().listen(
       (fix) => emit(state.copyWith(fix: fix)),
-      onError: (Object _) {},
+      onError: (Object e, StackTrace s) => _logger.warning('GPS status: location failed', e, s),
       onDone: () => _fixes = null,
     );
     if (_gnss.isSupported) {
       _satellites ??= _gnss.watch().listen(
         (list) => emit(state.copyWith(satellites: sortForChart(list))),
-        onError: (Object _) {},
+        onError: (Object e, StackTrace s) {
+          if (e is! GnssPermissionMissing) _logger.warning('GPS status: GNSS failed', e, s);
+        },
         onDone: () => _satellites = null,
       );
     }

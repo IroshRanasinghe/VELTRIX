@@ -204,7 +204,7 @@ On iOS, macOS, Windows and Linux the Media Center says that media control needs 
 
 ## Status
 
-Route `/connectivity` (the Status screen, mockup 11) and `/connectivity/gps` (GPS status, mockup 12). Every card is real data or says why it isn't (spec §7). The app-wide `DeviceStatusCubit` (started in bootstrap, provided by `VeltrixApp`) derives one `SourceStatus` per source; the header counts the **live** ones ("4 of 6 sources available").
+Route `/connectivity` (the Status screen, mockup 11) and `/connectivity/gps` (GPS status, mockup 12). Every card is real data or says why it isn't (spec §7). The app-wide `DeviceStatusCubit` (started in bootstrap, provided by `VeltrixApp`) derives one `SourceStatus` per source; the header counts the **live** ones ("4 of 6 sources available"). It re-derives every second without platform calls (so an old fix turns stale), re-checks location every 10 s and at once when the app resumes (`AppLifecycleObserver`), and after a GNSS permission refusal stops asking for satellites until location availability changes or the app resumes.
 
 | Card | Source | Without it |
 |---|---|---|
