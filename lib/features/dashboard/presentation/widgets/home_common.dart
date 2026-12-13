@@ -39,19 +39,32 @@ class DemoBadge extends StatelessWidget {
   }
 }
 
-/// Small uppercase eyebrow label, e.g. "SPEED · GPS".
+/// Small uppercase eyebrow label, e.g. "SPEED · GPS" (mockup `.label`:
+/// 11 px, regular weight, 0.16 em letter-spacing, muted).
 class Eyebrow extends StatelessWidget {
   const Eyebrow(this.text, {this.color, super.key});
 
   final String text;
+
+  /// Defaults to the muted text colour.
   final Color? color;
+
+  static const double fontSize = 11;
+
+  /// 0.16 em at [fontSize].
+  static const double letterSpacing = 1.76;
 
   @override
   Widget build(BuildContext context) => Text(
     text.toUpperCase(),
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
-    style: context.textStyles.labelSmall?.copyWith(letterSpacing: 1.6, color: color),
+    style: context.textStyles.labelSmall?.copyWith(
+      fontSize: fontSize,
+      fontWeight: FontWeight.w400,
+      letterSpacing: letterSpacing,
+      color: color ?? context.colors.onSurfaceVariant,
+    ),
   );
 }
 

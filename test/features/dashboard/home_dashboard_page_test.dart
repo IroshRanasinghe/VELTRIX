@@ -11,7 +11,9 @@ import 'package:veltrix/core/utils/result.dart';
 import 'package:veltrix/features/dashboard/domain/entities/dashboard_catalog.dart';
 import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
 import 'package:veltrix/features/dashboard/domain/entities/power_status.dart';
+import 'package:veltrix/features/dashboard/domain/entities/trip_summary.dart';
 import 'package:veltrix/features/dashboard/presentation/bloc/dashboard_cubit.dart';
+import 'package:veltrix/features/dashboard/presentation/bloc/telemetry_cubit.dart';
 import 'package:veltrix/features/dashboard/presentation/bloc/weather_cubit.dart';
 import 'package:veltrix/features/dashboard/presentation/layout/home_layout.dart';
 import 'package:veltrix/features/dashboard/presentation/pages/home_dashboard_page.dart';
@@ -95,6 +97,22 @@ TestApp liveDataApp({AppSettings stored = const AppSettings()}) => TestApp(
 /// Feeds a fix (90 km/h heading east) and lets every widget update.
 Future<void> drive(WidgetTester tester, TestApp app) async {
   app.locationRepository.emit(fixAt(DateTime(2026, 12, 12, 9), speedMps: 25, heading: 90));
+  await tester.pumpAndSettle();
+}
+
+/// Drives 80 minutes at 30 m/s (144 km) in 30 s steps.
+Future<void> longTrip(WidgetTester tester, TestApp app) async {
+  final start = DateTime(2026, 12, 12, 9);
+  for (var i = 0; i <= 160; i++) {
+    app.locationRepository.emit(
+      fixAt(
+        start.add(Duration(seconds: 30 * i)),
+        latitude: 6.9271 + i * 900 / 111195,
+        speedMps: 30,
+        heading: 0,
+      ),
+    );
+  }
   await tester.pumpAndSettle();
 }
 
@@ -320,11 +338,20 @@ void main() {
       setScreen(tester, const Size(1280, 720));
       final router = await TestApp().pump(tester);
       final stats = find.byType(HeroTripStats);
-      expect(
-        find.descendant(of: find.byType(SpeedBlock), matching: find.text('—')),
-        findsOneWidget,
+      // Mockup 05: a 120 px muted bar for the speed, 26 px bars for Trip and
+      // Heading, and no plausible-looking number.
+      final speedBar = find.descendant(
+        of: find.byType(SpeedBlock),
+        matching: find.byKey(SpeedBlock.missingKey),
       );
-      expect(find.descendant(of: stats, matching: find.text('—')), findsNWidgets(2));
+      expect(speedBar, findsOneWidget);
+      expect(tester.getSize(speedBar).width, closeTo(120, 1));
+      expect(find.bySemanticsLabel(RegExp('^Speed unavailable')), findsOneWidget);
+      final tripBars = find.descendant(of: stats, matching: find.byKey(HeroTripStats.missingKey));
+      expect(tripBars, findsNWidgets(2));
+      for (final bar in tripBars.evaluate()) {
+        expect((bar.renderObject! as RenderBox).size.width, closeTo(26, 0.5));
+      }
       expect(find.descendant(of: stats, matching: find.text('TRIP')), findsOneWidget);
       expect(find.descendant(of: stats, matching: find.text('HEADING')), findsOneWidget);
       expect(find.descendant(of: stats, matching: find.text('DRIVING')), findsNothing);
@@ -337,6 +364,48 @@ void main() {
       await tester.tap(find.text('No GPS fix · Check status ›'));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, FeatureDestination.connectivity.path);
+    });
+
+    testWidgets('hero labels are muted like the mockup', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final app = liveDataApp();
+      await app.pump(tester);
+      await drive(tester, app);
+      final scheme = Theme.of(tester.element(find.byType(HeroPanel))).colorScheme;
+      for (final label in ['SPEED · GPS', 'TRIP', 'DRIVING', 'HEADING']) {
+        final text = tester.widget<Text>(
+          find.descendant(of: find.byType(HeroPanel), matching: find.text(label)),
+        );
+        expect(text.style?.color, scheme.onSurfaceVariant, reason: label);
+        expect(text.style?.fontWeight, FontWeight.w400, reason: label);
+        expect(text.style?.letterSpacing, greaterThanOrEqualTo(1.7), reason: label);
+      }
+    });
+
+    testWidgets('the car sits in the mockup\'s 3:1 box above "Where to?"', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      await TestApp(vehicleProfiles: FakeVehicleProfileRepository(aqua)).pump(tester);
+      // Mockup 02: `.car` is 3:1, 10 px wider than the hero's content on
+      // each side, 6 px above the search bar: (116, 374)–(851, 619).
+      final car = tester.getRect(find.byType(VehicleStage));
+      final search = tester.getRect(find.byType(DestinationBar));
+      expect(car.left, closeTo(116, 4));
+      expect(car.right, closeTo(851, 4)); // mockup frame is 2 px narrower
+      expect(car.height, closeTo(car.width / 3, 1));
+      // Lifted 4 % so the photo sits where the mockup's contained image does.
+      expect(car.bottom, closeTo(search.top - 6 - car.height * 0.04, 1));
+      expect(search.top, closeTo(625, 4));
+    });
+
+    testWidgets('an empty media panel is shorter, as in mockup 05', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      await TestApp().pump(tester);
+      final empty = tester.getRect(find.byType(HomeMediaPanel));
+      expect(empty.top, closeTo(80, 1));
+      expect(empty.bottom, closeTo(273, 2));
+      await getIt.reset();
+      await liveDataApp().pump(tester);
+      expect(tester.getRect(find.byType(HomeMediaPanel)).height, closeTo(225, 2));
     });
 
     testWidgets('right column is media, weather, then the map card', (tester) async {
@@ -551,15 +620,47 @@ void main() {
       expect(router.state.uri.path, FeatureDestination.drivingMode.path);
     });
 
-    testWidgets('reset trip asks first', (tester) async {
+    testWidgets('tapping the trip row asks, then resets the trip', (tester) async {
       setScreen(tester, const Size(1280, 720));
-      await TestApp().pump(tester);
-      await tester.tap(find.byTooltip('Reset trip'));
+      final app = liveDataApp();
+      await app.pump(tester);
+      await longTrip(tester, app);
+      final telemetry = tester.element(find.byType(HomeDashboardView)).read<TelemetryCubit>();
+      expect(telemetry.state.trip.distanceMeters, greaterThan(0));
+
+      // Cancel keeps it.
+      await tester.tap(find.byType(HeroTripStats));
       await tester.pumpAndSettle();
       expect(find.text('Reset trip?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(telemetry.state.trip.distanceMeters, greaterThan(0));
+
+      await tester.tap(find.byType(HeroTripStats));
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Reset'));
       await tester.pumpAndSettle();
       expect(find.text('Reset trip?'), findsNothing);
+      expect(telemetry.state.trip, const TripSummary());
+      expect(
+        find.descendant(of: find.byType(HeroTripStats), matching: find.text('0.0 km')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the trip row keeps a 56 dp target with a long trip at 1.3x text', (tester) async {
+      setScreen(tester, const Size(1024, 600));
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final app = liveDataApp();
+      await app.pump(tester);
+      await longTrip(tester, app);
+      final stats = find.byType(HeroTripStats);
+      expect(find.descendant(of: stats, matching: find.text('1:20')), findsOneWidget);
+      expect(find.descendant(of: stats, matching: find.text('144 km')), findsOneWidget);
+      final target = find.descendant(of: stats, matching: find.byType(InkWell));
+      expect(tester.getSize(target).height, greaterThanOrEqualTo(AppSpacing.minTouchTarget));
+      expect(tester.takeException(), isNull);
     });
   });
 

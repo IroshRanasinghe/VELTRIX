@@ -26,11 +26,15 @@ class HomeMediaPanel extends StatelessWidget {
 
   final VoidCallback onOpenMedia;
 
+  /// Nothing to show or control: the empty state, without controls.
+  static bool isEmpty(MediaSession? session) =>
+      session == null || !session.hasTrack && !session.isPlaying;
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<MediaPlayerCubit>().state;
     final session = state.current;
-    final empty = session == null || !session.hasTrack && !session.isPlaying;
+    final empty = session == null || isEmpty(session);
     return DashboardPanel(
       // Tapping outside the controls opens the full Media Center.
       onTap: onOpenMedia,

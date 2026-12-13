@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../../../app/theme/app_tokens.dart';
 import '../../../../../shared/components/hero_surface.dart';
 import '../../../../settings/domain/entities/app_settings.dart';
+import '../home_common.dart';
 import 'destination_bar.dart';
 import 'hero_header.dart';
 import 'speed_block.dart';
@@ -80,54 +83,80 @@ class HeroPanel extends StatelessWidget {
   );
 
   Widget _showcase(BuildContext context) {
-    // The stage starts under the speed number, so the reason chip below it
-    // (no fix, mockup 05) floats over the stage's empty top instead of
-    // shrinking the car: the car is the same size in mockups 02 and 05.
     final scaler = MediaQuery.textScalerOf(context);
-    final labelHeight = scaler.scale(Theme.of(context).textTheme.labelSmall?.fontSize ?? 12) * 1.5;
-    final stageTop = labelHeight + speedFontSize * SpeedBlock.headlineLineHeight;
+    final labelHeight = scaler.scale(Eyebrow.fontSize) * 1.5;
+    // The speed number's bottom: the car may not rise above it, so the
+    // reason chip below the number (no fix, mockup 05) floats over the
+    // car box's empty top and the car keeps its size.
+    final numberBottom = labelHeight + speedFontSize * SpeedBlock.headlineLineHeight;
+    final inset = padding.resolve(Directionality.of(context));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: Stack(
-            children: [
-              Positioned.fill(
-                top: stageTop,
-                child: VehicleStage(
-                  onOpenGarage: actions.onOpenGarage,
-                  captionForSavedVehicle: false,
-                ),
-              ),
-              LayoutBuilder(
-                builder: (context, constraints) => Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: SpeedBlock(
-                        units: actions.units,
-                        onOpenDrivingMode: actions.onOpenDrivingMode,
-                        onOpenStatus: actions.onOpenStatus,
-                        maxSpeedFontSize: speedFontSize,
-                        headline: true,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // Mockup 02's `.car`: a 3:1 box 10 px wider than the content
+              // on each side, resting on "Where to?".
+              final boxWidth = constraints.maxWidth + _carOverhang * 2;
+              final boxHeight = math.min(
+                boxWidth / 3,
+                math.max(0.0, constraints.maxHeight - numberBottom),
+              );
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                    left: -inset.left,
+                    right: -inset.right,
+                    bottom: 0,
+                    height: boxHeight,
+                    child: IgnorePointer(
+                      child: CustomPaint(
+                        painter: _HeroTurntablePainter(
+                          accent: Theme.of(context).colorScheme.primary,
+                          scale: boxWidth / _mockupCarWidth,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.lg),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.6),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.topRight,
+                  ),
+                  Positioned(
+                    left: -_carOverhang,
+                    right: -_carOverhang,
+                    bottom: boxHeight * _groundLift,
+                    height: boxHeight,
+                    child: VehicleStage(
+                      onOpenGarage: actions.onOpenGarage,
+                      captionForSavedVehicle: false,
+                      showPlatform: false,
+                      carScale: _containScale,
+                    ),
+                  ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: SpeedBlock(
+                          units: actions.units,
+                          onOpenDrivingMode: actions.onOpenDrivingMode,
+                          onOpenStatus: actions.onOpenStatus,
+                          maxSpeedFontSize: speedFontSize,
+                          headline: true,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.lg),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.6),
                         child: HeroTripStats(units: actions.units),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+                    ],
+                  ),
+                ],
+              );
+            },
           ),
         ),
-        const SizedBox(height: AppSpacing.xs + AppSpacing.xxs),
+        const SizedBox(height: _carGap),
         DestinationBar(
           onOpenNavigation: actions.onOpenNavigation,
           onVoice: actions.onOpenVoice,
@@ -136,6 +165,25 @@ class HeroPanel extends StatelessWidget {
       ],
     );
   }
+
+  /// Mockup 02: `.car { margin: auto -10px 6px }`.
+  static const double _carOverhang = 10;
+  static const double _carGap = 6;
+
+  /// Mockup 02's car box width at 1280×720, which its ring sizes refer to.
+  static const double _mockupCarWidth = 735;
+
+  /// `VehicleArtwork` without its platform fits a photo at
+  /// `0.96 / (1 + 0.02 × aspect)` of its box height × aspect; this undoes
+  /// that so the photo is contained in the box like the mockup's
+  /// `object-fit: contain` (aspect ≈ 2.8–3).
+  static const double _containScale = 1.1;
+
+  /// `VehicleArtwork` stands the photo's transparent ground margin on its
+  /// floor, which puts the car this share of the box lower than the
+  /// mockup's centred `contain`; the box is lifted to match (10 px at
+  /// 1280×720).
+  static const double _groundLift = 0.04;
 
   Widget _classic(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
@@ -186,4 +234,47 @@ class HeroPanel extends StatelessWidget {
       );
     },
   );
+}
+
+/// Mockup 02's `.plat` rings under the car: a solid outer ring (80 % of the
+/// hero's width, 80 px tall, Ion at 14 %) and a dashed inner one (56 %,
+/// 52 px, 28 %), their bottoms 14 and 26 px above the car box's bottom.
+/// Measured at 1280×720 and scaled with the car box.
+class _HeroTurntablePainter extends CustomPainter {
+  const _HeroTurntablePainter({required this.accent, required this.scale});
+
+  final Color accent;
+  final double scale;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final (widthShare, height, lift, alpha, dashed) in const [
+      (0.8, 80.0, 14.0, 0.14, false),
+      (0.56, 52.0, 26.0, 0.28, true),
+    ]) {
+      final bottom = size.height - lift * scale;
+      final ring = Rect.fromLTRB(
+        size.width * (1 - widthShare) / 2,
+        bottom - height * scale,
+        size.width * (1 + widthShare) / 2,
+        bottom,
+      );
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = accent.withValues(alpha: alpha);
+      if (!dashed) {
+        canvas.drawOval(ring, paint);
+        continue;
+      }
+      const dashes = 90;
+      const step = 2 * math.pi / dashes;
+      for (var i = 0; i < dashes; i++) {
+        canvas.drawArc(ring, i * step, step * 0.5, false, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HeroTurntablePainter old) => old.accent != accent || old.scale != scale;
 }

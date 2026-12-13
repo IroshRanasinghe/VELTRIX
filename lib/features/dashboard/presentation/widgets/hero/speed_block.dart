@@ -45,9 +45,25 @@ class SpeedBlock extends StatelessWidget {
   /// The reason chip's touch target, for tests.
   static const statusChipKey = ValueKey('speed-status-chip');
 
-  /// The headline number's line height (mockup 02: `line-height: .8`,
-  /// loosened a little so the glyphs stay inside their tap target).
-  static const double headlineLineHeight = 0.9;
+  /// The muted bar drawn instead of a number, for tests.
+  static const missingKey = ValueKey('speed-missing');
+
+  /// The headline number's line height (mockup 02: `line-height: .8`).
+  static const double headlineLineHeight = 0.8;
+
+  /// Mockup 05: the missing number's bar, relative to the numeral size.
+  static const double _dashThickness = 0.1;
+
+  /// With the bar, the unit sits this far (× numeral size) above the line
+  /// box's bottom (mockup 05: KM/H centred ≈ 30 px below the bar).
+  static const double _unitLift = 0.075;
+
+  /// Mockup 02: the numeral is drawn this share of its size higher than
+  /// Flutter places it in a 0.8 line box.
+  static const double _headlineRise = 0.12;
+
+  /// Mockup 05: `.chip { margin-top: 10px }`.
+  static const double _chipGap = 10;
 
   /// Mockup 05: the missing number is drawn at half opacity.
   static const double _missingOpacity = 0.5;
@@ -82,33 +98,57 @@ class SpeedBlock extends StatelessWidget {
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
+            // The bar has no text baseline: align bottoms and lift the unit
+            // to where the number's baseline would be.
+            crossAxisAlignment: speed == null
+                ? CrossAxisAlignment.end
+                : CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(
-                speed?.toString() ?? '—',
-                style: AppTypography.numeral(
-                  fontSize: maxSpeedFontSize,
-                  fontWeight: FontWeight.w600,
-                  color: speed == null
-                      ? colors.onSurfaceVariant.withValues(alpha: _missingOpacity)
-                      : colors.onSurface,
-                ).copyWith(height: headline ? headlineLineHeight : null),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                unit,
-                style: headline
-                    // Mockup 02: a muted, letter-spaced "KM/H" in the body face.
-                    ? context.textStyles.bodyMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
-                        letterSpacing: 2,
-                      )
-                    : AppTypography.numeral(
-                        fontSize: maxSpeedFontSize * 0.22,
-                        fontWeight: FontWeight.w500,
-                        color: colors.onSurfaceVariant,
-                      ).copyWith(letterSpacing: 1.5),
+              if (speed == null)
+                // Mockup 05: a muted bar one em wide, not a glyph that could
+                // read as a number.
+                SizedBox(
+                  width: maxSpeedFontSize,
+                  height:
+                      MediaQuery.textScalerOf(context).scale(maxSpeedFontSize) *
+                      (headline ? headlineLineHeight : 1),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      key: missingKey,
+                      width: maxSpeedFontSize,
+                      height: maxSpeedFontSize * _dashThickness,
+                      color: colors.onSurfaceVariant.withValues(alpha: _missingOpacity),
+                    ),
+                  ),
+                )
+              else
+                Text(
+                  '$speed',
+                  style: AppTypography.numeral(
+                    fontSize: maxSpeedFontSize,
+                    fontWeight: FontWeight.w600,
+                    color: colors.onSurface,
+                  ).copyWith(height: headline ? headlineLineHeight : null),
+                ),
+              SizedBox(width: speed == null ? AppSpacing.xs : AppSpacing.sm),
+              Padding(
+                padding: EdgeInsets.only(bottom: speed == null ? maxSpeedFontSize * _unitLift : 0),
+                child: Text(
+                  unit,
+                  style: headline
+                      // Mockup 02: a muted, letter-spaced "KM/H" in the body face.
+                      ? context.textStyles.bodyMedium?.copyWith(
+                          color: colors.onSurfaceVariant,
+                          letterSpacing: 2,
+                        )
+                      : AppTypography.numeral(
+                          fontSize: maxSpeedFontSize * 0.22,
+                          fontWeight: FontWeight.w500,
+                          color: colors.onSurfaceVariant,
+                        ).copyWith(letterSpacing: 1.5),
+                ),
               ),
             ],
           ),
@@ -122,8 +162,21 @@ class SpeedBlock extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           label,
-          number,
-          if (chip != null) Align(alignment: Alignment.centerLeft, child: chip),
+          // CSS centres a glyph's whole content area in a line box shorter
+          // than the font, so mockup 02's numeral rises into the space
+          // above it; shift the painted number the same way (layout and
+          // tap target stay put).
+          if (speed == null)
+            number
+          else
+            Transform.translate(
+              offset: Offset(0, -maxSpeedFontSize * _headlineRise),
+              child: number,
+            ),
+          if (chip != null) ...[
+            const SizedBox(height: _chipGap),
+            Align(alignment: Alignment.centerLeft, child: chip),
+          ],
         ],
       );
     }

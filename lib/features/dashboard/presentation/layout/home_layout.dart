@@ -57,7 +57,10 @@ abstract final class HomeMetrics {
 
   /// The media panel's share of the right column (mockup 02: 226 of
   /// 624 px), within limits that keep its controls and the map usable.
-  static double mediaHeight(double column) => (column * 0.36).clamp(210.0, 300.0);
+  /// With nothing playing it is shorter (mockup 05: 193 of 624 px), as it
+  /// holds only a message and one button.
+  static double mediaHeight(double column, {bool empty = false}) =>
+      empty ? (column * 0.31).clamp(170.0, 260.0) : (column * 0.36).clamp(210.0, 300.0);
 
   /// Media panel width on short landscape screens.
   static double compactMediaWidth(double width) => width < 1000 ? 260 : 300;

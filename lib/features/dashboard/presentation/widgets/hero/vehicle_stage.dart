@@ -20,6 +20,8 @@ class VehicleStage extends StatelessWidget {
     required this.onOpenGarage,
     this.showCaption = true,
     this.captionForSavedVehicle = true,
+    this.showPlatform = true,
+    this.carScale = 1,
     super.key,
   });
 
@@ -29,6 +31,13 @@ class VehicleStage extends StatelessWidget {
   /// Off on the wide hero (mockup 02 draws the saved car bare). The generic
   /// illustration always says what it is, so it keeps its caption.
   final bool captionForSavedVehicle;
+
+  /// The artwork's own turntable. Off where the screen draws its own rings
+  /// (the wide hero, mockup 02).
+  final bool showPlatform;
+
+  /// See [VehiclePreview.carScale].
+  final double carScale;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +63,13 @@ class VehicleStage extends StatelessWidget {
                   ? const SizedBox.expand()
                   : VehiclePreview(
                       vehicle: vehicle,
-                      placeholder: const VehicleArtwork(bodyStyle: VehicleBodyStyle.hatchback),
+                      showPlatform: showPlatform,
+                      carScale: carScale,
+                      placeholder: VehicleArtwork(
+                        bodyStyle: VehicleBodyStyle.hatchback,
+                        showPlatform: showPlatform,
+                        carScale: carScale,
+                      ),
                     ),
             ),
             if (showCaption && (vehicle == null || captionForSavedVehicle)) ...[

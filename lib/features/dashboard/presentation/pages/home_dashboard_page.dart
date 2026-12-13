@@ -235,6 +235,9 @@ class _WideLayout extends StatelessWidget {
       _ => 156.0,
     };
     final units = context.select((DashboardCubit c) => c.state.units);
+    final mediaEmpty = context.select(
+      (MediaPlayerCubit c) => HomeMediaPanel.isEmpty(c.state.current),
+    );
     // Desktop monitors: cap the composition instead of stretching it. Wide
     // head units (≥ 2:1) always use the full width.
     final maxWidth = screen.isUltraWide ? double.infinity : 1880.0;
@@ -267,7 +270,7 @@ class _WideLayout extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       SizedBox(
-                        height: HomeMetrics.mediaHeight(column.maxHeight),
+                        height: HomeMetrics.mediaHeight(column.maxHeight, empty: mediaEmpty),
                         child: HomeMediaPanel(
                           onOpenMedia: () => _open(context, FeatureDestination.media.path),
                         ),

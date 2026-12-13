@@ -30,6 +30,9 @@ class HomeWeatherCard extends StatelessWidget {
   static const double valueSize = 30;
   static const double lowSize = 20;
 
+  /// Mockup 05: the two-line card is 75 px tall (12 px padding each side).
+  static const double minContentHeight = 50;
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<WeatherCubit>().state;
@@ -138,7 +141,7 @@ class HomeWeatherCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
       child: ConstrainedBox(
         // Room for the two lines at the user's text size; a touch-sized card.
-        constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget - AppSpacing.md),
+        constraints: const BoxConstraints(minHeight: minContentHeight),
         child: ExcludeSemantics(
           child: Row(
             children: [

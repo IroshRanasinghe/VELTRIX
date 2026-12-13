@@ -24,6 +24,12 @@ class HeroTripStats extends StatelessWidget {
   static const double valueSize = 26;
   static const double noFixOpacity = 0.5;
 
+  /// Mockup 05's 26 px dash, drawn as a bar of this thickness.
+  static const double dashThickness = 3;
+
+  /// The bar drawn for a missing value, for tests.
+  static const missingKey = ValueKey('trip-missing');
+
   @override
   Widget build(BuildContext context) {
     final telemetry = context.watch<TelemetryCubit>();
@@ -33,9 +39,9 @@ class HeroTripStats extends StatelessWidget {
     final trip = noFix ? null : DashboardFormat.distance(state.trip.distanceMeters, units);
     final driving = noFix ? null : DashboardFormat.duration(state.trip.movingTime);
     final items = [
-      ('Trip', trip ?? '—'),
+      ('Trip', trip),
       if (driving != null) ('Driving', driving),
-      ('Heading', heading == null ? '—' : DashboardFormat.cardinal(heading)),
+      ('Heading', heading == null ? null : DashboardFormat.cardinal(heading)),
     ];
     final semantics = [
       'Trip ${trip ?? 'unavailable'}',
@@ -53,18 +59,24 @@ class HeroTripStats extends StatelessWidget {
         child: InkWell(
           onTap: () => confirmTripReset(context, telemetry.resetTrip),
           borderRadius: AppRadius.mdAll,
+          // The hit box keeps its touch size; only the content scales down
+          // when the hero is narrow.
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
-            child: Opacity(
-              opacity: noFix ? noFixOpacity : 1,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final (index, (label, value)) in items.indexed) ...[
-                    if (index > 0) const SizedBox(width: AppSpacing.xl),
-                    _Stat(label: label, value: value),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.topRight,
+              child: Opacity(
+                opacity: noFix ? noFixOpacity : 1,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final (index, (label, value)) in items.indexed) ...[
+                      if (index > 0) const SizedBox(width: AppSpacing.xl),
+                      _Stat(label: label, value: value),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -78,24 +90,44 @@ class _Stat extends StatelessWidget {
   const _Stat({required this.label, required this.value});
 
   final String label;
-  final String value;
+
+  /// `null` draws a dash bar (mockup 05: a 26 px `—`).
+  final String? value;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.end,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Eyebrow(label),
-      Text(
-        value,
-        maxLines: 1,
-        style: AppTypography.numeral(
-          fontSize: HeroTripStats.valueSize,
-          color: context.colors.onSurface,
-        ),
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final style = AppTypography.numeral(
+      fontSize: HeroTripStats.valueSize,
+      color: context.colors.onSurface,
+    );
+    final value = this.value;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Eyebrow(label),
+        if (value != null)
+          Text(value, maxLines: 1, style: style)
+        else
+          // Same line box as a value, with the bar where a dash sits.
+          SizedBox(
+            height:
+                MediaQuery.textScalerOf(context).scale(HeroTripStats.valueSize) *
+                (style.height ?? 1.2),
+            child: Align(
+              alignment: const Alignment(1, 0.1),
+              widthFactor: 1,
+              child: Container(
+                key: HeroTripStats.missingKey,
+                width: HeroTripStats.valueSize,
+                height: HeroTripStats.dashThickness,
+                color: context.colors.onSurface,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 /// Asks before zeroing the trip distance and drive time.
