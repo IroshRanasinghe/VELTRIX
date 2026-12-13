@@ -9143,3 +9143,648 @@ _Agent ID: a58bb43c700fa746c_
 > **Fix round:** All findings addressed, no new Critical/Important breakage.
 
 _Agent ID: aec346da8c57b727d_
+
+## Session 79 — 2026-12-13 — Phase 2 MERGE-3 — phase 1 task 11 and final fixes
+
+**You (dispatching `flutter-feature-developer-agent`):**
+
+> MERGE-3: merge `dev` (now 560ca33) into `phase-2` (now 3b93052, clean) in the worktree /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX-phase-2.
+>
+> What `dev` brings is the end of phase 1:
+> - Task 11: the behaviour and test tables in the README, and the 800×480 check.
+> - The phase 1 final fix wave:
+>   - b88c40c keeps the development car images out of profile and release builds;
+>   - 1d6efe5 keeps Match my car readable at night and fixes Settings start-up, reset and Full screen;
+>   - de559c4 backs off driving-state rechecks;
+>   - 95e6792 shows honest GPS health;
+>   - 560ca33 rebuilds short-landscape and phone Home from mockups 25 and 26 (greeting and date line, clock on the right, no pill row) and drives the GPS pill from real status.
+>
+> Rules, the same as MERGE-1 and MERGE-2:
+> - Make a real merge commit.
+> - Never touch the main checkout.
+> - Never kill processes you didn't start.
+> - Do not dispatch subagents.
+>
+> The dry run reports these conflicts:
+> - README.md
+> - docs/veltrix-ui-ux/veltrix-ui-ux_agent_log.md: keep the base, then dev's new block, then phase 2's new block, as in MERGE-2.
+> - home_dashboard_page.dart
+> - cards/home_map_card.dart: modify/delete. Phase 2 replaced it with `MapCard`. Check whether dev's change to it holds behaviour that MapCard needs, port anything real, and keep the file deleted.
+> - media_panel.dart
+> - app_settings.freezed.dart: regenerate it, don't hand-merge it.
+> - appearance_pane.dart
+> - launcher_status_bar.dart
+> - home_dashboard_page_test.dart
+> - appearance_pane_test.dart
+>
+> Keep both sides. These things in particular must survive:
+> 1. **Phase 2's Home style switch:**
+>    - Hero, Atlas and Cockpit content are chosen by `DashboardPreferences.homeStyle` inside the wide and short-landscape compositions.
+>    - Portrait always shows Hero.
+>    - Atlas short landscape puts the speed in the status bar centre through `LauncherStatusBar(centre: ...)`.
+>    - Phase 1 has now rebuilt the short-landscape top strip to mockup 25 (greeting, date and clock on the right, no pill row). Fit Atlas short's speed into the new strip honestly: in place of the clock, or beside it if that reads better. Keep the test `atlas short landscape shows speed in the status bar` passing, renaming it if the strip is no longer `LauncherStatusBar`.
+>    - Hero's map slot uses phase 2's `MapCard`.
+> 2. **Phase 2's media panel:**
+>    - The Atlas banner variant, `MediaEmptyMessage.of`, the panel choosing between banner and row itself, and the mockup 03 spacing.
+>    - Keep phase 1's changes to Hero's row look.
+> 3. **Appearance:** phase 2's layout-style cards (Task 1, mockup 17), plus phase 1's Match-my-car night fix and any other changes it made to Appearance.
+> 4. **Phase 1's honest GPS pill, short and portrait Home from mockups 25 and 26, and the car-image release guard.**
+>
+> After the merge:
+> - Run `dart run build_runner build --delete-conflicting-outputs`.
+> - Whole-project `flutter analyze` must be clean.
+> - `flutter test` must pass completely.
+> - Render with the git-excluded tool/render_screens/p2_home_styles_test.dart, which writes 02/03/04/25 to phase-2 renders/. Also run `bash /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/log/render.sh --plain-name 25`.
+> - Compare with /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/mockup-shots/ (02, 03, 04, 25, 26). Fix anything the merge broke.
+>
+> Commit message: `merge: phase 1 task 11 and final fixes into phase 2`, plus the trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+>
+> Write the report to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/merge-3-report.md. It must list each conflict and how you resolved it, with the commands you ran and their output. End it with a `## Final reply` section holding the short reply: Status, commits, tests, concerns and the report path.
+
+**`flutter-feature-developer-agent`:**
+
+> ## Final reply
+>
+> Status: DONE
+> Commits: 8c4e170 merge: phase 1 task 11 and final fixes into phase 2 (real merge, parents 3b93052 + dev 0d30b6d; all fixes inside)
+> Tests: flutter test → +1629 all passed; flutter analyze (whole project) → no issues; build_runner clean (generated files identical); renders 02/03/04/25/26 checked against the mockup shots
+> Concerns: dev had advanced to 0d30b6d (agent-log only), which is included; home_map_card.dart stays deleted (dev's change was a no-map subtitle that MapCard's honest states already cover); Atlas short's speed moved from LauncherStatusBar.centre (removed) to the centre of mockup 25's HomeTopStrip, with the clock kept at the right (test renamed to "…shows speed in the top strip"); Appearance keeps phase 2's gauge | Full screen row instead of dev's Full-screen-first-cell change, which only applied while the left cell was empty
+> Report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/merge-3-report.md
+
+_Agent ID: a7b98ecb1120645ee_
+
+## Session 80 — 2026-12-13 — Phase 2 final whole-branch review
+
+**You (dispatching `general-purpose`):**
+
+> You are a Senior Code Reviewer with expertise in software architecture,
+> design patterns, and best practices. Your job is to review completed work
+> against its plan or requirements and identify issues before they cascade.
+>
+> ## What Was Implemented
+>
+> VELTRIX Phase 2 (Flutter car launcher), on branch `phase-2` in the worktree /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX-phase-2. It adds:
+> - Atlas (map first) and Cockpit (gauge first) Home layouts, chosen by `DashboardPreferences.homeStyle`;
+> - a layout picker in Settings › Appearance;
+> - Home and Work places in Settings › Places;
+> - a hand-off to Google Maps or Waze, with a default maps app;
+> - an OSM map card with styled tiles;
+> - quick places;
+> - a speed gauge coloured by real acceleration;
+> - the Atlas media banner;
+> - the README.
+>
+> `dev` (phase 1) was merged in three times. The diff against dev's HEAD is exactly Phase 2's net change, including the merge resolutions.
+>
+> **Review package (read this first, one file):** /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/review-0d30b6d..8c4e170.diff. It is about 800 KB. Generated files (*.freezed.dart, *.g.dart, injection.config.dart) and docs/veltrix-ui-ux/veltrix-ui-ux_agent_log.md can be skimmed. Review in passes if you need to, and say so.
+>
+> **Ledger** (rulings, deferred minors, task history): /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/progress.md. Read every line containing `Ruling:`, `minor (deferred)` or `parked`. In your report, triage each deferred minor as "fix before merge" or "can wait".
+>
+> **Per-task reports:** /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-*-report.md and merge-*-report.md, if you need them.
+>
+> **Visual target:** the owner wants the UI exactly like the mockups. Mockup shots are in /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/mockup-shots/; current renders, including Android emulator shots, are in /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/renders/. Check 02, 03, 04, 17, 18, 21, 25 and 26. Report any visible difference that is neither fixed nor listed in README known gaps.
+>
+> ## Requirements / Plan
+>
+> The plan is /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/docs/superpowers/plans/2026-12-12-veltrix-phase-2.md, and the spec is docs/superpowers/specs/2026-12-12-veltrix-ui-ux-design.md (in the worktree). The binding constraints are in /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/global-constraints.md. The key ones:
+> - Honest data: every live value is real or clearly marked unavailable, demo or not set.
+> - Settings and the Garage never lock while driving (an owner decision).
+> - The dev car photos never ship in release builds.
+> - The maps hand-off happens only when the user taps; addresses leave the device only then.
+> - The OSM attribution is always visible.
+> - Never copy the reference Drive Launcher app (Ion accent #00D1FF, midnight navy).
+> - Feature-first Clean Architecture: Cubits, injectable, Result<T>/Failure, PlatformCapabilities.
+> - The newer mockup wins (v6 > v5 > v4).
+> Pay particular attention to the merge resolutions in:
+> - home_dashboard_page.dart (style switch × phase 1's short and portrait rebuild);
+> - HomeTopStrip.speed;
+> - media_panel.dart;
+> - appearance_pane.dart;
+> - dashboard_cubit.dart (merge-on-save queue);
+> - app.dart/bootstrap providers;
+> - test/helpers/pump_app.dart.
+>
+> Tests were last run at 8c4e170: 1629 passed, and whole-project analyze is clean. Don't re-run the full suite.
+>
+> Read-only: if you cannot write files, put the whole report in your reply. Never kill processes you didn't start.
+>
+> ## Git Range to Review
+>
+> **Base:** 0d30b6d
+> **Head:** 8c4e170
+>
+> ```bash
+> git diff --stat 0d30b6d..8c4e170
+> git diff 0d30b6d..8c4e170
+> ```
+>
+> ## The spec is a vision document
+>
+> The spec says what the software must do. It does not enumerate every
+> input, environment, or condition the software will meet. For behavior
+> the spec is silent on, judge by what a reasonable person using this
+> software would expect: a reasonable person's expectation is a
+> requirement, and a spec's silence is not permission. Grade such
+> findings by their effect on that person, not by whether the spec
+> mentions the trigger.
+>
+> ## Declined to judge
+>
+> Before your verdict, list every behavior you considered and set aside
+> as outside the plan or spec, one line each, with the reason. The
+> executor rules on each line; nothing you set aside is dropped
+> silently. An empty list means you set nothing aside.
+>
+> ## Read-Only Review
+>
+> Your review is read-only on this checkout. Do not mutate the working tree, the index, HEAD, or branch state in any way. Use tools like `git show`, `git diff`, and `git log` to inspect history. If you need a working copy of a different revision, check it out into a separate temporary directory (e.g. `git worktree add /tmp/review-[SHA] [SHA]`) — never move HEAD on this checkout.
+>
+> ## You Do Not Dispatch Subagents
+>
+> Do all of this review yourself. Never spawn a subagent to review part
+> of the diff, and never spawn another reviewer for a second opinion.
+> This process already provides every review seat the work gets; a
+> reviewer you spawn duplicates one of them at full cost, and its
+> verdict counts for nothing. If the diff feels too large for one
+> pass, review it in passes yourself and say so in your report.
+>
+> ## What to Check
+>
+> **Plan alignment:**
+> - Does the implementation match the plan / requirements?
+> - Are deviations justified improvements, or problematic departures?
+> - Is all planned functionality present?
+>
+> **Code quality:**
+> - Clean separation of concerns?
+> - Proper error handling?
+> - Type safety where applicable?
+> - DRY without premature abstraction?
+> - Edge cases handled?
+>
+> **Architecture:**
+> - Sound design decisions?
+> - Reasonable scalability and performance?
+> - Security concerns?
+> - Integrates cleanly with surrounding code?
+>
+> **Testing:**
+> - Tests verify real behavior, not mocks?
+> - Edge cases covered?
+> - Integration tests where they matter?
+> - All tests passing?
+>
+> **Production readiness:**
+> - Migration strategy if schema changed?
+> - Backward compatibility considered?
+> - Documentation complete?
+> - No obvious bugs?
+>
+> ## Calibration
+>
+> Categorize issues by actual severity. Not everything is Critical.
+> Acknowledge what was done well before listing issues — accurate praise
+> helps the implementer trust the rest of the feedback.
+>
+> If you find significant deviations from the plan, flag them specifically
+> so the implementer can confirm whether the deviation was intentional.
+> If you find issues with the plan itself rather than the implementation,
+> say so.
+>
+> ## Output Format
+>
+> ### Strengths
+> [What's well done? Be specific.]
+>
+> ### Issues
+>
+> #### Critical (Must Fix)
+> [Bugs, security issues, data loss risks, broken functionality]
+>
+> #### Important (Should Fix)
+> [Architecture problems, missing features, poor error handling, test gaps]
+>
+> #### Minor (Nice to Have)
+> [Code style, optimization opportunities, documentation polish]
+>
+> For each issue:
+> - File:line reference
+> - What's wrong
+> - Why it matters
+> - How to fix (if not obvious)
+>
+> ### Recommendations
+> [Improvements for code quality, architecture, or process]
+>
+> ### Assessment
+>
+> **Ready to merge?** [Yes | No | With fixes]
+>
+> **Reasoning:** [1-2 sentence technical assessment]
+>
+> ## Critical Rules
+>
+> **DO:**
+> - Categorize by actual severity
+> - Be specific (file:line, not vague)
+> - Explain WHY each issue matters
+> - Acknowledge strengths
+> - Give a clear verdict
+>
+> **DON'T:**
+> - Say "looks good" without checking
+> - Mark nitpicks as Critical
+> - Give feedback on code you didn't actually read
+> - Be vague ("improve error handling")
+> - Avoid giving a clear verdict
+
+**`general-purpose`:**
+
+> # VELTRIX Phase 2: final whole-branch review (0d30b6d..8c4e170)
+>
+> **How I reviewed.** I did this in passes, by myself. First I read the ledger: every `Ruling:`, `minor (deferred)` and `parked` line, plus the full history. Then I read every new or changed `lib/` file in full in the worktree at 8c4e170: atlas_content, map_card, quick_places, atlas_handoff, status_bar_speed, cockpit_content, speed_gauge, acceleration_tone, url_maps_launcher, the places feature, places_pane and home_dashboard_page. I read the diffs for dashboard_cubit/state, media_panel, home_top_strip, destination_bar, appearance_pane, driving_pane, app.dart/bootstrap, AppConfig, the theme files, failures, storage_keys, app_settings, the manifest, pubspec, test/helpers/pump_app.dart and README.md. I read about_pane/about_cubit (phase 1's Reset) to check how it interacts with Places, and the flutter_map 8.4.0 `FlutterMap`/`MapControllerImpl` source to check controller reuse. I compared mockup shots 02, 03, 04, 17, 18, 21, 25 and 26 with the renders and with the two Android Atlas shots.
+>
+> I only skimmed the tests (pump_app, places_test, dashboard_cubit_test). I did not read the generated files or the agent log. I did not re-run the suite, as the brief asked.
+>
+> ---
+>
+> ### Strengths
+>
+> - **The merge-on-save queue in `DashboardCubit._save`** (dashboard_cubit.dart:149-160) is the right fix for three cubit instances (Home, Appearance, Garage) sharing one stored group. Each write applies its change to the latest stored preferences, inside a serial queue. `_writes` swallows errors, so one failed write does not poison the queue. `reloadPreferences` waits for the queue to drain. `DashboardState.copyWith` no longer drops `showSeconds`/`units`, which was a latent phase 1 bug.
+> - **Home picks up a changed layout reliably.** `_HomeDashboardViewState._routeChanged` (home_dashboard_page.dart:109-117) listens to the router delegate and reloads only on a not-current → current transition. That covers back, `go` and system back without polling. The test fake in pump_app.dart now returns what was saved, so the tests exercise the real round trip.
+> - **The `_LandscapeShell` merge resolution is clean** (home_dashboard_page.dart:198-258). One switch maps style × short/wide to the content, and phase 1's short top strip and wide status bar stay shared. Portrait always falls through to Hero, so the stored style survives (constraint met). Atlas short's speed moved into `HomeTopStrip.speed`. `HomeTopStrip` puts it between two `Expanded`s, so it really is centred.
+> - **The honest-data rules hold everywhere I checked:**
+>   - Speed is `isAvailable && fix != null`, otherwise a muted `—`.
+>   - Heading is shown only with live speed.
+>   - `tripTime` shows `—` before the trip has moved.
+>   - The gauge needle clamps but the number stays true.
+>   - The amber tone needs a full 2 s window of real readings and drops back to steady when readings stop (`_armStale`).
+>   - The weather strip and Cockpit stats show `—` plus a reason.
+>   - `TelemetryCubit` clears `fix` when availability is lost, so MapCard, Open in Maps and "Use current location" never act on a stale position.
+> - **The map constraints are met:**
+>   - The tile URL comes from `AppConfig.mapTileUrl` (`MAP_TILE_URL`).
+>   - The User-Agent is `VELTRIX/<ver> (car launcher)`, in a mutable headers map. That fixed a real Android crash.
+>   - flutter_map's grey grid is disabled.
+>   - There is a "Loading map…" cover, "No location yet" with an actionable reason, and "Map needs internet" with retry.
+>   - The attribution is drawn over the map, the loading cover and the car-card inset.
+>   - The map takes no gestures.
+>   - The camera follows the fix at most every 5 s, with a trailing recentre.
+> - **The hand-off is tap-only, and its fallback design is careful:**
+>   - The `LaunchMode.externalNonBrowserApplication` ruling really does let the Waze → Google → web fallback run.
+>   - Blank addresses are refused.
+>   - Coordinates are trimmed to 5 decimal places.
+>   - Throwing launches count as failures.
+>   - `ScaffoldMessenger` is captured before the `await`.
+>   - Android `<queries>` cover geo, google.navigation, waze and https waze.com.
+>   - All Home/Work tap logic goes through one `openPlace` (the T7 fix). Hero chips, Atlas quick places and the Atlas side card behave the same way.
+> - **The owner's no-lock decision is respected.** Places editing and the layout picker have no `MovingLock`, banner or chip. Phones get "Phones always use Hero".
+> - **Clean Architecture and DI are followed:**
+>   - Places has domain (interface, entity) / data (`LocalPlacesRepository`, `Result`, `ValidationFailure`/`StorageFailure`) / presentation (`PlacesCubit`) layers.
+>   - `MapsLauncher` is an interface with an injectable `UrlMapsLauncher` and test seams.
+>   - `PlacesCubit` is provided app-wide, the same way in `bootstrap` and `TestApp`.
+>   - The `pump_app` additions (a fake `MapsLauncher` and a pending `TileProvider` registered in getIt) mean no page test touches the network.
+> - **`MediaEmptyMessage.of`** removes the duplicated empty-state logic between the Home panel and the Cockpit strip (the T6a deferral is now done).
+> - **The renders match their mockups closely:** Atlas 03 (columns, side card, banner media, car card) and Cockpit 04 (gauge, car on ring, stats, strip with volume bar).
+>
+> ---
+>
+> ### Issues
+>
+> #### Critical (Must Fix)
+>
+> None.
+>
+> #### Important (Should Fix)
+>
+> **1. "Reset all settings" erases Places from storage, but Home keeps showing and sending the old addresses.**
+>
+> - **Where:**
+>   - lib/core/constants/storage_keys.dart:28 (phase 2 added `places` to `preferenceKeys`).
+>   - lib/features/settings/presentation/widgets/panes/about_pane.dart:254-274 (`_confirmReset` resets only Theme/UI/General).
+>   - lib/features/places/presentation/bloc/places_cubit.dart, and local_places_repository.dart:40-43 (`watch` emits only on its own save/clear).
+> - **What's wrong:** phase 1's Reset UI has now landed. It removes `places.v1` from storage, but the app-wide `PlacesCubit` is never told:
+>   - Hero's Home/Work chips, Atlas quick places and Settings › Places keep showing the erased addresses.
+>   - Tapping one still hands the address to the maps app, after the driver asked to wipe it.
+>   - Settings › Places shows "SET" for data that no longer exists.
+>   - After the next save of the *other* slot, the first one silently disappears, because `current` re-reads the now-empty storage.
+>   - The Reset dialog copy ("Appearance, driving, media and Home settings…", about_pane.dart:303) doesn't say saved addresses are deleted.
+> - **Why it matters:** this breaks honest data and the Places privacy promise. Deferred minor T2 ("PlacesCubit not refreshed after Reset — wire when Reset UI lands") has now come due.
+> - **Fix:**
+>   - Add a `reload()` to `PlacesRepository`/`PlacesCubit` (re-emit `current`). Call it from `_confirmReset` beside `general.apply(...)`, capturing the cubit before the dialog as the others are.
+>   - Add "and your saved places" to the dialog copy.
+>   - Replace the tautological `places_test.dart:58` ("reset all settings clears places" removes keys by hand) with a page or cubit test: save a place → run About › Reset → the Hero chip shows "Not set" and tapping it does not call the launcher.
+>
+> **2. The mockup 21 gaps are not listed in the README.**
+>
+> - **Where:** README.md, the *Home layouts, known gaps* list (lines ~500-512). Nothing about Settings › Places.
+> - **What's wrong:** the ledger ruling at line 44 says the WEATHER PLACE segment ("My location / A fixed place") and the QUICK PLACES ON HOME chip row (Home, Work, Fuel, Parking, Coffee, Hospital) stay out and are "listed as known gaps". They are not listed. The render 21-settings-places.png shows only the two cards and the footnote. The mockup has both sections between them.
+> - **Why it matters:** the owner accepts the UI by comparing it with the gallery. This is the largest visible difference on a Phase 2 screen, and it is undocumented.
+> - **Fix:** add a "Settings › Places (mockup 21)" gap entry with cause and owner. Also note that "Use current location" appears only once a place is set, as in the mockup's set card.
+>
+> #### Minor (Nice to Have)
+>
+> 3. **The map keeps showing a blank card when tiles fail after the first one loaded** (map_card.dart:165-171, 154-157).
+>    - **What's wrong:** once `_loaded` is true, failures are ignored. Driving offline into an area with no cached tiles gives the plain ground, the dot and "Your area · tap for Maps".
+>    - **Why it matters:** the constraint says that "with no tiles" the card shows "Map needs internet". This is not fake data, but it is not the honest placeholder either. It is the deferred T4 minor.
+>    - **Fix:** count failures since the last successful load, not since mount.
+> 4. **Retry keeps the old camera** (map_card.dart:181-189, 293-300).
+>    - **What's wrong:** `_retry` re-keys `FlutterMap` but reuses the same `MapController`. flutter_map 8.4 `_setMapController` keeps the controller's existing camera (`value.camera.withOptions`), so `initialCenter` is ignored. No recentre runs on `onMapReady`.
+>    - **Effect:** after a retry the camera stays where it was when the card first mounted, until the next fix change. Combined with the deferred "recentre is a no-op if the map isn't ready" minor, a stationary car can show its dot off-centre.
+>    - **Fix:** call `_recentre()` from `onMapReady`, or create a new controller per attempt.
+> 5. **Hero says "0 min" where Atlas and Cockpit say "—"** for the same zero driving time (02-home-hero.png and 26-home-phone.png show "0 min"; Atlas and Cockpit use `DashboardFormat.tripTime` → "—").
+>    - `tripTime`'s doc says "one rule with Atlas", but Hero (phase 1) doesn't use it.
+>    - **Fix:** use `tripTime` in Hero's stats too, or note the difference.
+> 6. **The "Default maps app" subtitle can name an app that isn't installed** (driving_pane.dart:111-117).
+>    - It always shows the stored app, "Google Maps" by default, even on desktop or on a unit with only Waze. There the hand-off silently opens Waze or the browser (`openedFallback`, with no feedback).
+>    - **Fix:** show "Google Maps · not installed, opens <fallback>". Or show a one-line snackbar on `openedFallback`.
+> 7. **A settings domain entity imports the navigation domain** (app_settings.dart:5).
+>    - `GeneralSettings` depends on `features/navigation/domain/maps_app.dart`, a cross-feature domain dependency.
+>    - `HomeStyle` went to `shared/models/theme_options.dart`; `MapsApp` (a plain value enum) belongs there too.
+> 8. **Atlas short leaves an empty band** (atlas_content.dart:164-177 with quick_places.dart:91-108).
+>    - "Where to?" is pinned at the top and the 2×2 grid is centred in the rest. On 1280×480 that leaves about 70 dp of empty space between the search and the tiles (25-home-atlas-short.png).
+>    - The README covers "Atlas short has no mockup", but not this look.
+>    - **Fix:** top-align the grid under the search and leave the slack at the bottom, as the wide side card does.
+> 9. **A failed layout save in Appearance is silent** (appearance_pane.dart:69).
+>    - `setHomeStyle` returns `Result`, but the result is dropped. The optimistic pick stays on screen, and the next reload on Home reverts it without a message.
+>    - Home uses `saveDashboardChange` for the same kind of action. Reuse it.
+> 10. **Rain shows a snow glyph** (weather_presentation.dart:31).
+>     - `Icons.cloudy_snowing` for `rain` is a snow glyph. This shared change also alters Hero's weather card.
+>     - Snow uses `ac_unit`, so the app never confuses the two internally, but a driver reading at a glance may.
+>     - Cheap to swap (for example `Icons.umbrella_rounded` or a custom rain glyph).
+> 11. **The Android emulator shots predate MERGE-3.**
+>     - renders/android-atlas-*.png show the speed in a short-screen status bar centre, which no longer exists.
+>     - There is no on-device evidence of the merged short Atlas (top strip + `StatusBarSpeed`).
+>     - Re-shoot before the owner reviews.
+>
+> ---
+>
+> ### Deferred minors: triage
+>
+> | Ledger item | Triage |
+> |---|---|
+> | T1: phase 1 differences on Appearance (crumb, sidebar groups, chip names, Night style row, Live car motion and Welcome rows) | Can wait. Now listed in the README gaps. |
+> | T1: `_save` falls back to cached prefs on a failed read; a pick before load is briefly overwritten | Can wait. Self-heals. |
+> | T2: reset test is tautological | **Fix before merge**, together with Important #1. |
+> | T2: no direct PlacesCubit test | Can wait. Cover it with the #1 test. |
+> | T2: a TelemetryCubit per Places pane visit | Can wait. |
+> | T2: no double-tap guard on the address dialog | Can wait. |
+> | T2: PlacesCubit not refreshed after Reset | **Fix before merge.** The Reset UI has landed (Important #1). |
+> | T2: Material icon stand-ins | Can wait. |
+> | T3: `getIt<MapsLauncher>` in a widget | Can wait. |
+> | T3: systemLaunch mode selection untested | Can wait. |
+> | T3: no `unknownEnumValue` test for `mapsApp` | Can wait. A one-line test. |
+> | T3: long doc line | Can wait. |
+> | T3: driving_pane doc mentions locks | Resolved. The current doc doesn't. |
+> | T3: `_MapsAppDialog` is a plain SimpleDialog | Can wait. No mockup. |
+> | T2: "Use current location" may ellipsise; `_pill` padding | Can wait. |
+> | T5: caption about 8 px at a 280 px gauge | Can wait. |
+> | T5: TextPainters built on every paint | Can wait. |
+> | T5: shouldRepaint ignores the label and minor steps | Can wait. They only change with `scaleMax`, which it compares. |
+> | T5: TelemetrySpeedGauge reads the cubit once in initState | Can wait. |
+> | T5: slow GPS cadence longer than the window flickers the tone | Can wait. |
+> | T4: failures after the first tile loaded are ignored | Can wait for merge, **fix before release** (Minor #3). |
+> | T4: appVersion duplicated | Can wait. A drift test exists. |
+> | T4: 50 ms runAsync test | Can wait. |
+> | T4: tap-to-retry untested | Can wait. Pair it with Minor #4. |
+> | T4: "Your area" chip | Can wait. In the README. |
+> | T4: day dot shade | Can wait. |
+> | T4: radius 20 local constant | Can wait. |
+> | T4: subtitle 11 vs 12 px | Can wait. |
+> | T4: `_recentre` no-op before the map is ready | Can wait. Fold into Minor #4. |
+> | T6a: cloudy_snowing glyph for rain | Can wait (Minor #10). Cheap enough to fold in. |
+> | T6a: `setVolume` on every drag step | Can wait. |
+> | T6a: neededWidth TextPainter on every build | Can wait. |
+> | T6a: Cockpit car lower than mockup 04 | Can wait. In the README. |
+> | T7: media_panel `_Header.maxHeight` magic numbers | Can wait. |
+> | T7: `mapRoad` default duplicates the `AppColors` literal | Can wait. |
+> | T7: no rapid-tap guard on Hero chips / QuickPlaces | Can wait. |
+> | T7: street filter tuned to OSM colours | Can wait. Revisit with the tile provider. |
+> | T7: Cockpit volume track 751-1189 vs 765-1213 | Can wait. |
+>
+> ---
+>
+> ### Visual check (02, 03, 04, 17, 18, 21, 25, 26)
+>
+> - **03 Atlas, 04 Cockpit, 17 Appearance:** every remaining difference is either fixed or in the README gaps. That covers the status bar, map detail and label halos, "Rain" vs "Showers", the note-tile art, `—` for driving, the car size, the controls offset, the missing Live car motion and Welcome rows, and the missing groups.
+> - **18 Driving:** the missing rows are covered by the "Phase 1 leaves out…" paragraph. Default maps app is in row 3, right column, as in the mockup.
+> - **02, 25 and 26 (Hero, phase 1 owned):** the differences are listed (chip widths, "Not set", the status bar). "0 min" vs "—" is an inconsistency, not a mockup gap (Minor #5).
+> - **Unlisted:**
+>   - mockup 21's Weather place and Quick places on Home sections (Important #2);
+>   - Atlas short's empty band (Minor #8; no mockup exists, but it looks unintended).
+>
+> ---
+>
+> ### Recommendations
+>
+> - Treat "a preference key added to `preferenceKeys`" as a checklist item: every app-wide cubit that reads that key must be returned to its defaults in `_confirmReset`. A one-line comment on `StorageKeys.preferenceKeys` would have caught #1.
+> - Before a public release, close the open items already in the README: choose the tile provider and set `MAP_TILE_URL`. Do Minor #3 at the same time.
+> - Add one end-to-end page test for "set Atlas in Appearance → back → Home shows Atlas" if there isn't one. The parts are tested; the router-listener path is what changed in the merge.
+>
+> ---
+>
+> ### Declined to judge
+>
+> - Tile-provider terms and OSM usage policy for release: owner decision (README open item), outside this review.
+> - Whether the dev car photos are stripped from release builds: phase 1's mechanism, not changed in this diff.
+> - Hero, short-Hero and phone layout differences against mockups 02, 25 and 26 (status bar, chips, media panel): owned by phase 1 and listed in the README.
+> - The status bar design in Atlas and Cockpit: phase 1 `LauncherStatusBar`, listed.
+> - The missing Settings groups (Media & start-up, Status & permissions) and the remaining mockup 17/18 rows: later phases, listed.
+> - The numeral face (Barlow Condensed vs the DIN fallback in the shots): already ruled (T5).
+> - iOS and desktop hand-off beyond the Google Maps web link: the plan says Android-only app links.
+> - Generated files (`*.freezed.dart`, `*.g.dart`, `injection.config.dart`) and the agent log: skimmed or skipped, as the brief allowed.
+> - Re-running the test suite and analyze: the brief says not to; I relied on the reported 1629 passing and a clean analyze.
+>
+> ---
+>
+> ### Assessment
+>
+> **Ready to merge?** With fixes.
+>
+> **Reasoning:** Phase 2 meets its plan and its binding constraints. The merge resolutions (style switch × short/portrait shell, the `HomeTopStrip.speed` move, media_panel, appearance_pane, the dashboard save queue, providers and pump_app) are sound. One real behaviour bug must be fixed first: "Reset all settings" leaves the erased Home/Work addresses live on Home and still hands them to the maps app. The missing mockup 21 sections should also go into the README gaps before the owner compares the screens.
+
+_Agent ID: afdce1c5be43997ea_
+
+## Session 81 — 2026-12-13 — Phase 2 final fix wave
+
+**You (dispatching `flutter-feature-developer-agent`):**
+
+> Phase 2 final fix wave. One wave covers every finding.
+>
+> The full review is in /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/final-review.md. Read its Issues section first: it gives files, lines and suggested fixes. Work in the worktree /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX-phase-2 (branch phase-2, HEAD 8c4e170).
+>
+> Fix all of these:
+> - **Important #1: Reset leaves Places live.**
+>   - Add a reload to PlacesRepository and PlacesCubit, and call it from About › Reset `_confirmReset`.
+>   - Change the dialog copy to say saved places are deleted.
+>   - Replace the tautological reset test in places_test.dart with a real one: save a place, run Reset, then check that the Hero chip shows "Not set" and that a tap doesn't call the launcher.
+> - **Important #2: README known gaps.** Add an entry for Settings › Places (mockup 21) covering:
+>   - the Weather place segment;
+>   - the Quick places on Home chip row;
+>   - that "Use current location" appears only when a place is set.
+>   Give the cause and the owner for each.
+> - **Minor #3: MapCard tile failures.** Count tile failures since the last successful load. A run of failures after earlier success shows "Map needs internet" again.
+> - **Minor #4: MapCard retry camera.** After a retry or on map ready, recentre on the live fix. Use `onMapReady` → `_recentre`, or a fresh controller per attempt. Add a tap-to-retry test.
+> - **Minor #5: Hero zero time.** Hero's trip time uses `DashboardFormat.tripTime`, so it shows "—" where Atlas and Cockpit do. Update any phase 1 tests that expect "0 min".
+> - **Minor #6: maps fallback feedback.** When the hand-off opened a fallback (`openedFallback`), show a short one-line SnackBar, for example "Waze isn't installed — opened Google Maps". Use l10n if the project localises strings.
+> - **Minor #7: MapsApp location.** Move the `MapsApp` enum into lib/shared/models/, beside HomeStyle, so the settings domain no longer imports the navigation domain. Keep the JSON values identical and regenerate the code.
+> - **Minor #8: Atlas short spacing.** Top-align the 2×2 quick-places grid under "Where to?" and leave the slack at the bottom. Keep the 96 dp stretch cap and the scroll fallback, and update the tests.
+> - **Minor #9: Appearance save failure.** `setHomeStyle`'s failure in appearance_pane gets surfaced the same way Home surfaces it (`saveDashboardChange` or equivalent).
+> - **Minor #10: rain icon.** The rain glyph must not look like snow. Pick a Material rain-like icon, such as `Icons.water_drop` or `Icons.umbrella`, and check the Hero and Atlas weather renders.
+> - **Minor #11: Android re-shoot.** On emulator-5554, install your debug build and re-shoot Atlas short landscape: Atlas stored, rotate to landscape. Then restore the emulator's settings (layout back to Hero, rotation auto). Save the screenshots in /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/renders/ as android-atlas-short-merged.png and similar. If the emulator isn't running, start it only if you can do so cleanly; otherwise say so.
+>
+> Then:
+> - Run `dart run build_runner build --delete-conflicting-outputs`.
+> - Whole-project `flutter analyze` must be clean.
+> - The full `flutter test` suite must pass.
+> - Re-render 02, 03, 21 and 25 (tool/render_screens/p2_home_styles_test.dart and log/render.sh) and compare them with mockup-shots.
+>
+> Commit as one or more commits starting `fix(phase-2): final review —`, each with the trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+>
+> Rules:
+> - Never touch the main checkout.
+> - Never kill processes you didn't start.
+> - Do not dispatch subagents.
+>
+> Write the report to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/final-fix-report.md: each finding and how you fixed it, plus the commands you ran and their output. End it with `## Final reply` and the short reply: Status, commits, tests, concerns and the path.
+
+**`flutter-feature-developer-agent`:**
+
+> ## Final reply
+> Status: DONE, all 11 findings fixed.
+> Commits: a5c88d6 `fix(phase-2): final review — reload Places after Reset, honest map and trip states, and smaller review fixes` (on phase-2).
+> Tests: whole-project `flutter analyze` is clean. Full `flutter test` passes, 1636 tests (+7 new). build_runner ran and the generated code is unchanged. Re-rendered 02, 03, 21 and 25 and compared them with mockup-shots. Android: renders/android-atlas-short-merged.png shot on emulator-5554, then the emulator was restored to Hero with auto rotation.
+> Concerns:
+> - The fallback snackbar copy is generic, because `MapsHandoff` doesn't say which fallback opened.
+> - The MapsApp move to shared/ and the nearby_kind.dart rename are recorded in the README decisions table.
+> - The umbrella is a stand-in for the mockup's rain glyph.
+> - The pre-existing uncommitted change to docs/veltrix-ui-ux agent log is left alone.
+> Report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/final-fix-report.md
+
+_Agent ID: a1efa43869c5b1a0e_
+
+## Session 82 — 2026-12-13 — Phase 2 final fix wave — scoped re-review
+
+**You (dispatching `flutter-code-review-agent`):**
+
+> You are re-reviewing one task's fix round. A previous review produced
+> findings; an implementer has attempted to fix them. Your job is to
+> verdict each finding and inspect the fix diff — nothing else.
+>
+> ## The Task
+>
+> Read the task brief: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/log/final-fix-findings.md (the brief for this wave; the original review is /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/final-review.md)
+>
+> ## The Findings Under Verification
+>
+> Findings: Important #1, #2 and Minor #3–#11 in the "Issues" section of /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/final-review.md. All 11 were to be fixed. Their wording is in /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/log/final-fix-findings.md.
+>
+> ## The Fix
+>
+> Read the implementer's report (fix reports are appended at the end):
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/final-fix-report.md
+>
+> **Fix base:** 8c4e170 (the head the previous review saw)
+> **Head:** a5c88d6
+> **Diff file:** /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/review-8c4e170..a5c88d6.diff
+>
+> Read the diff file once — it contains the fix commits, a stat summary,
+> and the fix diff with surrounding context. Do not re-run git commands.
+> If the diff file is missing, fetch the diff yourself:
+> `git diff --stat 8c4e170..a5c88d6` and
+> `git diff 8c4e170..a5c88d6`.
+>
+> Your review is read-only on this checkout. Do not mutate the working
+> tree, the index, HEAD, or branch state in any way.
+>
+> ## You Do Not Dispatch Subagents
+>
+> Do all of this review yourself. Never spawn a subagent to review part
+> of the diff, and never spawn another reviewer for a second opinion.
+> This process already provides every review seat the work gets; a
+> reviewer you spawn duplicates one of them at full cost, and its
+> verdict counts for nothing. If the diff feels too large for one
+> pass, review it in passes yourself and say so in your report.
+>
+> ## Scope
+>
+> Your scope is the findings list and the fix diff. Verdict every finding.
+> Inspect the fix diff for new problems the fix itself introduced. Do NOT
+> re-review code the fix did not touch: if you notice an issue entirely
+> outside the fix diff, report it under Out-of-Scope Observations — it
+> does not block this task and does not extend the loop. A broad
+> whole-branch review happens after all tasks are complete.
+>
+> ## Tests
+>
+> The implementer re-ran the tests covering the amended code and appended
+> the results to the report file. Treat the report as unverified claims:
+> confirm the fix report names the covering tests and shows their output,
+> and verify the claims against the diff. Do not re-run the suite to
+> confirm their report. Run a test only when reading the code raises a
+> specific doubt that no existing run answers — and then a focused test,
+> never a package-wide suite.
+>
+> ## Output Format
+>
+> Your final message is the report itself: begin directly with the first
+> finding's verdict. Every line is a verdict, a finding with file:line,
+> or a check you ran — no preamble, no process narration.
+>
+> ### Finding Verdicts
+>
+> For each finding in The Findings Under Verification, in order:
+> - **[finding one-liner]** — ADDRESSED | NOT ADDRESSED, with file:line
+>   evidence. "Attempted" is not addressed: the specific defect must no
+>   longer exist.
+>
+> ### New Breakage in the Fix Diff
+>
+> Anything the fix itself broke or introduced, with severity
+> (Critical/Important/Minor) and file:line. "None" if clean.
+>
+> ### Out-of-Scope Observations
+>
+> Issues you noticed entirely outside the fix diff. Non-blocking; the
+> controller ledgers these for the final review. "None" if none.
+>
+> ### Verdict
+>
+> **Fix round:** [All findings addressed, no new Critical/Important
+> breakage | Findings remain open] — list the open ones.
+>
+> ## Report file
+> Also write your complete final report, verbatim, to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/final-rereview.md before replying with it.
+> Code is in the worktree /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX-phase-2. Renders are in /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/renders/ (02, 03, 21, 25, android-atlas-short-merged) and mockups are in /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/mockup-shots/.
+
+**`flutter-code-review-agent`:**
+
+> ### Finding Verdicts
+>
+> - **Important #1: Reset leaves Places live** — ADDRESSED. `PlacesRepository.reload()` (places_repository.dart) re-emits `current`, which re-reads `places.v1` from the store (local_places_repository.dart `current`/`reload`). `PlacesCubit.reload()` delegates. about_pane.dart `_confirmReset` captures `PlacesCubit` before the dialog and calls `places.reload()` after `general.apply`. PlacesCubit is app-wide (app.dart:109). Dialog copy now says saved places are deleted. The tautological test is replaced by a repository reload test and a page test (save Home, real Reset dialog, chips "Not set", `FakeMapsLauncher.calls` empty, route is Places). The report states the page test fails with `reload()` removed.
+> - **Important #2: README known gaps** — ADDRESSED. README.md adds three sub-bullets under Settings › Places (mockup 21): Weather place, Quick places on Home, "Use current location" only when set. Each has a cause and an owner.
+> - **Minor #3: MapCard tile failures** — ADDRESSED. map_card.dart: `_needsInternet` no longer requires `!_loaded` for the 3-failure rule. `_tileFailed` no longer returns early when loaded. `_failures` resets on a tile's first load (`_loadedTiles` dedupes the per-build `tileBuilder` calls). `_retry` clears `_loadedTiles`. New test "tiles that fail after the map loaded say needs internet again". README map paragraph updated.
+> - **Minor #4: MapCard retry camera** — ADDRESSED. map_card.dart: `onMapReady` sets `_mapReady` and calls `_recentre()`. New test asserts the camera centre is 6.95/79.9 after a tap-to-retry.
+> - **Minor #5: Hero zero time** — ADDRESSED. `HeroTripStats`, `HeroTripLine` and `SpeedBlock` use `DashboardFormat.tripTime`. The phase 1 test now expects no "0 min" and a "—" in `HeroTripStats`. README gap note updated.
+> - **Minor #6: maps fallback feedback** — ADDRESSED. atlas_handoff.dart switches on the result. `openedFallback` shows a one-line, ellipsised SnackBar and returns true. The copy is generic ("opened another maps option") because `MapsHandoff` does not say which fallback opened; this is a reasonable, honest choice. Tests cover the fallback and the no-snackbar case.
+> - **Minor #7: MapsApp location** — ADDRESSED. `lib/shared/models/maps_app.dart` (git rename); `NearbyKind` split to `navigation/domain/nearby_kind.dart`. settings domain, cubit and pane import from shared. No `navigation/domain/maps_app` import remains in lib, test or tool (grep). JSON values are unchanged (enum names; the report says `app_settings.g.dart` is unchanged after formatting). README decisions table and folder tree updated.
+> - **Minor #8: Atlas short spacing** — ADDRESSED. quick_places.dart `Center` becomes `Align(topCenter)`. The 1.5× cap and scroll fallback are untouched. Tests updated, plus a new gap check (home.top − search.bottom ≤ 12 dp) in atlas_cockpit_content_test.
+> - **Minor #9: Appearance save failure** — ADDRESSED. appearance_pane.dart uses `saveDashboardChange(..., failure: 'Could not save the Home layout')`. New test checks the snackbar text.
+> - **Minor #10: rain icon** — ADDRESSED. weather_presentation.dart: rain is `Icons.umbrella_rounded`. The new test asserts it is not `cloudy_snowing` and differs from snow. (`water_drop` was avoided because it means humidity on the card; the reason is sound.)
+> - **Minor #11: Android re-shoot** — ADDRESSED on the report's evidence. The report says renders/android-atlas-short-merged.png was shot on emulator-5554 and the emulator was restored (Hero, auto rotation). I did not open the renders or run adb; this is unverified by me.
+>
+> ### New Breakage in the Fix Diff
+>
+> - Minor, map_card.dart (`_tileFailed`, around the changed lines): `_tileFailed` now counts failures even for a tile of a previous attempt. After `_retry`, the old map is disposed, so late `errorTileCallback`s are unlikely, but nothing ties a failure to `_attempt`. The effect is at worst a spurious early "needs internet". Not blocking.
+> - Minor, atlas_handoff.dart: the fallback SnackBar names `general.mapsApp.label` even when the web link, not an app, opened. The wording is still true ("couldn't open X"). Not blocking.
+> - Otherwise none. Stale `lib/**` imports: none. No generated-file drift is visible in the diff stat. DI is unchanged (`reload` is an interface method on an existing `@LazySingleton`).
+>
+> ### Out-of-Scope Observations
+>
+> - `docs/veltrix-ui-ux/veltrix-ui-ux_agent_log.md` is modified and uncommitted in the worktree (pre-existing, correctly left out of the commit).
+> - Whole-project analyze (clean) and the full suite (1636 pass) are the implementer's claims. The report names the commands and output. I did not re-run them.
+>
+> ### Verdict
+>
+> **Fix round:** All findings addressed, no new Critical/Important breakage. The two Minor notes above are non-blocking.
+
+_Agent ID: ac5b7084fb8f082e1_
