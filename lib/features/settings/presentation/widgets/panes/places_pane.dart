@@ -56,7 +56,8 @@ class _PlaceCard extends StatelessWidget {
     final colors = context.colors;
     final text = context.textStyles;
     final place = context.select((PlacesCubit c) => c.state[slot]);
-    final fix = context.select((TelemetryCubit c) => c.state.fix);
+    // Only a live fix counts: with location lost, an old fix is not offered.
+    final fix = context.select((TelemetryCubit c) => c.state.isAvailable ? c.state.fix : null);
     final cubit = context.read<PlacesCubit>();
     final isSet = place != null;
     return CustomPaint(
@@ -106,29 +107,41 @@ class _PlaceCard extends StatelessWidget {
               style: text.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
             ),
             const SizedBox(height: AppSpacing.md),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: [
-                if (isSet) ...[
-                  FilledButton.tonal(
-                    style: _pill,
-                    onPressed: () => _edit(context, cubit, place),
-                    child: const Text('Change'),
+            if (isSet)
+              // One row as in the mockup; labels ellipsise before they wrap.
+              Row(
+                children: [
+                  Flexible(
+                    child: FilledButton.tonal(
+                      style: _pill,
+                      onPressed: () => _edit(context, cubit, place),
+                      child: const Text('Change', maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
                   ),
-                  FilledButton.tonal(
-                    style: _pill,
-                    onPressed: fix == null ? null : () => cubit.save(slot, coordinates(fix)),
-                    child: const Text('Use current location'),
+                  const SizedBox(width: AppSpacing.sm),
+                  Flexible(
+                    flex: 2,
+                    child: FilledButton.tonal(
+                      style: _pill,
+                      onPressed: fix == null ? null : () => _useCurrent(context, cubit, fix),
+                      child: const Text(
+                        'Use current location',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ),
-                ] else
-                  FilledButton(
-                    style: _pill,
-                    onPressed: () => _edit(context, cubit, null),
-                    child: const Text('Add address'),
-                  ),
-              ],
-            ),
+                ],
+              )
+            else
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FilledButton(
+                  style: _pill,
+                  onPressed: () => _edit(context, cubit, null),
+                  child: const Text('Add address'),
+                ),
+              ),
           ],
         ),
       ),
@@ -137,13 +150,21 @@ class _PlaceCard extends StatelessWidget {
 
   static final ButtonStyle _pill = FilledButton.styleFrom(
     minimumSize: const Size(0, AppSpacing.minTouchTarget),
-    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
     shape: const StadiumBorder(),
   );
 
   /// Maps apps resolve `lat, lng` text; no geocoding happens here.
   static String coordinates(LocationFix fix) =>
       '${fix.latitude.toStringAsFixed(5)}, ${fix.longitude.toStringAsFixed(5)}';
+
+  Future<void> _useCurrent(BuildContext context, PlacesCubit cubit, LocationFix fix) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await cubit.save(slot, coordinates(fix));
+    if (result case Failed(:final failure)) {
+      messenger.showSnackBar(SnackBar(content: Text(failure.message)));
+    }
+  }
 
   Future<void> _edit(BuildContext context, PlacesCubit cubit, SavedPlace? place) =>
       showDialog<void>(
@@ -205,8 +226,14 @@ class _AddressDialogState extends State<_AddressDialog> {
       if (widget.initial != null)
         TextButton(
           onPressed: () async {
-            await widget.cubit.clear(widget.slot);
-            if (context.mounted) Navigator.of(context).pop();
+            final result = await widget.cubit.clear(widget.slot);
+            if (!context.mounted) return;
+            switch (result) {
+              case Success():
+                Navigator.of(context).pop();
+              case Failed(:final failure):
+                setState(() => _error = failure.message);
+            }
           },
           child: const Text('Remove'),
         ),
