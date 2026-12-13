@@ -14,6 +14,7 @@ class HeroSurface extends StatelessWidget {
     this.chamfer = defaultChamfer,
     this.glowAlignment = const Alignment(-0.45, 0.35),
     this.showGlow = true,
+    this.accentWash = false,
     super.key,
   });
 
@@ -28,6 +29,14 @@ class HeroSurface extends StatelessWidget {
   /// version cards, mockups 20 and 23).
   final bool showGlow;
 
+  /// Daylight only: a left-to-right white → pale-accent wash (mockup 20's
+  /// car card, `linear-gradient(120deg, s2, #E3F4FA)`). At night the usual
+  /// navy gradient is kept.
+  final bool accentWash;
+
+  /// Accent share of the wash's far end (#E3F4FA ≈ 11% Ion on white).
+  static const double _washAccentAlpha = 0.11;
+
   static const double radius = AppRadius.xl;
   static const double defaultChamfer = 28;
 
@@ -39,13 +48,23 @@ class HeroSurface extends StatelessWidget {
       chamfer: chamfer,
       side: BorderSide(color: scheme.outlineVariant),
     );
+    final wash = accentWash && scheme.brightness == Brightness.light;
     return DecoratedBox(
       decoration: ShapeDecoration(
         shape: shape,
         gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [scheme.surfaceContainer, scheme.surfaceContainerLow],
+          begin: wash ? Alignment.centerLeft : Alignment.topLeft,
+          end: wash ? Alignment.centerRight : Alignment.bottomRight,
+          colors: [
+            scheme.surfaceContainer,
+            if (wash)
+              Color.alphaBlend(
+                scheme.primary.withValues(alpha: _washAccentAlpha),
+                scheme.surfaceContainer,
+              )
+            else
+              scheme.surfaceContainerLow,
+          ],
         ),
       ),
       child: ClipPath(

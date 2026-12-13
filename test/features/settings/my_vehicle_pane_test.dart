@@ -6,7 +6,10 @@ import 'package:veltrix/core/di/injection.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/settings_routes.dart';
 import 'package:veltrix/features/settings/presentation/widgets/panes/my_vehicle_pane.dart';
+import 'package:veltrix/features/settings/presentation/widgets/settings_rows.dart';
 import 'package:veltrix/features/vehicle/domain/entities/vehicle_profile.dart';
+import 'package:veltrix/features/vehicle/presentation/widgets/vehicle_artwork.dart';
+import 'package:veltrix/shared/components/hero_surface.dart';
 import 'package:veltrix/shared/models/theme_options.dart';
 
 import '../../helpers/pump_app.dart';
@@ -57,6 +60,24 @@ void main() {
 
     expect(find.byType(MyVehiclePane), findsNothing);
     expect(router.state.uri.path, FeatureDestination.vehicle.path);
+  });
+
+  testWidgets('car card follows mockup 20: dot pill, accent wash, faint car shadow', (
+    tester,
+  ) async {
+    await _pumpMyVehicle(tester, vehicle: _aqua);
+
+    final pill = find.byKey(const ValueKey('open-garage'));
+    expect(find.descendant(of: pill, matching: find.byType(SettingsPillDot)), findsOneWidget);
+    expect(find.descendant(of: pill, matching: find.byType(Icon)), findsNothing);
+
+    final card = tester.widget<HeroSurface>(
+      find.ancestor(of: find.text('YOUR CAR'), matching: find.byType(HeroSurface)),
+    );
+    expect(card.accentWash, isTrue);
+
+    final art = tester.widget<VehicleArtwork>(find.byType(VehicleArtwork).first);
+    expect(art.dropShadowOpacity, lessThan(VehicleArtwork.defaultDropShadowOpacity));
   });
 
   testWidgets('no vehicle shows set-up prompt', (tester) async {

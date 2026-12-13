@@ -187,7 +187,7 @@ class _AccentChip extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: _pillHeight),
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
               decoration: ShapeDecoration(
-                color: selected ? colors.primary : colors.surfaceContainerHighest,
+                color: selected ? colors.primary : colors.surfaceContainerHigh,
                 shape: StadiumBorder(
                   side: BorderSide(color: selected ? colors.primary : colors.outlineVariant),
                 ),

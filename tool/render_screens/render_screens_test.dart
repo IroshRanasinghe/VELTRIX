@@ -56,6 +56,8 @@ void main() {
   _render('26-home-phone', const Size(390, 844), AppRoutes.home);
   _render('06-garage', _hd, FeatureDestination.vehicle.path);
   _render('17-settings-appearance', _hd, SettingsGroup.appearance.path);
+  // Mockup 17 is drawn in daylight; the night render stays for comparison.
+  _render('17-settings-appearance-day', _hd, SettingsGroup.appearance.path, stored: _daylight);
   _render('18-settings-driving', _hd, SettingsGroup.driving.path);
   // Mockups 20 and 23 are drawn in daylight.
   _render('20-settings-my-vehicle', _hd, SettingsGroup.myVehicle.path, stored: _daylight);
@@ -64,12 +66,7 @@ void main() {
 
 const _daylight = AppSettings(theme: ThemePreferences(dayNight: DayNightMode.alwaysDay));
 
-void _render(
-  String name,
-  Size size,
-  String location, {
-  AppSettings stored = const AppSettings(),
-}) {
+void _render(String name, Size size, String location, {AppSettings stored = const AppSettings()}) {
   testWidgets('render $name', (tester) async {
     debugDisableShadows = false;
     tester.view

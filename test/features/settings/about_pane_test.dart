@@ -12,7 +12,9 @@ import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/bloc/about_cubit.dart';
 import 'package:veltrix/features/settings/presentation/settings_routes.dart';
 import 'package:veltrix/features/settings/presentation/widgets/panes/about_pane.dart';
+import 'package:veltrix/features/settings/presentation/widgets/settings_rows.dart';
 import 'package:veltrix/features/vehicle/domain/entities/vehicle_profile.dart';
+import 'package:veltrix/shared/components/hero_surface.dart';
 import 'package:veltrix/shared/models/theme_options.dart';
 
 import '../../helpers/mocks.dart';
@@ -73,6 +75,17 @@ void main() {
     expect(find.text('Check for updates'), findsNothing);
     expect(find.text("What's new"), findsNothing);
     expect(find.text('Send feedback'), findsNothing);
+  });
+
+  testWidgets('version card, rows and reset card sit 16 dp apart (mockup 23)', (tester) async {
+    await _pumpAbout(tester);
+    final card = tester.getRect(find.byType(HeroSurface));
+    final row = tester.getRect(find.byType(SettingsNavRow).first);
+    final reset = tester.getRect(
+      find.ancestor(of: find.text('Reset all settings'), matching: find.byType(DecoratedBox)).first,
+    );
+    expect(row.top - card.bottom, 16);
+    expect(reset.top - row.bottom, 16);
   });
 
   testWidgets('names the real platform on desktop', (tester) async {

@@ -48,9 +48,9 @@ abstract final class AppTheme {
       splashFactory: InkSparkle.splashFactory,
       extensions: [
         AppSemanticColors(
-          success: AppColors.success,
-          warning: AppColors.warning,
-          danger: AppColors.danger,
+          success: isLight ? AppColors.successDay : AppColors.success,
+          warning: isLight ? AppColors.warningDay : AppColors.warning,
+          danger: isLight ? AppColors.dangerDay : AppColors.danger,
           info: AppColors.info,
           accentGlow: accentColor.withValues(alpha: isLight ? 0.18 : 0.28),
         ),
@@ -153,9 +153,15 @@ abstract final class AppTheme {
       brightness: isLight ? Brightness.light : Brightness.dark,
     );
     // On dark surfaces the exact accent is used for brand fidelity. On light
-    // surfaces the seed-derived tone is kept because vivid accents (cyan,
-    // amber) fail text contrast against white.
-    final primary = isLight ? seeded.primary : accent;
+    // surfaces Ion takes its spec day tone (§3.1), and the other accents the
+    // seed-derived tone, because vivid accents (amber, green) fail contrast
+    // against white.
+    final isIon = accent.toARGB32() == AccentColorOption.cyan.argb;
+    final primary = !isLight
+        ? accent
+        : isIon
+        ? AppColors.ionDay
+        : seeded.primary;
     final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.dark
         ? Colors.white
         : Colors.black;
@@ -173,7 +179,7 @@ abstract final class AppTheme {
       surfaceContainerHighest: palette.containerHighest,
       outline: palette.outline,
       outlineVariant: palette.outlineVariant,
-      error: AppColors.danger,
+      error: isLight ? AppColors.dangerDay : AppColors.danger,
     );
   }
 

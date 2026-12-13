@@ -34,6 +34,9 @@ class _YourCarCard extends StatelessWidget {
   static const double _carWidth = 270;
   static const double _carHeight = 92;
 
+  /// Mockup 20's car has only a faint ground shadow (no Garage stage).
+  static const double _carShadowOpacity = 0.3;
+
   /// Below this pane width the card stacks (portrait phones).
   static const double _stackBelow = 560;
 
@@ -49,9 +52,11 @@ class _YourCarCard extends StatelessWidget {
           : VehiclePreview(
               vehicle: vehicle,
               showPlatform: false,
+              dropShadowOpacity: _carShadowOpacity,
               placeholder: const VehicleArtwork(
                 bodyStyle: VehicleBodyStyle.hatchback,
                 showPlatform: false,
+                dropShadowOpacity: _carShadowOpacity,
               ),
             ),
     );
@@ -59,16 +64,13 @@ class _YourCarCard extends StatelessWidget {
     final openGarage = SettingsPillButton(
       key: const ValueKey('open-garage'),
       label: 'Open Garage',
-      leading: Icon(
-        Icons.radio_button_checked_rounded,
-        size: AppSpacing.lg,
-        color: context.colors.primary,
-      ),
+      leading: const SettingsPillDot(),
       onPressed: () => context.push(FeatureDestination.vehicle.path),
     );
     return HeroSurface(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl, vertical: AppSpacing.md),
       showGlow: false,
+      accentWash: true,
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth < _stackBelow) {

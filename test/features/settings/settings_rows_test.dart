@@ -126,4 +126,57 @@ void main() {
     expect(colourOf('LOW'), semantic.warning);
     expect(colourOf('DENIED'), semantic.danger);
   });
+
+  testWidgets('rows use the mockup `.set` type: regular 14 title, light 12 subtitle, small ›', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      SizedBox(
+        width: 500,
+        child: SettingsNavRow(title: 'Privacy', subtitle: 'What stays here', onTap: () {}),
+      ),
+    );
+    final title = tester.widget<Text>(find.text('Privacy')).style!;
+    final subtitle = tester.widget<Text>(find.text('What stays here')).style!;
+    expect(title.fontWeight, FontWeight.w400);
+    expect(title.fontSize, 14);
+    expect(subtitle.fontWeight, FontWeight.w400);
+    expect(subtitle.fontSize, 12);
+    expect(find.text('›'), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+    final height = tester.getSize(find.byType(SettingsNavRow)).height;
+    expect(height, inInclusiveRange(56, 64));
+  });
+
+  testWidgets('section labels are regular weight', (tester) async {
+    await _pump(tester, const SettingsSectionLabel('Accent'));
+    expect(tester.widget<Text>(find.text('ACCENT')).style?.fontWeight, FontWeight.w400);
+  });
+
+  testWidgets('SettingsPillButton draws a small hugging chip on a 56 dp target', (tester) async {
+    var taps = 0;
+    await _pump(
+      tester,
+      SettingsPillButton(
+        label: 'Reset…',
+        leading: const SettingsPillDot(),
+        onPressed: () => taps++,
+      ),
+    );
+    final label = tester.widget<Text>(find.text('Reset…')).style!;
+    expect(label.fontSize, 13);
+    expect(label.fontWeight, FontWeight.w400);
+
+    final target = tester.getSize(find.byType(SettingsPillButton));
+    expect(target.height, greaterThanOrEqualTo(56));
+    final chip = tester.getSize(find.byKey(SettingsPillButton.chipKey));
+    expect(chip.height, lessThan(56));
+    // Hugs the label: dot + gap + label + 14 dp padding each side.
+    final text = tester.getSize(find.text('Reset…')).width;
+    expect(chip.width, lessThanOrEqualTo(text + 8 + 6 + 28 + 2));
+
+    await tester.tapAt(tester.getTopLeft(find.byType(SettingsPillButton)) + const Offset(30, 2));
+    expect(taps, 1);
+  });
 }

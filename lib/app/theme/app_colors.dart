@@ -33,6 +33,12 @@ abstract final class AppColors {
   /// "Midnight": deep midnight-navy layers tuned for night driving. Low
   /// glare, and blends with head-unit bezels. Spec tokens: bg #060A12,
   /// s1 #0B111C, s2 #111A28, s3 #182335, line #22304A.
+  ///
+  /// Spec §3.1 → roles (both palettes): bg = [SurfacePalette.surface],
+  /// s1 (rail, side panels) = `containerLow`, s2 (panels, tiles, cards,
+  /// settings rows) = `container`, s3 (inputs, buttons, chips, segment
+  /// tracks) = `containerHigh`, line = `outlineVariant`, tx = `onSurface`,
+  /// tx2 = `onSurfaceVariant`.
   static const automotive = SurfacePalette(
     surface: Color(0xFF060A12),
     containerLowest: Color(0xFF03060B),
@@ -60,22 +66,35 @@ abstract final class AppColors {
     outlineVariant: Color(0xFF3A3F47),
   );
 
+  /// "Daylight": white panels on a light grey page. Spec tokens: bg #EEF2F7,
+  /// s1 #F7F9FC, s2 #FFFFFF, s3 #E6EBF2, line #D3DBE6.
   static const light = SurfacePalette(
-    surface: Color(0xFFF5F7FA),
+    surface: Color(0xFFEEF2F7),
     containerLowest: Color(0xFFFFFFFF),
-    containerLow: Color(0xFFFFFFFF),
-    container: Color(0xFFEEF1F5),
-    containerHigh: Color(0xFFE6EAF0),
-    containerHighest: Color(0xFFDDE2EA),
-    onSurface: Color(0xFF11151A),
-    onSurfaceVariant: Color(0xFF4E5866),
+    containerLow: Color(0xFFF7F9FC),
+    container: Color(0xFFFFFFFF),
+    containerHigh: Color(0xFFE6EBF2),
+    containerHighest: Color(0xFFDCE2EA),
+    onSurface: Color(0xFF0E1620),
+    onSurfaceVariant: Color(0xFF5A6778),
     outline: Color(0xFF8A94A3),
-    outlineVariant: Color(0xFFC9D0DA),
+    outlineVariant: Color(0xFFD3DBE6),
   );
+
+  /// Ion on Daylight surfaces (spec §3.1 `ion`, day column). Night Ion is
+  /// the accent itself, `AccentColorOption.cyan`.
+  static const ionDay = Color(0xFF0096C7);
 
   // Status colors (vehicle warnings, connectivity state, etc.).
   static const success = Color(0xFF3DDC84);
   static const warning = Color(0xFFFFB300);
   static const danger = Color(0xFFFF4D57);
   static const info = Color(0xFF4DA3FF);
+
+  // Daylight status colours: darker so they read on white (spec §3.1
+  // "darker variants for contrast"). Ok and warn are mockup v5's day pill
+  // text colours; the red is darkened to 4.5:1 on white for "Reset…".
+  static const successDay = Color(0xFF1FAA5E);
+  static const warningDay = Color(0xFFB87800);
+  static const dangerDay = Color(0xFFD0303C);
 }

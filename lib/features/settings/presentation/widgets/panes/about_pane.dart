@@ -33,9 +33,10 @@ class AboutPane extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _VersionCard(),
-          SizedBox(height: AppSpacing.md),
+          // Mockup 23: 16 dp between the card, the rows and Reset.
+          SizedBox(height: AppSpacing.lg),
           SettingsColumns(children: [_LicencesRow(), _PrivacyRow()]),
-          SizedBox(height: AppSpacing.md),
+          SizedBox(height: AppSpacing.lg),
           _ResetCard(),
         ],
       ),

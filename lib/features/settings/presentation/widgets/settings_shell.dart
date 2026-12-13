@@ -260,7 +260,7 @@ class _GroupTile extends StatelessWidget {
                     width: _iconBox,
                     height: _iconBox,
                     decoration: BoxDecoration(
-                      color: selected ? colors.primary : colors.surfaceContainerHighest,
+                      color: selected ? colors.primary : colors.surfaceContainerHigh,
                       borderRadius: AppRadius.mdAll,
                     ),
                     child: Icon(
