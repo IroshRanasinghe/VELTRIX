@@ -239,6 +239,7 @@
 				33CC10EA2044A3C60003C045 /* Frameworks */,
 				33CC10EB2044A3C60003C045 /* Resources */,
 				33CC110E2044A8840003C045 /* Bundle Framework */,
+				5E1A7C0D2F00A00100C4A8E1 /* Strip development car images */,
 				3399D490228B24CF009A79C7 /* ShellScript */,
 				A9A73F5EF697D8132D3FE745 /* [CP] Embed Pods Frameworks */,
 			);
@@ -323,6 +324,21 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		5E1A7C0D2F00A00100C4A8E1 /* Strip development car images */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Strip development car images";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/bin/sh \"$PROJECT_DIR/../tool/strip_dev_car_assets.sh\" \"$BUILT_PRODUCTS_DIR/App.framework\"\n";
+		};
 		3399D490228B24CF009A79C7 /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;

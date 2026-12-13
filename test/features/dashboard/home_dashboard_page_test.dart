@@ -17,22 +17,27 @@ import 'package:veltrix/features/dashboard/domain/entities/trip_summary.dart';
 import 'package:veltrix/features/dashboard/presentation/bloc/dashboard_cubit.dart';
 import 'package:veltrix/features/dashboard/presentation/bloc/telemetry_cubit.dart';
 import 'package:veltrix/features/dashboard/presentation/bloc/weather_cubit.dart';
+import 'package:veltrix/features/dashboard/presentation/formatting/dashboard_format.dart';
 import 'package:veltrix/features/dashboard/presentation/layout/home_layout.dart';
 import 'package:veltrix/features/dashboard/presentation/pages/home_dashboard_page.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/atlas/atlas_content.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/atlas/map_card.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/atlas/quick_places.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/cards/favorites_card.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/cards/home_weather_card.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/cards/weather_card.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/cockpit/cockpit_content.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/cockpit/speed_gauge.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/dashboard_tile.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/dashboard_widget_info.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/hero/destination_bar.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/hero/hero_header.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/hero/hero_panel.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/hero/speed_block.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/hero/trip_stats.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/hero/vehicle_stage.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/home_common.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/home_top_strip.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/launcher_navigation.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/media_panel.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/tile_area.dart';
@@ -47,6 +52,7 @@ import 'package:veltrix/features/settings/presentation/widgets/layout_style_card
 import 'package:veltrix/features/vehicle/domain/entities/vehicle_profile.dart';
 import 'package:veltrix/features/vehicle/presentation/widgets/vehicle_preview.dart';
 import 'package:veltrix/shared/components/launcher_status_bar.dart';
+import 'package:veltrix/shared/components/veltrix_mark.dart';
 import 'package:veltrix/shared/models/dashboard_layout.dart';
 import 'package:veltrix/shared/models/theme_options.dart';
 
@@ -174,6 +180,136 @@ void main() {
       expect(find.byType(TileChipStrip), findsOneWidget);
       expect(find.byType(TileArea), findsNothing);
       expect(find.text('82%'), findsOneWidget); // battery chip
+    });
+  });
+
+  group('short landscape (mockup 25)', () {
+    testWidgets('no status bar: a greeting · date line and the clock; the rail carries the mark', (
+      tester,
+    ) async {
+      setScreen(tester, const Size(1280, 480));
+      await liveDataApp().pump(tester);
+      expect(find.byType(LauncherStatusBar), findsNothing);
+      expect(find.byType(HomeTopStrip), findsOneWidget);
+      final now = DateTime.now();
+      expect(
+        find.text('${greetingFor(now)} · ${DashboardFormat.date(now, short: true)}'),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: find.byType(LauncherRail), matching: find.byType(VeltrixMark)),
+        findsOneWidget,
+      );
+      final clock = tester.getRect(find.byKey(HomeTopStrip.clockKey));
+      expect(clock.height, greaterThanOrEqualTo(AppSpacing.minTouchTarget));
+      expect(clock.width, greaterThanOrEqualTo(AppSpacing.minTouchTarget));
+      expect(clock.right, greaterThan(1280 - 40), reason: 'clock at the right');
+    });
+
+    testWidgets('chips in mockup order: battery, weather, heading, Favourites, Edit', (
+      tester,
+    ) async {
+      setScreen(tester, const Size(1280, 480));
+      final app = liveDataApp();
+      await app.pump(tester);
+      await drive(tester, app);
+      final labels = ['82%', '29° Partly cloudy', 'E 90°', 'Favourites', 'Edit'];
+      final xs = [for (final l in labels) tester.getCenter(find.text(l)).dx];
+      expect(xs, orderedEquals([...xs]..sort()), reason: '$labels at $xs');
+      for (final label in labels) {
+        final chip = find.ancestor(of: find.text(label), matching: find.byType(Semantics)).first;
+        expect(tester.getSize(chip).height, greaterThanOrEqualTo(AppSpacing.minTouchTarget));
+      }
+    });
+
+    testWidgets('without a fix the heading chip says — and opens Status', (tester) async {
+      setScreen(tester, const Size(1280, 480));
+      final router = await liveDataApp().pump(tester);
+      final heading = find.bySemanticsLabel('Heading unavailable. Open status');
+      expect(heading, findsOneWidget);
+      await tester.tap(heading);
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, FeatureDestination.connectivity.path);
+    });
+
+    testWidgets('Favourites opens the shortcuts, and a shortcut opens its module', (tester) async {
+      setScreen(tester, const Size(1280, 480));
+      final router = await liveDataApp().pump(tester);
+      await tester.tap(find.text('Favourites'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FavoritesCard), findsOneWidget);
+      final first = DashboardShortcut.resolve(dashboardCubit(tester).state.favoriteIds).first;
+      await tester.tap(
+        find.descendant(of: find.byType(FavoritesCard), matching: find.text(first.label)),
+      );
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, first.route);
+    });
+
+    testWidgets('no battery reading, no battery chip', (tester) async {
+      setScreen(tester, const Size(1280, 480));
+      await TestApp().pump(tester);
+      expect(find.byIcon(Icons.bolt_rounded), findsNothing);
+      expect(find.text('Favourites'), findsOneWidget);
+    });
+  });
+
+  group('phone (mockup 26)', () {
+    testWidgets('greeting and clock, hero card, a large Where-to card, then media', (tester) async {
+      setScreen(tester, const Size(390, 844));
+      final app = liveDataApp();
+      final router = await app.pump(tester);
+      await drive(tester, app);
+
+      expect(find.text(greetingFor(DateTime.now())), findsOneWidget, reason: 'no date on phones');
+      final hero = tester.getRect(find.byType(HeroPanel));
+      final whereTo = tester.getRect(find.byType(WhereToCard));
+      final media = tester.getRect(find.byType(HomeMediaPanel));
+      expect(hero.bottom, lessThan(whereTo.top));
+      expect(whereTo.bottom, lessThan(media.top));
+      // It fills the space left: much taller than a 56 dp bar.
+      expect(whereTo.height, greaterThan(120));
+      expect(media.bottom, lessThanOrEqualTo(844 - LauncherBottomBar.height));
+      expect(find.byType(DestinationBar), findsNothing, reason: 'no Home/Work buttons');
+
+      // Speed at the left; heading over trip · drive time at the right.
+      expect(find.text('90'), findsOneWidget);
+      expect(find.text('E 90°'), findsOneWidget);
+      expect(tester.getCenter(find.text('E 90°')).dx, greaterThan(hero.center.dx));
+      expect(find.textContaining(' · '), findsWidgets);
+
+      await tester.tap(find.byType(WhereToCard));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, FeatureDestination.navigation.path);
+    });
+
+    testWidgets('without a fix the trip lines say —, never invented zeros', (tester) async {
+      setScreen(tester, const Size(390, 844));
+      await TestApp().pump(tester);
+      final lines = find.descendant(of: find.byType(HeroTripLine), matching: find.text('—'));
+      expect(lines, findsNWidgets(2));
+      expect(find.byKey(SpeedBlock.missingKey), findsOneWidget);
+    });
+
+    testWidgets('small phone at 1.3x: Where-to keeps its touch height and the page scrolls', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      setScreen(tester, const Size(375, 667));
+      await liveDataApp().pump(tester);
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.byType(WhereToCard)).height,
+        greaterThanOrEqualTo(AppSpacing.minTouchTarget),
+      );
+    });
+
+    testWidgets('the tiles follow below the fold', (tester) async {
+      setScreen(tester, const Size(390, 844));
+      await liveDataApp().pump(tester);
+      await tester.scrollUntilVisible(find.byType(TileArea), 200);
+      expect(find.byType(TileArea), findsOneWidget);
     });
   });
 
@@ -587,6 +723,33 @@ void main() {
       expect(router.state.uri.path, FeatureDestination.media.path);
     });
 
+    // The empty state's body wraps to two lines with real fonts (macOS check,
+    // Task 11); the action pill must never be clipped by the panel.
+    for (final (access, action) in const [
+      (MediaAccess.unsupported, 'Open Media'),
+      (MediaAccess.needsPermission, 'Allow access'),
+      (MediaAccess.granted, 'Open Spotify'),
+    ]) {
+      for (final size in const [Size(1280, 720), Size(1024, 600)]) {
+        testWidgets('${access.name} action is never clipped at $size', (tester) async {
+          setScreen(tester, size);
+          await TestApp(
+            media: FakeMediaSessionRepository(MediaSessionsSnapshot(access: access)),
+          ).pump(tester);
+          final button = find.widgetWithText(FilledButton, action);
+          expect(button, findsOneWidget);
+          final viewport = find
+              .ancestor(of: button, matching: find.byType(SingleChildScrollView))
+              .first;
+          expect(
+            tester.getRect(button).bottom,
+            lessThanOrEqualTo(tester.getRect(viewport).bottom + 0.5),
+            reason: 'the pill is cut off by the panel',
+          );
+        });
+      }
+    }
+
     testWidgets('radio is labelled live radio', (tester) async {
       setScreen(tester, const Size(1280, 720));
       const radio = MediaSession(
@@ -717,6 +880,30 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  // 800×480 by-eye check (Task 11): the short-unit stats row ran its
+  // values together ("0.0 km0 min").
+  for (final size in const [Size(800, 480), Size(1280, 480)]) {
+    testWidgets('short-unit stats keep a gap between values at $size', (tester) async {
+      setScreen(tester, size);
+      final app = liveDataApp();
+      await app.pump(tester);
+      await longTrip(tester, app);
+      final block = find.byType(SpeedBlock);
+      final values = [
+        find.descendant(of: block, matching: find.textContaining('°')),
+        find.descendant(of: block, matching: find.text('144 km')),
+        find.descendant(of: block, matching: find.text('1:20')),
+      ];
+      for (final value in values) {
+        expect(value, findsOneWidget);
+      }
+      for (var i = 0; i < values.length - 1; i++) {
+        final gap = tester.getRect(values[i + 1]).left - tester.getRect(values[i]).right;
+        expect(gap, greaterThanOrEqualTo(AppSpacing.sm), reason: 'gap after value $i');
+      }
+    });
+  }
 
   group('navigation', () {
     testWidgets('rail opens modules and settings', (tester) async {
@@ -975,7 +1162,7 @@ void main() {
       await app.pump(tester);
       expect(find.text('82%'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Customize home'));
+      await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Show battery'));
       await tester.pump();
@@ -1083,27 +1270,38 @@ void main() {
       }
     });
 
-    testWidgets('atlas short landscape shows speed in the status bar', (tester) async {
+    testWidgets('atlas short landscape shows speed in the top strip', (tester) async {
       setScreen(tester, const Size(1280, 480));
       final app = liveDataApp(stored: styled(HomeStyle.atlas));
       final router = await app.pump(tester);
-      final bar = find.byType(LauncherStatusBar);
+      // Mockup 25's strip (no status bar) carries the speed.
+      expect(find.byType(LauncherStatusBar), findsNothing);
+      final strip = find.byType(HomeTopStrip);
       // No fix yet: a muted dash, never a number.
       final waiting = find.descendant(
-        of: bar,
+        of: strip,
         matching: find.bySemanticsLabel(RegExp('^Speed unavailable')),
       );
       expect(waiting, findsOneWidget);
       expect(find.descendant(of: waiting, matching: find.text('—')), findsOneWidget);
       await drive(tester, app);
       expect(find.byType(AtlasContent), findsOneWidget);
-      expect(find.descendant(of: bar, matching: find.text('90')), findsOneWidget);
-      // The speed takes the clock's place, and only the status bar shows it.
-      expect(find.byKey(LauncherStatusBar.clockKey), findsNothing);
+      expect(find.descendant(of: strip, matching: find.text('90')), findsOneWidget);
+      // Only the strip shows the speed, centred between the greeting and
+      // the clock, which stays at the right.
       expect(find.text('90'), findsOneWidget);
-      final speed = find.descendant(of: bar, matching: find.bySemanticsLabel(RegExp('^Speed 90')));
+      final speed = find.descendant(
+        of: strip,
+        matching: find.bySemanticsLabel(RegExp('^Speed 90')),
+      );
       expect(speed, findsOneWidget);
       expect(tester.getSize(speed).height, greaterThanOrEqualTo(AppSpacing.minTouchTarget));
+      final clock = tester.getRect(find.byKey(HomeTopStrip.clockKey));
+      final speedRect = tester.getRect(speed);
+      final stripRect = tester.getRect(strip);
+      expect(speedRect.right, lessThan(clock.left));
+      expect(clock.right, closeTo(stripRect.right, 1));
+      expect(speedRect.center.dx, closeTo(stripRect.center.dx, 1));
       await tester.tap(find.text('90'));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, FeatureDestination.drivingMode.path);
@@ -1145,7 +1343,7 @@ void main() {
       expect(top - box.top, closeTo(box.bottom - bottom, 1), reason: 'the grid is centred');
     });
 
-    testWidgets('atlas short landscape status bar speed in imperial units', (tester) async {
+    testWidgets('atlas short landscape top strip speed in imperial units', (tester) async {
       setScreen(tester, const Size(1280, 480));
       final app = liveDataApp(
         stored: const AppSettings(
@@ -1155,7 +1353,7 @@ void main() {
       );
       await app.pump(tester);
       await drive(tester, app);
-      final bar = find.byType(LauncherStatusBar);
+      final bar = find.byType(HomeTopStrip);
       expect(find.descendant(of: bar, matching: find.text('56')), findsOneWidget); // 25 m/s
       expect(find.descendant(of: bar, matching: find.text('mph')), findsOneWidget);
       expect(find.descendant(of: bar, matching: find.text('km/h')), findsNothing);
@@ -1173,7 +1371,7 @@ void main() {
       final media = tester.getRect(find.byType(HomeMediaPanel));
       expect(map.right, lessThan(places.left));
       expect(places.right, lessThan(media.left));
-      // No speed card under the places (the status bar has the speed): the
+      // No speed card under the places (the top strip has the speed): the
       // grid runs down to the content's foot, level with the map.
       expect(places.bottom, closeTo(map.bottom, 1));
       expect(tester.widget<HomeMediaPanel>(find.byType(HomeMediaPanel)).banner, isFalse);
@@ -1182,7 +1380,15 @@ void main() {
     testWidgets('cockpit short landscape keeps the clock', (tester) async {
       setScreen(tester, const Size(1280, 480));
       await liveDataApp(stored: styled(HomeStyle.cockpit)).pump(tester);
-      expect(find.byKey(LauncherStatusBar.clockKey), findsOneWidget);
+      expect(find.byKey(HomeTopStrip.clockKey), findsOneWidget);
+      // Cockpit's gauge has the speed: the strip does not repeat it.
+      expect(
+        find.descendant(
+          of: find.byType(HomeTopStrip),
+          matching: find.bySemanticsLabel(RegExp('^Speed')),
+        ),
+        findsNothing,
+      );
     });
 
     testWidgets('changing the style in settings updates home', (tester) async {

@@ -32,7 +32,7 @@ import 'quick_places.dart';
 /// adds the page padding. Wide: a side card ("Where to?", quick places, GPS
 /// speed and trip) │ the map with the car card floating at its foot │ media
 /// over a weather strip. Short landscape ([compact]): map │ quick places │
-/// the narrow media panel (the speed moves to the status bar's centre).
+/// the narrow media panel (the speed moves to the top strip's centre).
 ///
 /// Reads the cubits Home provides: [TelemetryCubit], `WeatherCubit`,
 /// `MediaPlayerCubit`, `VolumeCubit`, plus the app-wide `MyVehicleCubit`,
@@ -169,8 +169,8 @@ class AtlasContent extends StatelessWidget {
                 ),
                 const SizedBox(height: compactGap),
               ],
-              // The speed is in the status bar's centre here (Home passes
-              // `LauncherStatusBar.centre`), so the places fill the column
+              // The speed is in the top strip's centre here (Home passes
+              // `HomeTopStrip.speed`), so the places fill the column
               // (mockup 25's density) instead of a speed card repeating it.
               Expanded(
                 child: QuickPlaces(columns: columns, launcher: launcher, fill: true),

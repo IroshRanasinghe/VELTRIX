@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:veltrix/app/theme/app_theme.dart';
 import 'package:veltrix/core/di/injection.dart';
 import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
@@ -163,7 +164,12 @@ void main() {
 
     await _tapText(tester, 'Match my car');
 
-    expect(_activeTheme(tester).colorScheme.primary, const Color(_red));
+    // At night the paint is lifted until it reads on the surface (4.5:1).
+    final theme = _activeTheme(tester);
+    expect(
+      theme.colorScheme.primary,
+      AppTheme.readableOn(const Color(_red), theme.scaffoldBackgroundColor),
+    );
     expect(find.textContaining('too neutral'), findsNothing);
     verify(() => app.repository.saveTheme(const ThemePreferences(matchVehicle: true))).called(1);
   });

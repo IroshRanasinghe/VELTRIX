@@ -672,41 +672,42 @@ class _EmptyState extends StatelessWidget {
       onOpenMedia: onOpenMedia,
     );
     final text = context.textStyles;
+    final titleStyle = text.titleLarge?.copyWith(fontWeight: FontWeight.w600);
+    final bodyStyle = text.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final scaler = MediaQuery.textScalerOf(context);
-        final titleHeight = scaler.scale(text.titleLarge?.fontSize ?? 22) * 1.35;
-        final bodyHeight = scaler.scale(text.bodyMedium?.fontSize ?? 16) * 1.5;
+        // Measure the text as laid out, so the action pill is shown only
+        // where it fits and is never clipped. The body takes two lines where
+        // they fit, else one (ellipsised), else it is left out.
+        final width = constraints.maxWidth;
+        final titleHeight = _measure(context, title, titleStyle, 1, width);
         final showAction =
             action != null &&
             constraints.maxHeight >= titleHeight + AppSpacing.md + AppSpacing.minTouchTarget;
-        final showBody =
-            body != null &&
+        final actionHeight = showAction ? AppSpacing.md + AppSpacing.minTouchTarget : 0.0;
+        bool fits(int lines) =>
             constraints.maxHeight >=
-                titleHeight +
-                    AppSpacing.sm +
-                    bodyHeight +
-                    (showAction ? AppSpacing.md + AppSpacing.minTouchTarget : 0);
+            titleHeight +
+                AppSpacing.sm +
+                _measure(context, body!, bodyStyle, lines, width) +
+                actionHeight;
+        final bodyLines = body == null
+            ? 0
+            : fits(2)
+            ? 2
+            : fits(1)
+            ? 1
+            : 0;
         return SingleChildScrollView(
           physics: const NeverScrollableScrollPhysics(),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: text.titleLarge?.copyWith(fontWeight: FontWeight.w600),
-              ),
-              if (showBody) ...[
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle),
+              if (bodyLines > 0) ...[
                 const SizedBox(height: AppSpacing.sm),
-                Text(
-                  body,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant),
-                ),
+                Text(body!, maxLines: bodyLines, overflow: TextOverflow.ellipsis, style: bodyStyle),
               ],
               if (showAction) ...[
                 const SizedBox(height: AppSpacing.md),
@@ -725,5 +726,25 @@ class _EmptyState extends StatelessWidget {
         );
       },
     );
+  }
+
+  /// Height of [value] laid out like the `Text` below it.
+  static double _measure(
+    BuildContext context,
+    String value,
+    TextStyle? style,
+    int maxLines,
+    double maxWidth,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(text: value, style: DefaultTextStyle.of(context).style.merge(style)),
+      maxLines: maxLines,
+      ellipsis: '…',
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: maxWidth);
+    final height = painter.height;
+    painter.dispose();
+    return height;
   }
 }

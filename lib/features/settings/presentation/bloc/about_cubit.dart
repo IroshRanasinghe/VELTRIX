@@ -36,7 +36,7 @@ final class AboutState extends Equatable {
 
 /// Settings › About (mockup 23): the platform name and "Reset all
 /// settings". The app-wide settings Cubits are returned to defaults by the
-/// pane when [AboutState.reset] becomes [ResetStatus.done].
+/// pane with the outcome [resetAll] returns.
 @injectable
 class AboutCubit extends Cubit<AboutState> {
   AboutCubit(this._settings, this._profiles, this._photos, PlatformCapabilities platform)
@@ -48,28 +48,34 @@ class AboutCubit extends Cubit<AboutState> {
 
   /// Restores every preference to its default. With [forgetCar] it also
   /// forgets the saved car and deletes its [carPhoto] (as the Garage's own
-  /// Reset does). A second call while one runs is ignored.
-  Future<void> resetAll({required bool forgetCar, String? carPhoto}) async {
-    if (state.reset == ResetStatus.resetting) return;
+  /// Reset does). A second call while one runs is ignored (returns `null`).
+  ///
+  /// Finishes even if the pane closes meanwhile, and returns the outcome
+  /// ([ResetStatus.done] or [ResetStatus.failed]) so the caller can return
+  /// the live settings to their defaults either way.
+  Future<ResetStatus?> resetAll({required bool forgetCar, String? carPhoto}) async {
+    if (state.reset == ResetStatus.resetting) return null;
     emit(state.copyWith(reset: ResetStatus.resetting, carNotForgotten: false));
     final settings = await _settings.reset();
-    if (isClosed) return;
     if (!settings.isSuccess) {
-      emit(state.copyWith(reset: ResetStatus.failed));
-      return;
+      _emitIfOpen(state.copyWith(reset: ResetStatus.failed));
+      return ResetStatus.failed;
     }
     if (forgetCar) {
       final car = await _profiles.clear();
-      if (isClosed) return;
       if (!car.isSuccess) {
         // The settings are already reset; say the car part didn't happen.
-        emit(state.copyWith(reset: ResetStatus.done, carNotForgotten: true));
-        return;
+        _emitIfOpen(state.copyWith(reset: ResetStatus.done, carNotForgotten: true));
+        return ResetStatus.done;
       }
       if (carPhoto != null) await _photos.discard(carPhoto);
-      if (isClosed) return;
     }
-    emit(state.copyWith(reset: ResetStatus.done));
+    _emitIfOpen(state.copyWith(reset: ResetStatus.done));
+    return ResetStatus.done;
+  }
+
+  void _emitIfOpen(AboutState next) {
+    if (!isClosed) emit(next);
   }
 
   /// Back to idle once the pane has shown the outcome.

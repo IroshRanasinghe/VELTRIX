@@ -27,13 +27,18 @@ Future<TestApp> _pumpGps(
   PlatformCapabilities platform = _android,
   LocationAvailability location = LocationAvailability.available,
   bool withFix = true,
+  bool gnssPermissionMissing = false,
 }) async {
   setMediaScreen(tester, size);
   final app = TestApp(
     stored: stored,
     platform: platform,
     location: location,
-    gnss: FakeGnssRepository(isSupported: platform.canReadGnssStatus, initial: sampleSatellites()),
+    gnss: FakeGnssRepository(
+      isSupported: platform.canReadGnssStatus,
+      initial: sampleSatellites(),
+      permissionMissing: gnssPermissionMissing,
+    ),
   );
   await app.pump(tester, initialLocation: AppRoutes.gpsStatus);
   if (withFix) {
@@ -104,6 +109,24 @@ void main() {
       expect(cubit.state.satellites, hasLength(6), reason: 'listens again');
     });
 
+    test('approximate location only: gnssBlocked, then cleared when satellites arrive', () async {
+      final location = FakeLocationRepository();
+      final gnss = FakeGnssRepository(initial: sampleSatellites(), permissionMissing: true);
+      final logger = MockAppLogger();
+      final cubit = GpsStatusCubit(gnss, location, logger);
+      addTearDown(cubit.close);
+      await cubit.start();
+      await pumpEventQueue();
+      expect(cubit.state.gnssBlocked, isTrue);
+      expect(cubit.state.satellites, isEmpty);
+
+      gnss.permissionMissing = false; // precise location granted in settings
+      await cubit.start(); // as on resume
+      await pumpEventQueue();
+      expect(cubit.state.gnssBlocked, isFalse);
+      expect(cubit.state.satellites, hasLength(27));
+    });
+
     test('denied location does not listen', () async {
       final gnss = FakeGnssRepository();
       final cubit = GpsStatusCubit(
@@ -143,8 +166,46 @@ void main() {
       await _pumpGps(tester, platform: _macOS);
       expect(find.text('Not available on this device'), findsOneWidget);
       expect(find.byType(SatelliteChart), findsNothing);
-      expect(find.text('Working'), findsOneWidget);
+      expect(find.text('Working · ± 3 m'), findsOneWidget);
       expect(find.text('± 3 m'), findsOneWidget, reason: 'accuracy is still real');
+      expect(find.textContaining('satellites used'), findsNothing);
+      expect(find.textContaining('GPS is healthy'), findsNothing);
+      expect(find.textContaining('doesn’t show satellites'), findsOneWidget);
+    });
+
+    testWidgets(
+      'Android with approximate location only: working with accuracy, and why no satellites',
+      (tester) async {
+        final app = await _pumpGps(tester, gnssPermissionMissing: true);
+        expect(find.text('Working · ± 3 m'), findsOneWidget);
+        expect(find.textContaining('0 satellites'), findsNothing);
+        expect(find.textContaining('GPS is healthy'), findsNothing);
+        expect(find.text('No satellites heard yet'), findsNothing);
+        expect(find.text('Satellite detail needs precise location'), findsOneWidget);
+        expect(find.byType(SatelliteChart), findsNothing);
+
+        // The chart's own Location settings action (the details panel has one too).
+        await tester.tap(find.text('Location settings').last);
+        await tester.pump();
+        expect(app.locationRepository.openedSettingsFor, [LocationAvailability.available]);
+      },
+    );
+
+    testWidgets('a fresh fix with no satellites in it never says 0 satellites used', (
+      tester,
+    ) async {
+      setMediaScreen(tester, const Size(1280, 720));
+      final app = TestApp(
+        platform: _android,
+        gnss: FakeGnssRepository(initial: sampleSatellites(used: 0, heard: 5)),
+      );
+      await app.pump(tester, initialLocation: AppRoutes.gpsStatus);
+      app.locationRepository.emit(fixAt(DateTime.now(), speedMps: 0, accuracy: 12));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Working · ± 12 m'), findsOneWidget);
+      expect(find.textContaining('0 satellites'), findsNothing);
+      expect(find.textContaining('GPS is healthy'), findsNothing);
     });
 
     testWidgets('Location settings opens the system screen', (tester) async {
@@ -184,6 +245,14 @@ void main() {
             expect(find.byType(GpsStatusPage), findsOneWidget);
           });
         }
+      }
+      for (final screen in mediaScreens.entries) {
+        testWidgets('approximate location only at 1.3x on ${screen.key}', (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          await _pumpGps(tester, size: screen.value, gnssPermissionMissing: true);
+          expect(tester.takeException(), isNull);
+        });
       }
       for (final screen in mediaScreens.entries) {
         testWidgets('unsupported at 1x on ${screen.key}', (tester) async {

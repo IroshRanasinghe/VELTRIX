@@ -64,7 +64,7 @@ class FakeBluetoothRepository implements BluetoothRepository {
 
 /// Push satellite lists with [emit].
 class FakeGnssRepository implements GnssRepository {
-  FakeGnssRepository({this.isSupported = true, this.initial});
+  FakeGnssRepository({this.isSupported = true, this.initial, this.permissionMissing = false});
 
   @override
   final bool isSupported;
@@ -72,6 +72,10 @@ class FakeGnssRepository implements GnssRepository {
   /// Sent to each new listener first, when set.
   List<SatelliteSignal>? initial;
   int listens = 0;
+
+  /// Only approximate location is allowed: each listen gets
+  /// [GnssPermissionMissing] and ends, as on Android.
+  bool permissionMissing;
   final StreamController<List<SatelliteSignal>> _changes = StreamController.broadcast();
 
   void emit(List<SatelliteSignal> satellites) {
@@ -83,6 +87,7 @@ class FakeGnssRepository implements GnssRepository {
   Stream<List<SatelliteSignal>> watch() async* {
     listens++;
     if (!isSupported) return;
+    if (permissionMissing) throw const GnssPermissionMissing();
     if (initial case final list?) yield list;
     yield* _changes.stream;
   }

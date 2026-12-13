@@ -58,8 +58,13 @@ class HeroPanel extends StatelessWidget {
     this.destinationHeight = 56,
     this.padding = const EdgeInsets.all(AppSpacing.xl),
     this.stacked = false,
+    this.phone = false,
     super.key,
   });
+
+  /// The phone card (mockup 26): the car across the top, then the speed at
+  /// the left and the trip lines at the right. Takes its natural height.
+  final bool phone;
 
   /// Vehicle above speed instead of beside it, for narrow phones.
   final bool stacked;
@@ -78,8 +83,49 @@ class HeroPanel extends StatelessWidget {
   Widget build(BuildContext context) => HeroSurface(
     padding: padding,
     // The glow sits low behind the car (mockup 02's radial wash).
-    glowAlignment: showcase ? const Alignment(0.1, 0.6) : const Alignment(-0.45, 0.35),
-    child: showcase ? _showcase(context) : _classic(context),
+    glowAlignment: showcase || phone ? const Alignment(0.1, 0.6) : const Alignment(-0.45, 0.35),
+    child: phone
+        ? _phone(context)
+        : showcase
+        ? _showcase(context)
+        : _classic(context),
+  );
+
+  Widget _phone(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Mockup 26's `.car`: a 3:1 box across the card.
+        SizedBox(
+          height: constraints.maxWidth / 3,
+          child: VehicleStage(
+            onOpenGarage: actions.onOpenGarage,
+            captionForSavedVehicle: false,
+            showPlatform: false,
+            carScale: _containScale,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: SpeedBlock(
+                units: actions.units,
+                onOpenDrivingMode: actions.onOpenDrivingMode,
+                onOpenStatus: actions.onOpenStatus,
+                maxSpeedFontSize: speedFontSize,
+                headline: true,
+                showLabel: false,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            HeroTripLine(units: actions.units),
+          ],
+        ),
+      ],
+    ),
   );
 
   Widget _showcase(BuildContext context) {

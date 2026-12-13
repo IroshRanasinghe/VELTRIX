@@ -43,15 +43,12 @@ class AboutPane extends StatelessWidget {
     ),
   );
 
-  /// A finished reset returns the live app to its defaults (storage is
-  /// already cleared) and says what happened.
+  /// Says how a finished reset went ([_confirmReset] has already returned
+  /// the live settings to their defaults).
   static void _onReset(BuildContext context, AboutState state) {
     final messenger = ScaffoldMessenger.of(context);
     switch (state.reset) {
       case ResetStatus.done:
-        context.read<ThemeCubit>().apply(const ThemePreferences());
-        context.read<UiPreferencesCubit>().apply(const UiPreferences());
-        context.read<GeneralSettingsCubit>().apply(const GeneralSettings());
         messenger.showSnackBar(
           SnackBar(
             content: Text(
@@ -256,13 +253,26 @@ class _ResetCard extends StatelessWidget {
 
   static Future<void> _confirmReset(BuildContext context) async {
     final cubit = context.read<AboutCubit>();
+    // The app-wide settings cubits outlive this pane: hold them so a reset
+    // that finishes after the pane closed still reaches the live app.
+    final theme = context.read<ThemeCubit>();
+    final ui = context.read<UiPreferencesCubit>();
+    final general = context.read<GeneralSettingsCubit>();
     final car = context.read<MyVehicleCubit>().state.vehicle;
     final forgetCar = await showDialog<bool>(
       context: context,
       builder: (_) => _ResetDialog(hasCar: car != null),
     );
     if (forgetCar == null) return;
-    await cubit.resetAll(forgetCar: forgetCar, carPhoto: forgetCar ? car?.photoPath : null);
+    final outcome = await cubit.resetAll(
+      forgetCar: forgetCar,
+      carPhoto: forgetCar ? car?.photoPath : null,
+    );
+    if (outcome != ResetStatus.done) return;
+    // Storage is already cleared: return the live app to its defaults.
+    theme.apply(const ThemePreferences());
+    ui.apply(const UiPreferences());
+    general.apply(const GeneralSettings());
   }
 }
 

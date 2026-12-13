@@ -171,18 +171,34 @@ final class _Health {
     }
     final lastFix = state.lastFix;
     final fresh = lastFix != null && now.difference(lastFix) <= GpsStatusView.staleAfter;
+    final satellites = state.supported && !state.gnssBlocked;
     if (fresh) {
+      if (satellites && used > 0) {
+        return _Health(
+          _HealthKind.working,
+          'Working · $used satellites used',
+          'GPS is healthy. 4 satellites give a position; more make it steadier.',
+        );
+      }
+      // A fresh position with no satellites in it (approximate location, a
+      // network fix, a platform without GNSS): its accuracy, never "0
+      // satellites" (as the Status screen says).
+      final accuracy = state.accuracyM;
       return _Health(
         _HealthKind.working,
-        state.supported ? 'Working · $used satellites used' : 'Working',
-        state.supported
-            ? 'GPS is healthy. 4 satellites give a position; more make it steadier.'
-            : 'Location is working. This platform doesn’t show satellites.',
+        accuracy == null ? 'Working' : 'Working · ± ${accuracy.round()} m',
+        switch (state) {
+          GpsStatusState(supported: false) =>
+            'Location is working. This platform doesn’t show satellites.',
+          GpsStatusState(gnssBlocked: true) =>
+            'Location is working. Satellite detail needs precise location.',
+          _ => 'Location is working. No satellites are in this position yet.',
+        },
       );
     }
     return _Health(
       _HealthKind.searching,
-      state.supported ? 'Searching · ${state.satellites.length} heard' : 'Searching',
+      satellites ? 'Searching · ${state.satellites.length} heard' : 'Searching',
       'No position yet. 4 satellites give a position; a clear view of the sky helps.',
     );
   }
@@ -297,7 +313,7 @@ class _DetailsPanel extends StatelessWidget {
             child: SettingsPillButton(
               label: 'Location settings',
               prominent: true,
-              onPressed: () => unawaited(_openSettings(context)),
+              onPressed: () => unawaited(_openLocationSettings(context)),
             ),
           );
 
@@ -349,15 +365,16 @@ class _DetailsPanel extends StatelessWidget {
       ),
     );
   }
+}
 
-  Future<void> _openSettings(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final opened = await context.read<GpsStatusCubit>().openLocationSettings();
-    if (!opened) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text("This device didn't open its location settings.")),
-      );
-    }
+/// Opens the system location settings, or says the device didn't.
+Future<void> _openLocationSettings(BuildContext context) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final opened = await context.read<GpsStatusCubit>().openLocationSettings();
+  if (!opened) {
+    messenger.showSnackBar(
+      const SnackBar(content: Text("This device didn't open its location settings.")),
+    );
   }
 }
 
@@ -474,6 +491,20 @@ class _ChartPanel extends StatelessWidget {
         title: 'Not available on this device',
         message: 'Satellite signals need Android. This platform doesn’t share them with apps.',
       );
+    } else if (state.gnssBlocked) {
+      body = _ChartMessage(
+        icon: Icons.location_searching_rounded,
+        title: 'Satellite detail needs precise location',
+        message:
+            'VELTRIX has approximate location only. Allow precise location to see each satellite.',
+        action: state.availability == LocationAvailability.unsupported
+            ? null
+            : SettingsPillButton(
+                label: 'Location settings',
+                prominent: true,
+                onPressed: () => unawaited(_openLocationSettings(context)),
+              ),
+      );
     } else if (state.satellites.isEmpty) {
       body = const _ChartMessage(
         icon: Icons.satellite_alt_rounded,
@@ -521,11 +552,17 @@ class _ChartPanel extends StatelessWidget {
 }
 
 class _ChartMessage extends StatelessWidget {
-  const _ChartMessage({required this.icon, required this.title, required this.message});
+  const _ChartMessage({
+    required this.icon,
+    required this.title,
+    required this.message,
+    this.action,
+  });
 
   final IconData icon;
   final String title;
   final String message;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -545,6 +582,7 @@ class _ChartMessage extends StatelessWidget {
               textAlign: TextAlign.center,
               style: context.textStyles.bodySmall?.copyWith(color: colors.onSurfaceVariant),
             ),
+            if (action case final action?) ...[const SizedBox(height: AppSpacing.md), action],
           ],
         ),
       ),

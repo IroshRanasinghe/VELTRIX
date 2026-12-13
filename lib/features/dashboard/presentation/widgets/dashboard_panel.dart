@@ -104,7 +104,7 @@ class DashboardPanel extends StatelessWidget {
       label: semanticLabel,
       child: dashed
           ? CustomPaint(
-              foregroundPainter: _DashedBorderPainter(color: borderColor, radius: radius),
+              foregroundPainter: DashedOutlinePainter(color: borderColor, radius: radius),
               child: panel,
             )
           : panel,
@@ -113,8 +113,8 @@ class DashboardPanel extends StatelessWidget {
 }
 
 /// A 1 px dashed rounded-rectangle outline (CSS `border-style: dashed`).
-class _DashedBorderPainter extends CustomPainter {
-  const _DashedBorderPainter({required this.color, required this.radius});
+class DashedOutlinePainter extends CustomPainter {
+  const DashedOutlinePainter({required this.color, required this.radius});
 
   final Color color;
   final BorderRadius radius;
@@ -138,7 +138,7 @@ class _DashedBorderPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DashedBorderPainter old) => old.color != color || old.radius != radius;
+  bool shouldRepaint(DashedOutlinePainter old) => old.color != color || old.radius != radius;
 }
 
 /// Small uppercase caption with an icon, at the top of a tile.

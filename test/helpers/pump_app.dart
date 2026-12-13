@@ -265,7 +265,8 @@ Future<void> startMoving(WidgetTester tester, TestApp app) async {
     LocationFix(
       latitude: 6.9,
       longitude: 79.8,
-      timestamp: DateTime.utc(2026, 12, 12),
+      // Now: the driving state ages a speed by its fix's own time.
+      timestamp: DateTime.now(),
       speedMps: 15,
     ),
   );

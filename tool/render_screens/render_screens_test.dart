@@ -83,6 +83,26 @@ void main() {
     heading: 42,
   );
   _render('12-gps-status', _hd, AppRoutes.gpsStatus, offline: true);
+
+  // The short 800×480 head unit (spec responsive rules; no mockup at this
+  // size, so these are compared with the closest mockup by eye).
+  const short = Size(800, 480);
+  _render('800x480-02-home-hero', short, AppRoutes.home);
+  _render('800x480-05-home-nothing', short, AppRoutes.home, nothing: true, offline: true);
+  _render('800x480-06-garage', short, FeatureDestination.vehicle.path);
+  _render('800x480-17-settings-appearance', short, SettingsGroup.appearance.path);
+  _render('800x480-18-settings-driving', short, SettingsGroup.driving.path);
+  _render('800x480-20-settings-my-vehicle', short, SettingsGroup.myVehicle.path, stored: _daylight);
+  _render('800x480-23-settings-about', short, SettingsGroup.about.path, stored: _daylight);
+  _render(
+    '800x480-11-status',
+    short,
+    FeatureDestination.connectivity.path,
+    offline: true,
+    speedMps: 12,
+    heading: 42,
+  );
+  _render('800x480-12-gps-status', short, AppRoutes.gpsStatus, offline: true);
 }
 
 const _daylight = AppSettings(theme: ThemePreferences(dayNight: DayNightMode.alwaysDay));

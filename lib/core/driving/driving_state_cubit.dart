@@ -32,6 +32,7 @@ class DrivingStateCubit extends Cubit<DrivingState> {
     this._location, {
     @ignoreParam DateTime Function() now = DateTime.now,
     @ignoreParam this.staleAfter = const Duration(seconds: 10),
+    @ignoreParam this.recheckInterval = const Duration(seconds: 10),
   }) : _now = now,
        super(const DrivingState());
 
@@ -42,6 +43,10 @@ class DrivingStateCubit extends Cubit<DrivingState> {
   /// there is no speed source until it speaks again.
   final Duration staleAfter;
 
+  /// How long to wait before asking for location again after it was
+  /// denied, switched off or the check failed (two platform calls each).
+  final Duration recheckInterval;
+
   final MovingDetector _detector = MovingDetector();
   StreamSubscription<LocationFix>? _fixes;
   Timer? _ticker;
@@ -50,8 +55,12 @@ class DrivingStateCubit extends Cubit<DrivingState> {
   bool _started = false;
   bool _checking = false;
 
-  /// Starts listening for speed and re-evaluating every second, so the lock
-  /// still ends after a dropped stream.
+  /// No availability check before this time; `null` checks at once.
+  DateTime? _nextCheckAt;
+
+  /// Starts listening for speed and re-evaluating every second, so moving
+  /// still ends after a dropped stream. Location that isn't available is
+  /// asked about again only every [recheckInterval].
   Future<void> start() async {
     if (_started) return;
     _started = true;
@@ -64,26 +73,32 @@ class DrivingStateCubit extends Cubit<DrivingState> {
 
   Future<void> _listen() async {
     if (_fixes != null || _checking || isClosed) return;
+    final next = _nextCheckAt;
+    if (next != null && _now().isBefore(next)) return;
     _checking = true;
     LocationAvailability availability;
     try {
       availability = await _location.availability();
     } on Object {
+      _nextCheckAt = _now().add(recheckInterval);
       return;
     } finally {
       _checking = false;
     }
     if (isClosed || _fixes != null) return;
     if (availability != LocationAvailability.available) {
+      _nextCheckAt = _now().add(recheckInterval);
       _speedKmh = null;
       _evaluate();
       return;
     }
+    _nextCheckAt = null;
     _fixes = _location.watch().listen(
       (fix) {
         final mps = fix.speedMps;
         _speedKmh = mps == null || mps < 0 ? null : mps * 3.6;
-        _speedAt = _now();
+        // The fix's own time: a replayed last fix is not a fresh speed.
+        _speedAt = fix.timestamp;
         _evaluate();
       },
       onError: (Object _) => _drop(),

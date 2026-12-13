@@ -214,3 +214,53 @@ class _PlaceButton extends StatelessWidget {
     );
   }
 }
+
+/// Mockup 26's "Where to?" card on phones: the search field grown into a
+/// card that fills the space between the hero and the media card. Opens
+/// Navigation (the dashboard never takes typing).
+class WhereToCard extends StatelessWidget {
+  const WhereToCard({required this.onOpenNavigation, super.key});
+
+  final VoidCallback onOpenNavigation;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Semantics(
+      button: true,
+      label: 'Where to? Open navigation',
+      excludeSemantics: true,
+      child: Material(
+        color: colors.surfaceContainerHigh,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.lgAll,
+          side: BorderSide(color: colors.outlineVariant),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onOpenNavigation,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg + AppSpacing.xxs),
+              child: Row(
+                children: [
+                  Icon(Icons.search_rounded, color: colors.primary, size: 20),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Text(
+                      'Where to?',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.textStyles.bodyLarge?.copyWith(color: colors.onSurfaceVariant),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:veltrix/app/theme/app_colors.dart';
 import 'package:veltrix/app/theme/app_semantic_colors.dart';
 import 'package:veltrix/app/theme/app_theme.dart';
 import 'package:veltrix/app/theme/app_tokens.dart';
+import 'package:veltrix/features/settings/domain/services/vehicle_accent.dart';
 import 'package:veltrix/shared/models/theme_options.dart';
 
 void main() {
@@ -102,6 +105,51 @@ void main() {
         ).colorScheme.primary,
         const Color(0xFF0096C7),
       );
+    });
+
+    group('Match my car at night', () {
+      // Every paint in the catalogue that is coloured enough to be an
+      // accent (greys, whites and blacks fall back to Ion).
+      final paints = RegExp(r'"argb": "#([0-9A-Fa-f]{6})"')
+          .allMatches(File('assets/vehicles/catalogue.json').readAsStringSync())
+          .map((m) => 0xFF000000 | int.parse(m.group(1)!, radix: 16))
+          .toSet()
+          .where((argb) => vehicleAccentArgb(argb) != null)
+          .toList();
+
+      test('the catalogue has coloured paints to check', () {
+        expect(paints, isNotEmpty);
+        expect(paints, contains(0xFF1F4FB8), reason: 'Blue Metallic, 2.6:1 before the fix');
+      });
+
+      for (final (name, mode, palette) in [
+        ('Midnight', AppThemeMode.automotive, AppColors.automotive),
+        ('Graphite', AppThemeMode.dark, AppColors.dark),
+      ]) {
+        test('$name: every catalogue paint reads at least 4.5:1 on the surface', () {
+          for (final paint in paints) {
+            final primary = AppTheme.build(mode: mode, accentArgb: paint).colorScheme.primary;
+            expect(
+              _contrast(primary, palette.surface),
+              greaterThanOrEqualTo(AppTheme.minNightAccentContrast),
+              reason: '#${paint.toRadixString(16)} on $name',
+            );
+            // Same hue: still the car's colour, only lighter.
+            expect(
+              HSLColor.fromColor(primary).hue,
+              closeTo(HSLColor.fromColor(Color(paint)).hue, 1),
+              reason: '#${paint.toRadixString(16)} on $name',
+            );
+          }
+        });
+      }
+
+      test('an accent that already reads is left exactly as it is', () {
+        expect(
+          AppTheme.build(accentArgb: AccentColorOption.cyan.argb).colorScheme.primary,
+          const Color(0xFF00D1FF),
+        );
+      });
     });
 
     test('other accents keep their contrast-safe day tone', () {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -24,10 +25,11 @@ import 'veltrix_mark.dart';
 /// The status bar's pills, in their order from left to right.
 enum StatusBarPill { bluetooth, network, gps, volume, dayNight }
 
-/// The launcher's top bar (mockups 02 and 05, `.sbar`): the VELTRIX mark
-/// with the car's name and the date on the left, the clock between, and
-/// status pills on the right. Each pill opens the screen that explains or
-/// fixes what it shows.
+/// The launcher's top bar on wide screens (mockups 02 and 05, `.sbar`):
+/// the VELTRIX mark with the car's name and the date on the left, the clock
+/// between, and status pills on the right. Each pill opens the screen that
+/// explains or fixes what it shows. Short screens (mockup 25) have no
+/// status bar: Home shows a one-line greeting and clock instead.
 ///
 /// Reads only app-wide cubits itself (`DeviceStatusCubit`,
 /// `DayNightCubit`, `ThemeCubit`, `MyVehicleCubit`); the screen that shows
@@ -35,17 +37,12 @@ enum StatusBarPill { bluetooth, network, gps, volume, dayNight }
 /// it.
 class LauncherStatusBar extends StatelessWidget {
   const LauncherStatusBar({
-    required this.compact,
     required this.use24HourClock,
     required this.onToggleClock,
     this.volumePercent,
     this.volumeSilent = false,
-    this.centre,
     super.key,
   });
-
-  /// Short head units (mockup 25): a 56 dp bar with one line of text.
-  final bool compact;
 
   final bool use24HourClock;
 
@@ -58,14 +55,8 @@ class LauncherStatusBar extends StatelessWidget {
   /// Muted or at the bottom of its range.
   final bool volumeSilent;
 
-  /// Shown in the clock's place, centred between the title and the pills
-  /// (Atlas on short screens puts the GPS speed there). `null`: the clock.
-  /// It gets at most the clock's share of the bar and the bar's height.
-  final Widget? centre;
-
-  /// Mockup `.sbar` height; the short-screen bar is one touch target tall.
+  /// Mockup `.sbar` height.
   static const double height = 64;
-  static const double compactHeight = AppSpacing.minTouchTarget;
 
   static const Key clockKey = ValueKey('status-bar-clock');
   static Key keyOf(StatusBarPill pill) => ValueKey('status-pill-${pill.name}');
@@ -78,35 +69,26 @@ class LauncherStatusBar extends StatelessWidget {
       label: 'Status bar',
       explicitChildNodes: true,
       child: Container(
-        height: compact ? compactHeight : height,
+        height: height,
         // Drawn over the content so the full height stays tappable.
         foregroundDecoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: colors.outlineVariant)),
         ),
         child: CustomMultiChildLayout(
-          delegate: _BarLayout(compact: compact),
+          delegate: _BarLayout(),
           children: [
             LayoutId(
               id: _Slot.mark,
-              child: VeltrixMark(size: compact ? _Metrics.compactMark : _Metrics.mark),
+              child: const VeltrixMark(size: _Metrics.mark),
             ),
-            LayoutId(
-              id: _Slot.title,
-              child: _Title(compact: compact),
-            ),
+            LayoutId(id: _Slot.title, child: const _Title()),
             LayoutId(
               id: _Slot.clock,
-              child:
-                  centre ??
-                  _Clock(compact: compact, use24Hour: use24HourClock, onTap: onToggleClock),
+              child: _Clock(use24Hour: use24HourClock, onTap: onToggleClock),
             ),
             LayoutId(
               id: _Slot.pills,
-              child: _Pills(
-                compact: compact,
-                volumePercent: volumePercent,
-                volumeSilent: volumeSilent,
-              ),
+              child: _Pills(volumePercent: volumePercent, volumeSilent: volumeSilent),
             ),
           ],
         ),
@@ -120,32 +102,26 @@ abstract final class _Metrics {
   /// `.sbar` side padding.
   static const double sidePadding = 22;
 
-  /// `.mark` (34 px; 28 px on short screens, mockup 25's logo).
+  /// `.mark` (34 px).
   static const double mark = 34;
-  static const double compactMark = 28;
 
   /// `.sbar` gap between its parts.
   static const double gap = AppSpacing.lg;
 
-  /// `.pill` height (36 dp on the short bar).
+  /// `.pill` height.
   static const double pill = 40;
-  static const double compactPill = 36;
 
   /// `.pill` content: 13 px text, 6 px gap after the glyph.
   static const double pillIcon = 16;
   static const double pillGap = 6;
   static const double pillText = 13;
 
-  /// Car name 17 px w600 over a 12 px date; one 15 px / 13 px line when
-  /// compact.
+  /// Car name 17 px w600 over a 12 px date.
   static const double name = 17;
   static const double date = 12;
-  static const double compactName = 15;
-  static const double compactDate = 13;
 
   /// `.sbar .clock` (34 px; "PM" 16 px).
   static const double clock = 34;
-  static const double compactClock = 26;
 }
 
 enum _Slot { mark, title, clock, pills }
@@ -155,10 +131,6 @@ enum _Slot { mark, title, clock, pills }
 /// title gives way first, then the pills' labels (both ellipsise); tap
 /// targets never shrink.
 class _BarLayout extends MultiChildLayoutDelegate {
-  _BarLayout({required this.compact});
-
-  final bool compact;
-
   @override
   void performLayout(Size size) {
     const gap = _Metrics.gap;
@@ -189,15 +161,12 @@ class _BarLayout extends MultiChildLayoutDelegate {
   }
 
   @override
-  bool shouldRelayout(_BarLayout oldDelegate) => oldDelegate.compact != compact;
+  bool shouldRelayout(_BarLayout oldDelegate) => false;
 }
 
-/// The car's name ("VELTRIX" until one is saved) over the date; one line
-/// on short screens.
+/// The car's name ("VELTRIX" until one is saved) over the date.
 class _Title extends StatelessWidget {
-  const _Title({required this.compact});
-
-  final bool compact;
+  const _Title();
 
   @override
   Widget build(BuildContext context) {
@@ -207,28 +176,16 @@ class _Title extends StatelessWidget {
     final colors = context.colors;
     final text = context.textStyles;
     final nameStyle = text.titleMedium?.copyWith(
-      fontSize: compact ? _Metrics.compactName : _Metrics.name,
+      fontSize: _Metrics.name,
       fontWeight: FontWeight.w600,
       color: colors.onSurface,
     );
     final dateStyle = text.bodySmall?.copyWith(
-      fontSize: compact ? _Metrics.compactDate : _Metrics.date,
+      fontSize: _Metrics.date,
       color: colors.onSurfaceVariant,
     );
     return NowBuilder(
       builder: (context, now) {
-        if (compact) {
-          return Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: name, style: nameStyle),
-                TextSpan(text: '  ·  ${DashboardFormat.date(now, short: true)}', style: dateStyle),
-              ],
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          );
-        }
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -248,16 +205,15 @@ class _Title extends StatelessWidget {
 }
 
 class _Clock extends StatelessWidget {
-  const _Clock({required this.compact, required this.use24Hour, required this.onTap});
+  const _Clock({required this.use24Hour, required this.onTap});
 
-  final bool compact;
   final bool use24Hour;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final size = compact ? _Metrics.compactClock : _Metrics.clock;
+    const size = _Metrics.clock;
     return NowBuilder(
       builder: (context, now) {
         final time = DashboardFormat.time(now, use24Hour: use24Hour);
@@ -319,24 +275,65 @@ class _Clock extends StatelessWidget {
   }
 }
 
-class _Pills extends StatelessWidget {
-  const _Pills({required this.compact, required this.volumePercent, required this.volumeSilent});
+class _Pills extends StatefulWidget {
+  const _Pills({required this.volumePercent, required this.volumeSilent});
 
-  final bool compact;
   final int? volumePercent;
   final bool volumeSilent;
+
+  @override
+  State<_Pills> createState() => _PillsState();
+}
+
+class _PillsState extends State<_Pills> {
+  /// How long taps are ignored after a pill opens its screen: long enough
+  /// that a double tap never stacks two pages, short enough to go unnoticed.
+  static const Duration _tapGuard = Duration(milliseconds: 800);
+
+  Timer? _guard;
+
+  void _open(String route) {
+    if (_guard?.isActive ?? false) return;
+    _guard = Timer(_tapGuard, () {});
+    unawaited(context.push(route));
+  }
+
+  @override
+  void dispose() {
+    _guard?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final bluetooth = context.select((DeviceStatusCubit c) => c.state.of(StatusSource.bluetooth));
     final network = context.select((DeviceStatusCubit c) => c.state.of(StatusSource.network));
     final networkKind = context.select((DeviceStatusCubit c) => c.state.network);
+    final gps = context.select((DeviceStatusCubit c) => c.state.of(StatusSource.gps));
     final satellites = context.select((DeviceStatusCubit c) => c.state.satellitesUsed);
     final isDay = context.select((DayNightCubit c) => c.state.isDay);
     final pending = context.select((DayNightCubit c) => c.state.basis == DayNightBasis.pending);
     final mode = context.select((ThemeCubit c) => c.state.dayNight);
 
-    final hasFix = satellites != null && satellites > 0;
+    // GPS follows the Status screen's GPS card: live with satellites shows
+    // the count; live without any (approximate location, a network fix, no
+    // GNSS on this platform) shows the accuracy, or a check without one.
+    final gpsLive = gps.isLive;
+    final used = gpsLive && satellites != null && satellites > 0 ? satellites : null;
+    final accuracy = gpsLive && used == null && gps.unit == 'accuracy' ? gps.headline : null;
+    final gpsText = switch ((gpsLive, used, accuracy)) {
+      (false, _, _) => '—',
+      (true, final int count, _) => '$count',
+      (true, null, final String accuracy) => accuracy,
+      _ => '✓',
+    };
+    final gpsSemantics = switch ((gpsLive, used, accuracy)) {
+      (false, _, _) => 'GPS: ${gps.headline}',
+      (true, final int count, _) => 'GPS: $count satellites',
+      (true, null, final String accuracy) => 'GPS: working, accuracy $accuracy',
+      _ => 'GPS: working',
+    };
+
     final period = isDay ? 'Day' : 'Night';
     final dayNightLabel = switch (mode) {
       DayNightMode.alwaysDay || DayNightMode.alwaysNight => period,
@@ -344,7 +341,6 @@ class _Pills extends StatelessWidget {
       _ => 'Auto · $period',
     };
 
-    void open(String route) => context.push(route);
     // Pills with a label are Flexible: when space runs out their labels
     // ellipsise (day/night first gets twice the share); targets stay 56 dp.
     return Row(
@@ -353,14 +349,12 @@ class _Pills extends StatelessWidget {
         // Bluetooth and internet are muted even when live (mockups 02, 05).
         _Pill(
           pill: StatusBarPill.bluetooth,
-          compact: compact,
           icon: bluetooth.isLive ? Icons.bluetooth_rounded : Icons.bluetooth_disabled_rounded,
           semantics: 'Bluetooth: ${bluetooth.headline}. Open status',
-          onTap: () => open(FeatureDestination.connectivity.path),
+          onTap: () => _open(FeatureDestination.connectivity.path),
         ),
         _Pill(
           pill: StatusBarPill.network,
-          compact: compact,
           icon: switch (networkKind) {
             NetworkKind.wifi => Icons.wifi_rounded,
             NetworkKind.mobile => Icons.signal_cellular_alt_rounded,
@@ -368,41 +362,40 @@ class _Pills extends StatelessWidget {
             null => Icons.wifi_find_rounded,
           },
           semantics: 'Internet: ${network.headline}. Open status',
-          onTap: () => open(FeatureDestination.connectivity.path),
+          onTap: () => _open(FeatureDestination.connectivity.path),
         ),
         Flexible(
           child: _Pill(
             pill: StatusBarPill.gps,
-            compact: compact,
-            icon: hasFix ? Icons.gps_fixed_rounded : Icons.gps_not_fixed_rounded,
-            text: hasFix ? '$satellites' : '—',
-            on: hasFix,
-            semantics: hasFix
-                ? 'GPS: $satellites satellites. Open GPS status'
-                : 'GPS: no fix. Open GPS status',
-            onTap: () => open(AppRoutes.gpsStatus),
+            icon: gpsLive ? Icons.gps_fixed_rounded : Icons.gps_not_fixed_rounded,
+            text: gpsText,
+            on: gpsLive,
+            semantics: '$gpsSemantics. Open GPS status',
+            onTap: () => _open(AppRoutes.gpsStatus),
           ),
         ),
-        if (volumePercent case final percent?)
+        if (widget.volumePercent case final percent?)
           Flexible(
             child: _Pill(
               pill: StatusBarPill.volume,
-              compact: compact,
-              icon: volumeSilent ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+              icon: widget.volumeSilent ? Icons.volume_off_rounded : Icons.volume_up_rounded,
               text: '$percent',
-              semantics: volumeSilent ? 'Volume muted' : 'Volume $percent percent',
+              semantics: widget.volumeSilent
+                  ? 'Volume muted. Open Media'
+                  : 'Volume $percent percent. Open Media',
+              // The Media Center holds the volume control.
+              onTap: () => _open(FeatureDestination.media.path),
             ),
           ),
         Flexible(
           flex: 2,
           child: _Pill(
             pill: StatusBarPill.dayNight,
-            compact: compact,
             icon: isDay ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
             text: dayNightLabel,
             on: true,
             semantics: 'Day and night: $dayNightLabel. Open appearance settings',
-            onTap: () => open(SettingsGroup.appearance.path),
+            onTap: () => _open(SettingsGroup.appearance.path),
           ),
         ),
       ],
@@ -415,29 +408,27 @@ class _Pills extends StatelessWidget {
 class _Pill extends StatelessWidget {
   const _Pill({
     required this.pill,
-    required this.compact,
     required this.icon,
     required this.semantics,
+    required this.onTap,
     this.text,
     this.on = false,
-    this.onTap,
   });
 
   final StatusBarPill pill;
-  final bool compact;
   final IconData icon;
   final String? text;
   final bool on;
   final String semantics;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final foreground = on ? colors.primary : colors.onSurfaceVariant;
     final chip = Container(
-      height: compact ? _Metrics.compactPill : _Metrics.pill,
-      constraints: BoxConstraints(minWidth: compact ? _Metrics.compactPill : _Metrics.pill),
+      height: _Metrics.pill,
+      constraints: const BoxConstraints(minWidth: _Metrics.pill),
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       decoration: BoxDecoration(
         color: colors.surfaceContainerHigh,
@@ -479,12 +470,10 @@ class _Pill extends StatelessWidget {
     );
     return Semantics(
       key: LauncherStatusBar.keyOf(pill),
-      button: onTap != null,
+      button: true,
       label: semantics,
       excludeSemantics: true,
-      child: onTap == null
-          ? target
-          : InkWell(onTap: onTap, borderRadius: AppRadius.mdAll, child: target),
+      child: InkWell(onTap: onTap, borderRadius: AppRadius.mdAll, child: target),
     );
   }
 }

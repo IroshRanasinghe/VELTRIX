@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:veltrix/app/router/app_routes.dart';
 import 'package:veltrix/app/theme/app_colors.dart';
+import 'package:veltrix/app/theme/app_theme.dart';
 import 'package:veltrix/core/di/injection.dart';
 import 'package:veltrix/core/platform/platform_capabilities.dart';
 import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
@@ -90,7 +91,12 @@ void main() {
       );
       // Stored preferences load on the startup route.
       await app.pump(tester);
-      expect(_activeTheme(tester).colorScheme.primary, const Color(red));
+      // At night the paint is lifted until it reads on the surface (4.5:1).
+      final theme = _activeTheme(tester);
+      expect(
+        theme.colorScheme.primary,
+        AppTheme.readableOn(const Color(red), theme.scaffoldBackgroundColor),
+      );
     });
 
     testWidgets('match my car with a neutral paint uses Ion', (tester) async {
@@ -130,7 +136,12 @@ void main() {
       await app.vehicleProfileRepository.save(redCar);
       await tester.pumpAndSettle();
 
-      expect(_activeTheme(tester).colorScheme.primary, const Color(red));
+      // At night the paint is lifted until it reads on the surface (4.5:1).
+      final theme = _activeTheme(tester);
+      expect(
+        theme.colorScheme.primary,
+        AppTheme.readableOn(const Color(red), theme.scaffoldBackgroundColor),
+      );
     });
   });
 
@@ -168,7 +179,14 @@ void main() {
     testWidgets('a stored off value shows the system bars after startup', (tester) async {
       final modes = recordSystemUiModes(tester);
       await TestApp(stored: const AppSettings(ui: UiPreferences(fullScreen: false))).pump(tester);
-      expect(modes.last, SystemUiMode.edgeToEdge.toString());
+      // Never the default's immersive mode first: no flash before prefs load.
+      expect(modes, [SystemUiMode.edgeToEdge.toString()]);
+    });
+
+    testWidgets('the default (on) hides the bars once startup has loaded it', (tester) async {
+      final modes = recordSystemUiModes(tester);
+      await TestApp().pump(tester);
+      expect(modes, [SystemUiMode.immersiveSticky.toString()]);
     });
 
     testWidgets('desktop never touches the system UI mode', (tester) async {

@@ -8,9 +8,9 @@ import '../../../../settings/domain/entities/app_settings.dart';
 import '../../bloc/telemetry_cubit.dart';
 import '../../formatting/dashboard_format.dart';
 
-/// The GPS speed in the short status bar's centre, where Atlas on short
-/// screens puts it instead of the clock (its content has no room for a
-/// speed card). Without a fix it is a muted dash, never a number. Tapping
+/// The GPS speed in the short-screen top strip's centre (mockup 25's
+/// greeting and clock strip), where Atlas on short screens puts it (its
+/// content has no room for a speed card). Without a fix it is a muted dash, never a number. Tapping
 /// opens driving mode, as the Hero speed does.
 class StatusBarSpeed extends StatelessWidget {
   const StatusBarSpeed({required this.units, required this.onTap, super.key});
@@ -18,8 +18,8 @@ class StatusBarSpeed extends StatelessWidget {
   final UnitSystem units;
   final VoidCallback onTap;
 
-  /// Larger than the short bar's 26 px clock: the speed is the value a
-  /// driver glances for. Fits the 56 dp bar.
+  /// Larger than the strip's 22 px clock: the speed is the value a driver
+  /// glances for. Fits the 56 dp strip.
   static const double numeralSize = 32;
 
   @override

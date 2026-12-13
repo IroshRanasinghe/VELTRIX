@@ -7,6 +7,8 @@ import 'package:veltrix/app/theme/app_tokens.dart';
 import 'package:veltrix/core/di/injection.dart';
 import 'package:veltrix/core/platform/platform_capabilities.dart';
 import 'package:veltrix/features/connectivity/domain/repositories/network_repository.dart';
+import 'package:veltrix/features/dashboard/presentation/formatting/dashboard_format.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/home_top_strip.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/settings_routes.dart';
 import 'package:veltrix/features/vehicle/domain/entities/vehicle_profile.dart';
@@ -40,6 +42,7 @@ TestApp liveApp({
   PlatformCapabilities platform = const PlatformCapabilities(platform: TargetPlatform.android),
   bool car = true,
   bool satellites = true,
+  bool gnssPermissionMissing = false,
 }) => TestApp(
   stored: stored,
   platform: platform,
@@ -48,6 +51,7 @@ TestApp liveApp({
   gnss: FakeGnssRepository(
     isSupported: platform.canReadGnssStatus,
     initial: satellites ? sampleSatellites() : null,
+    permissionMissing: gnssPermissionMissing,
   ),
 );
 
@@ -151,12 +155,84 @@ void main() {
     expect(pillText(tester, StatusBarPill.dayNight), 'Day');
   });
 
-  testWidgets('compact status bar is 56 dp on short head units', (tester) async {
-    setMediaScreen(tester, const Size(1280, 480));
-    await pumpHome(tester, liveApp());
-    final bar = find.byType(LauncherStatusBar);
-    expect(tester.getSize(bar).height, 56);
-    expect(find.descendant(of: bar, matching: find.textContaining('Toyota Aqua')), findsOneWidget);
+  testWidgets('short head units have no status bar, only the greeting and clock (mockup 25)', (
+    tester,
+  ) async {
+    for (final size in const [Size(1280, 480), Size(800, 480), Size(844, 390)]) {
+      setMediaScreen(tester, size);
+      await getIt.reset();
+      await pumpHome(tester, liveApp());
+      expect(find.byType(LauncherStatusBar), findsNothing, reason: '$size');
+      expect(find.byType(HomeTopStrip), findsOneWidget, reason: '$size');
+      expect(
+        find.textContaining(' · ${DashboardFormat.date(DateTime.now(), short: true)}'),
+        findsOneWidget,
+      );
+    }
+  });
+
+  testWidgets(
+    'GPS pill without a satellite count but a live fix shows Ion and the accuracy · macOS',
+    (tester) async {
+      setMediaScreen(tester, const Size(1280, 720));
+      final app = liveApp(platform: const PlatformCapabilities(platform: TargetPlatform.macOS));
+      await pumpHome(tester, app);
+      final colors = Theme.of(tester.element(find.byType(LauncherStatusBar))).colorScheme;
+      expect(pillText(tester, StatusBarPill.gps), '± 3 m');
+      expect(
+        tester
+            .widget<Icon>(find.descendant(of: pill(StatusBarPill.gps), matching: find.byType(Icon)))
+            .color,
+        colors.primary,
+      );
+      expect(
+        tester.getSemantics(pill(StatusBarPill.gps)).label,
+        'GPS: working, accuracy ± 3 m. Open GPS status',
+      );
+    },
+  );
+
+  testWidgets(
+    'GPS pill with approximate location only (no satellites) still reads live · Android',
+    (tester) async {
+      setMediaScreen(tester, const Size(1280, 720));
+      await pumpHome(tester, liveApp(gnssPermissionMissing: true));
+      expect(pillText(tester, StatusBarPill.gps), '± 3 m');
+      expect(tester.getSemantics(pill(StatusBarPill.gps)).label, isNot(contains('no fix')));
+    },
+  );
+
+  testWidgets('GPS pill semantics say why it is not live', (tester) async {
+    setMediaScreen(tester, const Size(1280, 720));
+    await liveApp(satellites: false).pump(tester, initialLocation: AppRoutes.home);
+    expect(tester.getSemantics(pill(StatusBarPill.gps)).label, 'GPS: Searching. Open GPS status');
+  });
+
+  testWidgets('volume pill opens Media, where the volume control is', (tester) async {
+    setMediaScreen(tester, const Size(1280, 720));
+    final router = await liveApp().pump(tester, initialLocation: AppRoutes.home);
+    expect(tester.getSemantics(pill(StatusBarPill.volume)).label, 'Volume 60 percent. Open Media');
+    await tester.tap(pill(StatusBarPill.volume));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, FeatureDestination.media.path);
+  });
+
+  testWidgets('a double tap on a pill opens one page, not two', (tester) async {
+    setMediaScreen(tester, const Size(1280, 720));
+    final router = await liveApp().pump(tester, initialLocation: AppRoutes.home);
+    await tester.tap(pill(StatusBarPill.bluetooth));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(pill(StatusBarPill.bluetooth), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, FeatureDestination.connectivity.path);
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, AppRoutes.home, reason: 'only one page was pushed');
+
+    // Back on Home, the pills work again.
+    await tester.tap(pill(StatusBarPill.bluetooth));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, FeatureDestination.connectivity.path);
   });
 
   testWidgets('Bluetooth and network pills stay muted; GPS with a fix and day/night use Ion', (
@@ -173,12 +249,16 @@ void main() {
     expect(iconColor(StatusBarPill.dayNight), colors.primary);
   });
 
-  for (final size in const [Size(1280, 720), Size(1280, 480)]) {
+  for (final (size, clockKey) in const [
+    (Size(1280, 720), LauncherStatusBar.clockKey),
+    (Size(1280, 480), HomeTopStrip.clockKey),
+    (Size(390, 844), HomeTopStrip.clockKey),
+  ]) {
     testWidgets('tapping the clock toggles 12/24-hour · $size', (tester) async {
       setMediaScreen(tester, size);
       final app = liveApp();
       await pumpHome(tester, app);
-      final clock = find.byKey(LauncherStatusBar.clockKey);
+      final clock = find.byKey(clockKey);
       final period = DateTime.now().hour < 12 ? 'AM' : 'PM';
       expect(find.descendant(of: clock, matching: find.text(period)), findsNothing);
       await tester.tap(clock);
@@ -193,9 +273,11 @@ void main() {
       setMediaScreen(tester, size);
       await getIt.reset();
       await pumpHome(tester, liveApp());
+      final short = size.height < 520;
       for (final finder in [
-        find.byKey(LauncherStatusBar.clockKey),
-        for (final p in StatusBarPill.values) pill(p),
+        if (short) find.byKey(HomeTopStrip.clockKey) else find.byKey(LauncherStatusBar.clockKey),
+        if (!short)
+          for (final p in StatusBarPill.values) pill(p),
       ]) {
         final rect = tester.getRect(finder);
         expect(
@@ -213,7 +295,12 @@ void main() {
     }
 
     testWidgets('pill and clock hit boxes are at least 56x56 at 1x', (tester) async {
-      for (final size in const [Size(1280, 720), Size(1280, 480), Size(800, 480)]) {
+      for (final size in const [
+        Size(1280, 720),
+        Size(1024, 600),
+        Size(1280, 480),
+        Size(800, 480),
+      ]) {
         await expectTargets(tester, size);
       }
     });
@@ -221,7 +308,13 @@ void main() {
     testWidgets('pill and clock hit boxes are at least 56x56 at 1.3x text', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 1.3;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      for (final size in const [Size(1280, 720), Size(1280, 480), Size(853, 480), Size(800, 480)]) {
+      for (final size in const [
+        Size(1280, 720),
+        Size(1024, 600),
+        Size(1280, 480),
+        Size(853, 480),
+        Size(800, 480),
+      ]) {
         await expectTargets(tester, size);
       }
     });
@@ -248,7 +341,6 @@ void main() {
             body: Column(
               children: [
                 LauncherStatusBar(
-                  compact: false,
                   use24HourClock: false,
                   onToggleClock: () => toggles++,
                   volumePercent: 42,
@@ -281,7 +373,9 @@ void main() {
           setMediaScreen(tester, size);
           await getIt.reset();
           await pumpHome(tester, liveApp(stored: AppSettings(theme: theme)));
-          expect(find.byType(LauncherStatusBar), findsOneWidget);
+          // Only 1024×600 is tall enough for the status bar; the rest show
+          // mockup 25's greeting and clock.
+          expect(find.byType(size.height < 520 ? HomeTopStrip : LauncherStatusBar), findsOneWidget);
           expect(tester.takeException(), isNull, reason: '$size');
         }
       });

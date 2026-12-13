@@ -20,8 +20,17 @@ class UiPreferencesCubit extends Cubit<UiPreferences> {
   /// Whether full screen can hide the status and navigation bars here.
   bool get canHideSystemBars => _platform.canHideSystemBars;
 
-  /// Applies already-persisted preferences without writing them back.
-  void apply(UiPreferences preferences) => emit(preferences);
+  /// Whether the stored preferences have been [apply]d (or one changed):
+  /// until then the state is only the defaults.
+  bool get loaded => _loaded;
+  bool _loaded = false;
+
+  /// Applies already-persisted preferences without writing them back. The
+  /// first call always notifies listeners, even with default values.
+  void apply(UiPreferences preferences) {
+    _loaded = true;
+    emit(preferences);
+  }
 
   Future<Result<void>> setMotion(MotionLevel motion) => _update(state.copyWith(motion: motion));
 
@@ -37,6 +46,7 @@ class UiPreferencesCubit extends Cubit<UiPreferences> {
   /// Applies immediately, then persists (as `ThemeCubit` does).
   Future<Result<void>> _update(UiPreferences next) async {
     if (next == state) return const Success(null);
+    _loaded = true;
     emit(next);
     return _repository.saveUi(next);
   }

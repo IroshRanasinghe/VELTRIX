@@ -10,15 +10,16 @@ import '../../../../core/responsive/screen_info.dart';
 /// | [compactLandscape] | landscape, shorter than 520 dp         | 1280×480 / 800×480 head units, phones on their side |
 /// | [wide]             | other landscape spaces                 | 1920×720 / 1024×600 head units, tablets, POS, laptops, desktops |
 enum HomeLayout {
-  /// Bottom bar; header, hero, "Where to?", media and tiles stacked and
-  /// scrolling.
+  /// Bottom bar; greeting and clock, hero card, a "Where to?" card filling
+  /// the space and the media card (mockup 26).
   phone,
 
   /// Bottom bar; a full-width hero over media and tiles side by side.
   tabletPortrait,
 
-  /// Compact status bar; icon rail; hero beside a narrow media panel;
-  /// tiles become a chip strip.
+  /// No status bar: a greeting-and-clock strip; full-height icon rail
+  /// with the mark; hero beside a narrow media panel; tiles become a chip
+  /// strip (mockup 25).
   compactLandscape,
 
   /// Status bar; labelled rail; chamfered hero on the left; media,
@@ -65,9 +66,12 @@ abstract final class HomeMetrics {
   /// Media panel width on short landscape screens.
   static double compactMediaWidth(double width) => width < 1000 ? 260 : 300;
 
+  /// Mockup 25's gap on short landscape screens.
+  static const double compactGap = 10;
+
   /// Gap between panels and around the page.
   static double gap(ScreenInfo screen) => switch (HomeLayout.of(screen)) {
-    HomeLayout.compactLandscape => 10,
+    HomeLayout.compactLandscape => compactGap,
     HomeLayout.phone => 14,
     _ => screen.width >= 1600 ? 24 : 16,
   };
