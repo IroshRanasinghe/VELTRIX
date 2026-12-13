@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "notes": "VELTRIX vehicle catalogue, matching the approved garage-v3 mockup: four models, drawn by the code-drawn VehicleArtwork (no bundled car images). Paint names and colours are the mockup's; the preview colour is approximate (paintsVerified false).",
+  "notes": "VELTRIX vehicle catalogue, matching the approved garage-v3 mockup: four models, each with a side image ('image.base') and a paint mask ('image.paint') that the chosen colour is blended through. Paint names and colours are the mockup's; the preview colour is approximate (paintsVerified false). The car images are for development only and must not ship in a release build (CLAUDE.md).",
   "makes": [
     {
       "id": "toyota",
@@ -9,6 +9,10 @@
         {
           "id": "aqua",
           "name": "Aqua",
+          "image": {
+            "base": "assets/cars/toyota_aqua_base.png",
+            "paint": "assets/cars/toyota_aqua_paint.png"
+          },
           "generations": [
             {
               "id": "aqua-1",
@@ -85,6 +89,10 @@
         {
           "id": "raize",
           "name": "Raize",
+          "image": {
+            "base": "assets/cars/toyota_raize_side.png",
+            "paint": "assets/cars/toyota_raize_paint.png"
+          },
           "generations": [
             {
               "id": "raize-1",
@@ -164,6 +172,10 @@
         {
           "id": "vitz-hybrid",
           "name": "Vitz Hybrid",
+          "image": {
+            "base": "assets/cars/toyota_vitz_side_view.png",
+            "paint": "assets/cars/toyota_vitz_paint.png"
+          },
           "generations": [
             {
               "id": "vitz-3",
@@ -246,6 +258,10 @@
         {
           "id": "vezel-hybrid",
           "name": "Vezel Hybrid",
+          "image": {
+            "base": "assets/cars/honda_vezel_hybrid_side.png",
+            "paint": "assets/cars/honda_vezel_paint.png"
+          },
           "generations": [
             {
               "id": "vezel-1",

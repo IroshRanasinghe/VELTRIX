@@ -761,10 +761,12 @@ class GaragePaintMedallion extends StatelessWidget {
         ),
         child: Stack(
           children: [
-            // The car, slightly larger than the disc so it reads at size.
+            // The car, slightly larger than the disc so it reads at size:
+            // garage-v3's `.disc .car{width:118%}` box, whose 3:1 contain
+            // fit leaves the ~2.8:1 photo at about 110% of the disc.
             Positioned(
-              left: -size * 0.09,
-              right: -size * 0.09,
+              left: -size * 0.0525,
+              right: -size * 0.0525,
               top: size * 0.06,
               bottom: 0,
               child: VehicleArtwork(

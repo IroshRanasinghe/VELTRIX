@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 mixin _$ThemePreferences {
 
 /// The night style: [AppThemeMode.automotive] or [AppThemeMode.dark].
-@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle) AppThemeMode get mode;@JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight) DayNightMode get dayNight; bool get matchVehicle;@JsonKey(unknownEnumValue: AccentColorOption.cyan) AccentColorOption get accent;
+@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle) AppThemeMode get mode;@JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight) DayNightMode get dayNight; bool get matchVehicle;@JsonKey(unknownEnumValue: AccentColorOption.cyan, readValue: _readAccent) AccentColorOption get accent;
 /// Create a copy of ThemePreferences
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -49,7 +49,7 @@ abstract mixin class $ThemePreferencesCopyWith<$Res>  {
   factory $ThemePreferencesCopyWith(ThemePreferences value, $Res Function(ThemePreferences) _then) = _$ThemePreferencesCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle) AppThemeMode mode,@JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight) DayNightMode dayNight, bool matchVehicle,@JsonKey(unknownEnumValue: AccentColorOption.cyan) AccentColorOption accent
+@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle) AppThemeMode mode,@JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight) DayNightMode dayNight, bool matchVehicle,@JsonKey(unknownEnumValue: AccentColorOption.cyan, readValue: _readAccent) AccentColorOption accent
 });
 
 
@@ -157,7 +157,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle)  AppThemeMode mode, @JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight)  DayNightMode dayNight,  bool matchVehicle, @JsonKey(unknownEnumValue: AccentColorOption.cyan)  AccentColorOption accent)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle)  AppThemeMode mode, @JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight)  DayNightMode dayNight,  bool matchVehicle, @JsonKey(unknownEnumValue: AccentColorOption.cyan, readValue: _readAccent)  AccentColorOption accent)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ThemePreferences() when $default != null:
 return $default(_that.mode,_that.dayNight,_that.matchVehicle,_that.accent);case _:
@@ -178,7 +178,7 @@ return $default(_that.mode,_that.dayNight,_that.matchVehicle,_that.accent);case 
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle)  AppThemeMode mode, @JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight)  DayNightMode dayNight,  bool matchVehicle, @JsonKey(unknownEnumValue: AccentColorOption.cyan)  AccentColorOption accent)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle)  AppThemeMode mode, @JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight)  DayNightMode dayNight,  bool matchVehicle, @JsonKey(unknownEnumValue: AccentColorOption.cyan, readValue: _readAccent)  AccentColorOption accent)  $default,) {final _that = this;
 switch (_that) {
 case _ThemePreferences():
 return $default(_that.mode,_that.dayNight,_that.matchVehicle,_that.accent);case _:
@@ -198,7 +198,7 @@ return $default(_that.mode,_that.dayNight,_that.matchVehicle,_that.accent);case 
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle)  AppThemeMode mode, @JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight)  DayNightMode dayNight,  bool matchVehicle, @JsonKey(unknownEnumValue: AccentColorOption.cyan)  AccentColorOption accent)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle)  AppThemeMode mode, @JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight)  DayNightMode dayNight,  bool matchVehicle, @JsonKey(unknownEnumValue: AccentColorOption.cyan, readValue: _readAccent)  AccentColorOption accent)?  $default,) {final _that = this;
 switch (_that) {
 case _ThemePreferences() when $default != null:
 return $default(_that.mode,_that.dayNight,_that.matchVehicle,_that.accent);case _:
@@ -213,14 +213,14 @@ return $default(_that.mode,_that.dayNight,_that.matchVehicle,_that.accent);case 
 @JsonSerializable()
 
 class _ThemePreferences implements ThemePreferences {
-  const _ThemePreferences({@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle) this.mode = AppThemeMode.automotive, @JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight) this.dayNight = DayNightMode.auto, this.matchVehicle = false, @JsonKey(unknownEnumValue: AccentColorOption.cyan) this.accent = AccentColorOption.cyan});
+  const _ThemePreferences({@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle) this.mode = AppThemeMode.automotive, @JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight) this.dayNight = DayNightMode.auto, this.matchVehicle = false, @JsonKey(unknownEnumValue: AccentColorOption.cyan, readValue: _readAccent) this.accent = AccentColorOption.cyan});
   factory _ThemePreferences.fromJson(Map<String, dynamic> json) => _$ThemePreferencesFromJson(json);
 
 /// The night style: [AppThemeMode.automotive] or [AppThemeMode.dark].
 @override@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle) final  AppThemeMode mode;
 @override@JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight) final  DayNightMode dayNight;
 @override@JsonKey() final  bool matchVehicle;
-@override@JsonKey(unknownEnumValue: AccentColorOption.cyan) final  AccentColorOption accent;
+@override@JsonKey(unknownEnumValue: AccentColorOption.cyan, readValue: _readAccent) final  AccentColorOption accent;
 
 /// Create a copy of ThemePreferences
 /// with the given fields replaced by the non-null parameter values.
@@ -255,7 +255,7 @@ abstract mixin class _$ThemePreferencesCopyWith<$Res> implements $ThemePreferenc
   factory _$ThemePreferencesCopyWith(_ThemePreferences value, $Res Function(_ThemePreferences) _then) = __$ThemePreferencesCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle) AppThemeMode mode,@JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight) DayNightMode dayNight, bool matchVehicle,@JsonKey(unknownEnumValue: AccentColorOption.cyan) AccentColorOption accent
+@JsonKey(unknownEnumValue: AppThemeMode.automotive, readValue: _readNightStyle) AppThemeMode mode,@JsonKey(unknownEnumValue: DayNightMode.auto, readValue: _readDayNight) DayNightMode dayNight, bool matchVehicle,@JsonKey(unknownEnumValue: AccentColorOption.cyan, readValue: _readAccent) AccentColorOption accent
 });
 
 

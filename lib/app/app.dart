@@ -39,8 +39,8 @@ class VeltrixApp extends StatefulWidget {
   final GoRouter router;
   final ThemeCubit themeCubit;
 
-  /// Motion (applied to `MediaQuery.disableAnimations`), density and full
-  /// screen (applied to the system bars).
+  /// Motion (applied to `MediaQuery.disableAnimations`), density (the
+  /// theme's `visualDensity`) and full screen (the system bars).
   final UiPreferencesCubit uiPreferencesCubit;
 
   /// Units and the speedometer source.
@@ -104,6 +104,7 @@ class _VeltrixAppState extends State<VeltrixApp> {
           final isDay = context.select((DayNightCubit c) => c.state.isDay);
           final paint = context.select((MyVehicleCubit c) => c.state.vehicle?.bodyArgb);
           final reducesMotion = context.select((UiPreferencesCubit c) => c.state.reducesMotion);
+          final density = context.select((UiPreferencesCubit c) => c.state.density);
           return MaterialApp.router(
             title: AppConstants.appName,
             debugShowCheckedModeBanner: false,
@@ -114,6 +115,7 @@ class _VeltrixAppState extends State<VeltrixApp> {
               accentArgb: prefs.matchVehicle && paint != null
                   ? vehicleAccentArgb(paint) ?? AccentColorOption.cyan.argb
                   : null,
+              density: density,
             ),
             themeAnimationDuration: AppDurations.medium,
             routerConfig: widget.router,

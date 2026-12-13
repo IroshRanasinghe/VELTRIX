@@ -25,7 +25,7 @@ _ThemePreferences _$ThemePreferencesFromJson(Map<String, dynamic> json) => _Them
   accent:
       $enumDecodeNullable(
         _$AccentColorOptionEnumMap,
-        json['accent'],
+        _readAccent(json, 'accent'),
         unknownValue: AccentColorOption.cyan,
       ) ??
       AccentColorOption.cyan,
@@ -57,7 +57,6 @@ const _$AccentColorOptionEnumMap = {
   AccentColorOption.teal: 'teal',
   AccentColorOption.green: 'green',
   AccentColorOption.amber: 'amber',
-  AccentColorOption.orange: 'orange',
   AccentColorOption.red: 'red',
   AccentColorOption.purple: 'purple',
 };

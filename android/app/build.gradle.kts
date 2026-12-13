@@ -39,6 +39,19 @@ android {
     }
 }
 
+// The supplied car images in assets/cars/ are for development and the
+// mockups only (spec 6.6): release APKs and app bundles leave them out
+// (assets/flutter_assets/assets/cars/**). The app then falls back to the
+// code-drawn car. AGP's packaging excludes don't reach Android assets, so the
+// files are dropped where Flutter copies its assets into the release build.
+tasks.withType<Copy>().configureEach {
+    if (name == "copyFlutterAssetsRelease") {
+        eachFile {
+            if (path.contains("flutter_assets/assets/cars/")) exclude()
+        }
+    }
+}
+
 flutter {
     source = "../.."
 }

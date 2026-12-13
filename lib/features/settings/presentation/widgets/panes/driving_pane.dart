@@ -4,7 +4,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../../app/theme/app_tokens.dart';
 import '../../../../../core/di/injection.dart';
 import '../../../../../core/extensions/context_extensions.dart';
-import '../../../../../shared/components/moving_lock.dart';
 import '../../../../../shared/models/theme_options.dart';
 import '../../../../navigation/domain/maps_app.dart';
 import '../../../../navigation/domain/maps_launcher.dart';
@@ -13,22 +12,21 @@ import '../../bloc/general_settings_cubit.dart';
 import '../../bloc/ui_preferences_cubit.dart';
 import '../settings_rows.dart';
 
-/// Settings › Driving (spec §5.4, mockup 18), phase 1: units, speedometer
-/// source, density and motion, in two columns on wide panes, then the
-/// default maps app. The segments are locked while moving (spec §8); the
-/// maps row isn't (owner decision: new Settings rows are never locked).
+/// Settings › Driving (spec §5.4, mockup 18): units, speedometer source,
+/// density and motion, in two columns on wide panes, then the default maps
+/// app in the right column of the third row, where mockup 18 puts it (the
+/// left cell is "Driving mode turns on automatically", not built yet).
 class DrivingPane extends StatelessWidget {
   const DrivingPane({super.key});
-
-  static const _lockReason = 'Driving settings need the car parked.';
 
   @override
   Widget build(BuildContext context) => const SettingsColumns(
     children: [
-      MovingLock(reason: _lockReason, child: _UnitsSegment()),
-      MovingLock(reason: _lockReason, child: _SpeedSourceSegment()),
-      MovingLock(reason: _lockReason, child: _DensitySegment()),
-      MovingLock(reason: _lockReason, child: _MotionSegment()),
+      _UnitsSegment(),
+      _SpeedSourceSegment(),
+      _DensitySegment(),
+      _MotionSegment(),
+      null,
       _MapsAppRow(),
     ],
   );
@@ -66,12 +64,9 @@ class _SpeedSourceSegment extends StatelessWidget {
       values: const [SpeedSource.auto, SpeedSource.carComputer, SpeedSource.gps],
       selected: source,
       labelOf: (source) => source.label,
-      sublabelOf: (source) => switch (source) {
-        SpeedSource.auto => 'Car, else GPS',
-        SpeedSource.carComputer => 'Needs an OBD-II adapter',
-        SpeedSource.gps => null,
-      },
+      sublabelOf: (source) => source == SpeedSource.auto ? 'Car, else GPS' : null,
       disabled: const {SpeedSource.carComputer},
+      disabledReason: 'Needs an OBD-II adapter',
       onChanged: context.read<GeneralSettingsCubit>().setSpeedSource,
     );
   }

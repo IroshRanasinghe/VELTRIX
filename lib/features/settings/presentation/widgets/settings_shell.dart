@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/app_tokens.dart';
-import '../../../../app/theme/app_typography.dart';
-import '../../../../core/driving/driving_state_cubit.dart';
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/responsive/screen_info.dart';
@@ -72,12 +70,7 @@ class SettingsShell extends StatelessWidget {
             return Column(
               children: [
                 SettingsHeader(onBack: () => _leave(context)),
-                Expanded(
-                  child: SettingsGroupList(
-                    onSelect: (g) => context.push(g.path),
-                    header: const MovingBanner(),
-                  ),
-                ),
+                Expanded(child: SettingsGroupList(onSelect: (g) => context.push(g.path))),
               ],
             );
           }
@@ -100,8 +93,8 @@ class SettingsShell extends StatelessWidget {
       context.canPop() ? context.pop() : context.go(AppRoutes.home);
 }
 
-/// A group's detail area: the moving banner, then the pane's content.
-/// Settings are a secondary list, so the pane scrolls.
+/// A group's detail area. Settings are a secondary list, so the pane
+/// scrolls. Settings stay usable while the car is moving (owner's call).
 class _Pane extends StatelessWidget {
   const _Pane({required this.child});
 
@@ -117,19 +110,13 @@ class _Pane extends StatelessWidget {
       alignment: AlignmentDirectional.topStart,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: _maxWidth),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const MovingBanner(bottomGap: AppSpacing.md),
-            child,
-          ],
-        ),
+        child: child,
       ),
     ),
   );
 }
 
-/// Back, "Settings", the group name, and the Moving chip while moving.
+/// Back, "Settings", the group name and the app version.
 class SettingsHeader extends StatelessWidget {
   const SettingsHeader({required this.onBack, this.group, super.key});
 
@@ -139,11 +126,13 @@ class SettingsHeader extends StatelessWidget {
   /// Mockup status-bar height (spec §4.1).
   static const double height = 64;
 
+  /// Mockup `.sbar` title: "Settings" at 20 px, semi-bold.
+  static const double _titleSize = 20;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final text = context.textStyles;
-    final moving = context.select((DrivingStateCubit c) => c.state.moving);
     final group = this.group;
     return Container(
       constraints: const BoxConstraints(minHeight: height),
@@ -163,54 +152,45 @@ class SettingsHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.xs),
-          Flexible(
-            child: Text(
-              'Settings',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w600),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
+          // One flexible group, so the version below stays at the far right.
           Expanded(
-            child: group == null
-                ? const SizedBox.shrink()
-                : Text(
-                    group.label,
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    'Settings',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: text.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+                    style: text.titleLarge?.copyWith(
+                      fontSize: _titleSize,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
+                ),
+                if (group != null) ...[
+                  const SizedBox(width: AppSpacing.lg),
+                  Flexible(
+                    child: Text(
+                      group.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
-          if (moving) ...[const _MovingChip(), const SizedBox(width: AppSpacing.md)],
+          // Mockups 17–24: "VELTRIX 1.0" on the right.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            child: Text(
+              '${AppConstants.appName} ${AppConstants.shortVersion}',
+              maxLines: 1,
+              style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+            ),
+          ),
         ],
-      ),
-    );
-  }
-}
-
-class _MovingChip extends StatelessWidget {
-  const _MovingChip();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest,
-        borderRadius: AppRadius.pillAll,
-        border: Border.all(color: colors.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.lock_rounded, size: AppSpacing.lg, color: colors.primary),
-            const SizedBox(width: AppSpacing.xs),
-            Text('Moving', maxLines: 1, style: context.textStyles.labelMedium),
-          ],
-        ),
       ),
     );
   }
@@ -259,9 +239,10 @@ class _GroupTile extends StatelessWidget {
   final bool showChevron;
   final VoidCallback onTap;
 
-  /// Mockup `.q` tile height and icon square.
+  /// Mockup `.q` tile: 64 dp tall, a 38 dp icon square with a 17 px glyph.
   static const double _height = 64;
-  static const double _iconBox = 40;
+  static const double _iconBox = 38;
+  static const double _glyph = 18;
 
   @override
   Widget build(BuildContext context) {
@@ -271,7 +252,10 @@ class _GroupTile extends StatelessWidget {
       button: true,
       child: Material(
         type: selected ? MaterialType.canvas : MaterialType.transparency,
-        color: selected ? colors.primary.withValues(alpha: 0.15) : null,
+        // Mockup `--ion2`: Ion at 12% by day (#0096C71f), 15% at night.
+        color: selected
+            ? colors.primary.withValues(alpha: colors.brightness == Brightness.light ? 0.12 : 0.15)
+            : null,
         borderRadius: AppRadius.lgAll,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -279,19 +263,19 @@ class _GroupTile extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: _height),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md + AppSpacing.xxs),
               child: Row(
                 children: [
                   Container(
                     width: _iconBox,
                     height: _iconBox,
                     decoration: BoxDecoration(
-                      color: selected ? colors.primary : colors.surfaceContainerHighest,
+                      color: selected ? colors.primary : colors.surfaceContainerHigh,
                       borderRadius: AppRadius.mdAll,
                     ),
                     child: Icon(
                       group.icon,
-                      size: AppSpacing.xl,
+                      size: _glyph,
                       color: selected ? colors.onPrimary : colors.onSurfaceVariant,
                     ),
                   ),
@@ -301,9 +285,8 @@ class _GroupTile extends StatelessWidget {
                       group.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: context.textStyles.titleMedium?.copyWith(
-                        fontWeight: selected ? FontWeight.w600 : null,
-                      ),
+                      // Mockup: regular 14 px labels, selected too.
+                      style: context.textStyles.bodySmall?.copyWith(color: colors.onSurface),
                     ),
                   ),
                   if (showChevron)
@@ -316,82 +299,4 @@ class _GroupTile extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Mockup 24's banner: shown only while [DrivingStateCubit] says the car is
-/// moving, with the live speed (spec §5.4 "While moving", §8).
-class MovingBanner extends StatelessWidget {
-  const MovingBanner({this.bottomGap = AppSpacing.sm, super.key});
-
-  /// Space below the banner when it shows.
-  final double bottomGap;
-
-  /// Mockup 24's speed readout size.
-  static const double _speedSize = 26;
-
-  @override
-  Widget build(BuildContext context) => BlocBuilder<DrivingStateCubit, DrivingState>(
-    buildWhen: (previous, current) =>
-        previous.moving != current.moving ||
-        previous.speedKmh?.round() != current.speedKmh?.round(),
-    builder: (context, state) {
-      if (!state.moving) return const SizedBox.shrink();
-      final colors = context.colors;
-      final text = context.textStyles;
-      final speed = state.speedKmh;
-      return Padding(
-        padding: EdgeInsets.only(bottom: bottomGap),
-        child: Semantics(
-          container: true,
-          liveRegion: true,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-            decoration: BoxDecoration(
-              color: colors.primary.withValues(alpha: 0.07),
-              borderRadius: AppRadius.lgAll,
-              border: Border.all(color: colors.primary.withValues(alpha: 0.33)),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.lock_rounded, color: colors.primary, size: AppSpacing.xl),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Some settings are locked while you drive',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      Text(
-                        'They unlock when the car stops. Viewing is still fine.',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Text(
-                  speed == null ? '—' : '${speed.round()}',
-                  maxLines: 1,
-                  style: AppTypography.numeral(fontSize: _speedSize, color: colors.onSurface),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Text(
-                  'km/h',
-                  maxLines: 1,
-                  style: text.labelSmall?.copyWith(color: colors.onSurfaceVariant),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    },
-  );
 }

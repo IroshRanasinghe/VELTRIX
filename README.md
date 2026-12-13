@@ -41,6 +41,7 @@ Cross-cutting rules:
 
 | Change | Reason |
 |---|---|
+| Settings and the Garage never lock while moving; `MovingLock`, `PopWhenMoving` and `MovingBanner` removed | Owner decision, overriding spec §8 and mockup 24 for these screens. `DrivingStateCubit` and `MovingDetector` stay for the status bar and Home. |
 | `features/startup/` added | The initial loading route needs its own Cubit and page, and it isn't one of the listed modules. |
 | `app/lifecycle/` and `core/platform/` added | They keep lifecycle and platform checks in one place each, instead of spreading them across features. |
 | Settings entities are `freezed` + JSON directly, with no separate DTOs | These preferences are local-only and the app owns their format, so a DTO copy would duplicate every field. Add DTOs in `data/models/` when a remote API shape differs. |
@@ -273,6 +274,8 @@ flutter build linux --release            # Linux host
 flutter analyze
 flutter test
 flutter test --coverage
+# Screenshots for comparing with the mockups by eye (not part of `flutter test`):
+flutter test tool/render_screens/render_screens_test.dart
 ```
 
 | Area | File |
@@ -291,15 +294,19 @@ flutter test --coverage
 | Listening history (10 s rule, skips, several apps), history storage, player/volume/library cubits | `test/features/media/media_state_test.dart` |
 | Maps hand-off: URIs and encoding for Google Maps and Waze, fallback order (preferred, other app, web, failed), throwing launches, desktop web link, installed apps | `test/features/navigation/maps_launcher_test.dart` |
 | Routing | `test/app/router/app_router_test.dart` |
-| Settings shell: wide two-pane vs portrait push, URL follows the group, moving banner, every screen × Midnight/Graphite/Daylight, 1.3× text | `test/features/settings/settings_page_test.dart` |
-| Appearance pane: day/night (honest Follow car / clock notes), night style, Match my car (neutral paint → Ion), full screen; locked while moving; fit matrix | `test/features/settings/appearance_pane_test.dart` |
-| Driving pane: units, speed source (Car computer disabled: needs OBD-II), density, motion (Reduced/Off disable animations); persistence; locked while moving; Default maps app picker (installed apps only, never locked); fit matrix | `test/features/settings/driving_pane_test.dart` |
+| Settings shell: wide two-pane vs portrait push, URL follows the group, never locked while moving, every screen × Midnight/Graphite/Daylight, 1.3× text | `test/features/settings/settings_page_test.dart` |
+| Appearance pane: day/night (honest Follow car / clock notes), Home layout cards (Hero/Atlas/Cockpit, phones always Hero), Match my car (neutral paint → Ion), speed-coloured gauge, full screen; fit matrix | `test/features/settings/appearance_pane_test.dart` |
+| Driving pane: units, speed source (Car computer disabled: needs OBD-II), density, motion (Reduced/Off disable animations); persistence; Default maps app picker (installed apps only, right column of row three); fit matrix | `test/features/settings/driving_pane_test.dart` |
+| My vehicle pane: saved car card (make, model, years, paint · finish) opens the Garage; "Set up your car" with none; header version; fit matrix | `test/features/settings/my_vehicle_pane_test.dart` |
+| About pane: version matches pubspec, platform name, licences, privacy sheet, Reset all settings (keeps the car unless "Also forget my car"), live defaults after reset, failed reset; fit matrix | `test/features/settings/about_pane_test.dart` |
 | Settings row widgets: switch row, segment (sublabels, disabled reason, locked dimming), status pill tones | `test/features/settings/settings_rows_test.dart` |
 | Theme configuration | `test/app/theme/app_theme_test.dart` |
 | Day/night (solar calculator, polar day/night, location loss, clock fallback, Follow car) and the Match-my-car accent | `test/features/settings/day_night_test.dart`; app-level theme wiring in `test/app/app_test.dart` |
 | Responsive utilities | `test/core/responsive/responsive_test.dart` |
 | Storage services | `test/core/storage/storage_test.dart`, `test/features/settings/settings_test.dart` |
 | Network layer | `test/core/network/network_test.dart` |
+| Release builds leave out the supplied car images (Android exclusion present, none tracked by git) | `test/app/release_assets_test.dart` |
+| Mockup screenshots (run on its own): real fonts, icons and car photos; Toyota Aqua in Gray Metallic with a live fix and music playing; Home at 1280×720, 1280×480 and 390×844, Garage, Settings › Appearance and › Driving, written as `<mockup-number>-<screen>.png` to `.superpowers/sdd/2026-12-12-veltrix-phase-1/renders/` | `tool/render_screens/render_screens_test.dart` |
 
 External dependencies are mocked with `mocktail`. SharedPreferences uses the official in-memory platform fake, and HTTP uses an in-process Dio adapter.
 
@@ -320,4 +327,5 @@ More limitations:
 - Dashboard: vehicle voltage needs the OBD2 module (see *Home Dashboard*). GPS speed and heading need a sky view: in tunnels the last values stay on screen. Desktop location (macOS/Windows/Linux) usually comes from Wi-Fi positioning, so speed and heading are often missing there, while weather still works.
 - Media Center: Android only (see above). Volume controls the device's media stream; a cast/remote session's own volume is not controlled yet. Some apps keep a session open after playback ends; sessions with no track are hidden. Apps decide what “previous” and replaying a track do, and some ignore replay requests; history keeps no artwork.
 - The auth interceptor is ready, but there is no auth API yet, so a 401 only clears stored tokens. Token refresh will go in `AuthTokenProvider`.
+- Car pictures: the Garage, Home and the model selector show each model's side photo, recoloured through its paint mask, as in the mockups. The photos in `assets/cars/` are for development and the mockups only (spec 6.6): they are git-ignored (only `.gitkeep` is committed) and Android release APKs and app bundles leave them out (`android/app/build.gradle.kts`). Without them, as in a clean checkout or a release build, every car surface falls back to the code-drawn car. Release builds for iOS, macOS, Windows and Linux don't strip them yet, so build those from a checkout without the photos.
 - No custom font is bundled. Add one under `assets/fonts/`, then set `AppTypography.fontFamily`.

@@ -23,8 +23,12 @@ class VehicleArtwork extends StatefulWidget {
     this.showPlatform = true,
     this.tintPlatform = false,
     this.carScale = 1,
+    this.dropShadowOpacity = defaultDropShadowOpacity,
     super.key,
   });
+
+  /// garage-v3's `drop-shadow(0 22px 20px #000d)`: the Garage stage.
+  static const double defaultDropShadowOpacity = 0.87;
 
   final VehicleBodyStyle bodyStyle;
 
@@ -44,6 +48,10 @@ class VehicleArtwork extends StatefulWidget {
 
   /// Car size relative to its natural fit (the Garage stage uses 1.22).
   final double carScale;
+
+  /// Strength of the shadow under the car, 0–1. Flat cards with no stage
+  /// (Settings › My vehicle, mockup 20) use a fainter one.
+  final double dropShadowOpacity;
 
   @override
   State<VehicleArtwork> createState() => _VehicleArtworkState();
@@ -106,6 +114,7 @@ class _VehicleArtworkState extends State<VehicleArtwork> {
           showPlatform: widget.showPlatform,
           carScale: widget.carScale,
           shadow: dark ? Colors.black : const Color(0xFF3A4557),
+          shadowOpacity: widget.dropShadowOpacity,
           tailLight: Theme.of(context).extension<AppSemanticColors>()!.danger,
           images: images,
           imagePaint: paint,
@@ -411,6 +420,7 @@ class VehicleArtworkPainter extends CustomPainter {
     required this.platformGlow,
     required this.shadow,
     required this.tailLight,
+    this.shadowOpacity = VehicleArtwork.defaultDropShadowOpacity,
     this.showPlatform = true,
     this.carScale = 1,
     this.images,
@@ -424,6 +434,10 @@ class VehicleArtworkPainter extends CustomPainter {
   final Color accent;
   final Color platformGlow;
   final Color shadow;
+
+  /// Alpha of the drop shadow under a model image; the illustration's
+  /// contact shadow scales with it.
+  final double shadowOpacity;
   final Color tailLight;
   final bool showPlatform;
   final double carScale;
@@ -469,7 +483,14 @@ class VehicleArtworkPainter extends CustomPainter {
       carWidth,
       carHeight,
     );
-    if (showPlatform) _paintPlatform(canvas, Offset(size.width / 2, floorY), carWidth);
+    if (showPlatform) {
+      // A model photo (or one still loading) stands on garage-v3's turntable.
+      if (images != null || hideCar) {
+        _paintPhotoTurntable(canvas, Offset(size.width / 2, floorY), carWidth);
+      } else {
+        _paintPlatform(canvas, Offset(size.width / 2, floorY), carWidth);
+      }
+    }
     if (hideCar) return;
     if (images != null) {
       _paintImageCar(canvas, box, images);
@@ -491,7 +512,10 @@ class VehicleArtworkPainter extends CustomPainter {
         box.inflate(sigma * 3).shift(Offset(0, box.height * 0.09)),
         Paint()
           ..imageFilter = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma)
-          ..colorFilter = ColorFilter.mode(shadow.withValues(alpha: 0.87), BlendMode.srcIn),
+          ..colorFilter = ColorFilter.mode(
+            shadow.withValues(alpha: shadowOpacity),
+            BlendMode.srcIn,
+          ),
       )
       ..drawImageRect(images.base, src, box.shift(Offset(0, box.height * 0.09)), quality)
       ..restore()
@@ -512,6 +536,51 @@ class VehicleArtworkPainter extends CustomPainter {
   }
 
   // ── Platform ────────────────────────────────────────────────────────────
+
+  /// garage-v3's `.turntable` under a model photo: three hairline Ion rings
+  /// (the inner one dashed) centred behind the wheels, on a faint, wide
+  /// backdrop glow (`radial-gradient(… #00D1FF1c …)`). Sizes are the
+  /// mockup's, relative to the photo's box width.
+  void _paintPhotoTurntable(Canvas canvas, Offset floor, double carWidth) {
+    final center = floor.translate(0, -carWidth * 0.075);
+    final glow = Rect.fromCenter(
+      center: center.translate(0, carWidth * 0.04),
+      width: carWidth * 1.25,
+      height: carWidth * 0.62,
+    );
+    canvas.drawOval(
+      glow,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [platformGlow.withValues(alpha: 0.11), platformGlow.withValues(alpha: 0)],
+          stops: const [0, 0.7],
+        ).createShader(glow),
+    );
+    for (final (width, height, alpha, dashed) in [
+      (0.91, 0.2125, 0.12, false),
+      (0.71, 0.153, 0.22, false),
+      (0.51, 0.098, 0.35, true),
+    ]) {
+      final ring = Rect.fromCenter(
+        center: center,
+        width: carWidth * width,
+        height: carWidth * height,
+      );
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = accent.withValues(alpha: alpha);
+      if (dashed) {
+        const dashes = 72;
+        const step = 2 * math.pi / dashes;
+        for (var i = 0; i < dashes; i++) {
+          canvas.drawArc(ring, i * step, step * 0.5, false, paint);
+        }
+      } else {
+        canvas.drawOval(ring, paint);
+      }
+    }
+  }
 
   void _paintPlatform(Canvas canvas, Offset center, double carWidth) {
     final glow = Rect.fromCenter(center: center, width: carWidth * 1.55, height: carWidth * 0.28);
@@ -557,7 +626,9 @@ class VehicleArtworkPainter extends CustomPainter {
     canvas.drawOval(
       rect,
       Paint()
-        ..color = shadow.withValues(alpha: 0.6)
+        ..color = shadow.withValues(
+          alpha: 0.6 * shadowOpacity / VehicleArtwork.defaultDropShadowOpacity,
+        )
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, box.height * 0.04),
     );
   }
@@ -975,6 +1046,7 @@ class VehicleArtworkPainter extends CustomPainter {
       old.accent != accent ||
       old.platformGlow != platformGlow ||
       old.shadow != shadow ||
+      old.shadowOpacity != shadowOpacity ||
       old.tailLight != tailLight ||
       old.showPlatform != showPlatform ||
       old.carScale != carScale ||

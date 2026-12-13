@@ -7,8 +7,10 @@ import '../../../../core/responsive/breakpoints.dart';
 /// Row and control widgets shared by every Settings pane (spec §5.4,
 /// mockups 17–24: `.set` rows, `.seg` segments and state pills).
 
-/// A titled row in a settings panel: title and muted subtitle on the left,
-/// [trailing] on the right. The whole row is the touch target.
+/// A titled row in a settings panel (mockup `.set`): a regular 14 dp title
+/// and a light 12 dp subtitle on the left, [trailing] on the right, on s2
+/// with 12 dp vertical padding (about 62 dp tall with a subtitle). The
+/// whole row is the touch target, never under 56 dp.
 class _SettingsRowFrame extends StatelessWidget {
   const _SettingsRowFrame({
     required this.title,
@@ -38,7 +40,7 @@ class _SettingsRowFrame extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
             child: Row(
               children: [
                 Expanded(
@@ -48,14 +50,18 @@ class _SettingsRowFrame extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: text.titleSmall,
+                        style: text.bodySmall?.copyWith(color: colors.onSurface),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                       if (subtitle != null)
                         Text(
                           subtitle!,
-                          style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                          style: text.labelSmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                            fontWeight: FontWeight.w400,
+                            letterSpacing: 0,
+                          ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -104,7 +110,8 @@ class SettingsSwitchRow extends StatelessWidget {
 }
 
 /// A row that opens something: another screen, a picker or an app.
-/// [trailing] defaults to a chevron; a `null` [onTap] disables it.
+/// [trailing] defaults to the mockup's small `›`; a `null` [onTap]
+/// disables it.
 class SettingsNavRow extends StatelessWidget {
   const SettingsNavRow({
     required this.title,
@@ -127,7 +134,15 @@ class SettingsNavRow extends StatelessWidget {
       subtitle: subtitle,
       onTap: onTap,
       trailing:
-          trailing ?? Icon(Icons.chevron_right_rounded, color: context.colors.onSurfaceVariant),
+          trailing ??
+          ExcludeSemantics(
+            child: Text(
+              '›',
+              style: context.textStyles.bodyMedium?.copyWith(
+                color: context.colors.onSurfaceVariant,
+              ),
+            ),
+          ),
     ),
   );
 }
@@ -177,7 +192,7 @@ class SettingsSegment<T> extends StatelessWidget {
         const SizedBox(height: AppSpacing.sm),
         DecoratedBox(
           decoration: BoxDecoration(
-            color: colors.surfaceContainerHighest,
+            color: colors.surfaceContainerHigh,
             borderRadius: AppRadius.lgAll,
             border: Border.all(color: colors.outlineVariant),
           ),
@@ -269,7 +284,7 @@ class _SegmentOption extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: text.labelLarge?.copyWith(
                           color: foreground,
-                          fontWeight: selected ? FontWeight.w600 : null,
+                          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                         ),
                       ),
                       if (sublabel != null)
@@ -277,7 +292,10 @@ class _SegmentOption extends StatelessWidget {
                           sublabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: text.labelSmall?.copyWith(color: foreground),
+                          style: text.labelSmall?.copyWith(
+                            color: foreground,
+                            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                          ),
                         ),
                     ],
                   ),
@@ -297,7 +315,10 @@ class _SegmentOption extends StatelessWidget {
 class SettingsColumns extends StatelessWidget {
   const SettingsColumns({required this.children, super.key});
 
-  final List<Widget> children;
+  /// Cells in reading order. A `null` cell is left empty on wide panes (to
+  /// place the next cell in the right column, as the mockups do) and
+  /// skipped on narrow ones.
+  final List<Widget?> children;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -307,7 +328,7 @@ class SettingsColumns extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final (i, child) in children.indexed) ...[
+            for (final (i, child) in children.nonNulls.indexed) ...[
               if (i > 0) const SizedBox(height: gap),
               child,
             ],
@@ -323,9 +344,11 @@ class SettingsColumns extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: children[i]),
+                  Expanded(child: children[i] ?? const SizedBox()),
                   const SizedBox(width: gap),
-                  Expanded(child: i + 1 < children.length ? children[i + 1] : const SizedBox()),
+                  Expanded(
+                    child: (i + 1 < children.length ? children[i + 1] : null) ?? const SizedBox(),
+                  ),
                 ],
               ),
             ),
@@ -336,7 +359,8 @@ class SettingsColumns extends StatelessWidget {
   );
 }
 
-/// Small uppercase section label (mockup `.label`).
+/// Small uppercase section label (mockup `.label`: regular weight, wide
+/// tracking, muted).
 class SettingsSectionLabel extends StatelessWidget {
   const SettingsSectionLabel(this.text, {super.key});
 
@@ -349,6 +373,7 @@ class SettingsSectionLabel extends StatelessWidget {
     overflow: TextOverflow.ellipsis,
     style: context.textStyles.labelSmall?.copyWith(
       color: context.colors.onSurfaceVariant,
+      fontWeight: FontWeight.w400,
       letterSpacing: 1.6,
     ),
   );
@@ -377,7 +402,7 @@ class StatusPill extends StatelessWidget {
     };
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest,
+        color: colors.surfaceContainerHigh,
         borderRadius: AppRadius.pillAll,
         border: Border.all(color: colors.outlineVariant),
       ),
@@ -388,6 +413,137 @@ class StatusPill extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: context.textStyles.labelMedium?.copyWith(color: foreground),
+        ),
+      ),
+    );
+  }
+}
+
+/// A pill-shaped action (mockups 20 and 23: "Open Garage", "Reset…"): the
+/// mockup `.chip` drawn smaller than, and centred in, a 56 dp touch target
+/// (drawn smaller, hit larger, like the accent chips), hugging its label.
+/// The default chip is 46 dp with a 13 px label (mockup 23 "Reset…");
+/// [prominent] draws it 52 dp with a 14 px label (mockup 20 "Open
+/// Garage"). [foreground] tints the label (for example `danger` for a
+/// destructive action); [leading] sits before it (see [SettingsPillDot]).
+class SettingsPillButton extends StatelessWidget {
+  const SettingsPillButton({
+    required this.label,
+    required this.onPressed,
+    this.leading,
+    this.foreground,
+    this.prominent = false,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final Widget? leading;
+  final Color? foreground;
+  final bool prominent;
+
+  /// Finds the drawn chip inside the target (tests).
+  static const chipKey = ValueKey('settings-pill-chip');
+
+  /// Mockup 23's "Reset…" pill is 46 dp tall; mockup 20's "Open Garage" 52.
+  static const double _chipHeight = 46;
+  static const double _prominentChipHeight = 52;
+
+  /// Mockup `.chip` text: 13 px, regular weight (14 on the prominent pill,
+  /// which reads larger in the mockup).
+  static const double _labelSize = 13;
+  static const double _prominentLabelSize = 14;
+
+  /// Side padding of the drawn chip (mockup `.chip`: 14 px).
+  static const double sidePadding = AppSpacing.md + AppSpacing.xxs;
+
+  /// Gap between [leading] and the label (mockup `.chip`: 6 px).
+  static const double leadingGap = AppSpacing.xs + AppSpacing.xxs;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: const StadiumBorder(),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppSpacing.minTouchTarget,
+              minWidth: AppSpacing.minTouchTarget,
+            ),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Container(
+                key: chipKey,
+                constraints: BoxConstraints(
+                  minHeight: prominent ? _prominentChipHeight : _chipHeight,
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: sidePadding),
+                decoration: ShapeDecoration(
+                  color: colors.surfaceContainerHigh,
+                  shape: StadiumBorder(side: BorderSide(color: colors.outlineVariant)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (leading case final leading?) ...[
+                      leading,
+                      const SizedBox(width: leadingGap),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.textStyles.bodySmall?.copyWith(
+                          color: foreground ?? colors.onSurface,
+                          fontSize: prominent ? _prominentLabelSize : _labelSize,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The ringed accent dot before a [SettingsPillButton] label (mockup 20's
+/// "◉ Open Garage"): a filled dot inside a thin ring.
+class SettingsPillDot extends StatelessWidget {
+  const SettingsPillDot({super.key});
+
+  /// Whole glyph (ring included) and the filled centre.
+  static const double size = AppSpacing.md;
+  static const double _dot = AppSpacing.xs + AppSpacing.xxs;
+  static const double _ring = 1.5;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = context.colors.primary;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: primary, width: _ring),
+      ),
+      child: SizedBox.square(
+        dimension: _dot,
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: primary, shape: BoxShape.circle),
         ),
       ),
     );

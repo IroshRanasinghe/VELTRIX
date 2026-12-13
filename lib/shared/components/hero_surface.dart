@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../app/theme/app_semantic_colors.dart';
 import '../../app/theme/app_tokens.dart';
 
 /// The VELTRIX signature panel: rounded corners with one angled top-right
@@ -13,6 +14,8 @@ class HeroSurface extends StatelessWidget {
     this.padding = const EdgeInsets.all(AppSpacing.lg),
     this.chamfer = defaultChamfer,
     this.glowAlignment = const Alignment(-0.45, 0.35),
+    this.showGlow = true,
+    this.accentWash = false,
     super.key,
   });
 
@@ -22,6 +25,23 @@ class HeroSurface extends StatelessWidget {
 
   /// Where the accent glow is centred, e.g. behind the vehicle.
   final Alignment glowAlignment;
+
+  /// Off for flat hero cards with no stage behind them (Settings' car and
+  /// version cards, mockups 20 and 23).
+  final bool showGlow;
+
+  /// Daylight only: a left-to-right white → pale-accent wash (mockup 20's
+  /// car card, `linear-gradient(120deg, s2, #E3F4FA)`). At night the usual
+  /// navy gradient is kept.
+  final bool accentWash;
+
+  /// Accent share of the wash's far end (#E3F4FA ≈ 11% Ion on white).
+  static const double _washAccentAlpha = 0.11;
+
+  /// Mockup `.day .panel` shadow geometry: `0 6px 20px`. Its colour is
+  /// `AppSemanticColors.panelShadow` (transparent at night).
+  static const Offset panelShadowOffset = Offset(0, 6);
+  static const double panelShadowBlur = 20;
 
   static const double radius = AppRadius.xl;
   static const double defaultChamfer = 28;
@@ -34,13 +54,28 @@ class HeroSurface extends StatelessWidget {
       chamfer: chamfer,
       side: BorderSide(color: scheme.outlineVariant),
     );
+    final wash = accentWash && scheme.brightness == Brightness.light;
+    final shadow = Theme.of(context).extension<AppSemanticColors>()?.panelShadow;
     return DecoratedBox(
       decoration: ShapeDecoration(
         shape: shape,
+        shadows: [
+          if (shadow != null && shadow.a > 0)
+            BoxShadow(color: shadow, offset: panelShadowOffset, blurRadius: panelShadowBlur),
+        ],
         gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [scheme.surfaceContainer, scheme.surfaceContainerLow],
+          begin: wash ? Alignment.centerLeft : Alignment.topLeft,
+          end: wash ? Alignment.centerRight : Alignment.bottomRight,
+          colors: [
+            scheme.surfaceContainer,
+            if (wash)
+              Color.alphaBlend(
+                scheme.primary.withValues(alpha: _washAccentAlpha),
+                scheme.surfaceContainer,
+              )
+            else
+              scheme.surfaceContainerLow,
+          ],
         ),
       ),
       child: ClipPath(
@@ -48,19 +83,20 @@ class HeroSurface extends StatelessWidget {
         child: Stack(
           fit: StackFit.passthrough,
           children: [
-            Positioned.fill(
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      center: glowAlignment,
-                      radius: 0.9,
-                      colors: [scheme.primary.withValues(alpha: 0.12), Colors.transparent],
+            if (showGlow)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: glowAlignment,
+                        radius: 0.9,
+                        colors: [scheme.primary.withValues(alpha: 0.12), Colors.transparent],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
             Padding(padding: padding, child: child),
           ],
         ),

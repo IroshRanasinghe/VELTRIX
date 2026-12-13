@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_component_styles.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/extensions/context_extensions.dart';
-import '../../../../shared/components/moving_lock.dart';
 import '../../domain/entities/vehicle_catalogue.dart';
 import '../bloc/garage_cubit.dart';
 import 'garage_sections.dart';
@@ -19,7 +18,7 @@ const double _dialogMaxWidth = 560;
 /// variant. A centred dialog on wide landscape screens, a sheet otherwise.
 Future<CatalogueChoice?> pickCatalogueModel(BuildContext context, GarageState state) {
   final size = MediaQuery.sizeOf(context);
-  final body = PopWhenMoving(child: _CataloguePicker(state: state));
+  final body = _CataloguePicker(state: state);
   if (size.width >= 720 && size.width > size.height) {
     return showDialog<CatalogueChoice>(
       context: context,

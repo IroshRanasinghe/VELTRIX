@@ -198,7 +198,7 @@ class _SeekBarState extends State<SeekBar> {
                   data: SliderTheme.of(context).copyWith(
                     trackHeight: 6,
                     activeTrackColor: scheme.primary,
-                    inactiveTrackColor: scheme.surfaceContainerHighest,
+                    inactiveTrackColor: scheme.surfaceContainerHigh,
                     thumbColor: scheme.primary,
                     thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
                     overlayShape: const RoundSliderOverlayShape(overlayRadius: 26),
@@ -234,7 +234,7 @@ class _SeekBarState extends State<SeekBar> {
                       value: totalMs <= 0 ? 0 : valueMs / totalMs,
                       minHeight: 6,
                       color: scheme.primary,
-                      backgroundColor: scheme.surfaceContainerHighest,
+                      backgroundColor: scheme.surfaceContainerHigh,
                     ),
                   ),
                 );
@@ -447,7 +447,7 @@ class _ControlButton extends StatelessWidget {
         fixedSize: Size.square(size),
         minimumSize: Size.square(size),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
-        backgroundColor: primary ? scheme.primary : scheme.surfaceContainerHighest,
+        backgroundColor: primary ? scheme.primary : scheme.surfaceContainerHigh,
         foregroundColor: primary
             ? scheme.onPrimary
             : selected
@@ -455,7 +455,7 @@ class _ControlButton extends StatelessWidget {
             : scheme.onSurface,
         disabledBackgroundColor: primary
             ? scheme.primary.withValues(alpha: 0.35)
-            : scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+            : scheme.surfaceContainerHigh.withValues(alpha: 0.5),
         disabledForegroundColor: scheme.onSurface.withValues(alpha: 0.3),
       ),
       icon: Icon(icon),
@@ -544,7 +544,7 @@ class _VolumeBarState extends State<VolumeBar> {
                     data: SliderTheme.of(context).copyWith(
                       trackHeight: 6,
                       activeTrackColor: scheme.primary,
-                      inactiveTrackColor: scheme.surfaceContainerHighest,
+                      inactiveTrackColor: scheme.surfaceContainerHigh,
                       thumbColor: scheme.primary,
                       thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
                       overlayShape: const RoundSliderOverlayShape(overlayRadius: 24),
@@ -625,7 +625,7 @@ class _VolumeChip extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
                 decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest,
+                  color: scheme.surfaceContainerHigh,
                   borderRadius: AppRadius.pillAll,
                   border: Border.all(color: scheme.outlineVariant),
                 ),

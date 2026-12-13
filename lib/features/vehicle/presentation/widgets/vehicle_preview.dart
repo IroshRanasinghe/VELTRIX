@@ -20,6 +20,7 @@ class VehiclePreview extends StatelessWidget {
     this.showPlatform = true,
     this.tintPlatform = false,
     this.carScale = 1,
+    this.dropShadowOpacity = VehicleArtwork.defaultDropShadowOpacity,
     super.key,
   });
 
@@ -30,6 +31,9 @@ class VehiclePreview extends StatelessWidget {
   final bool showPlatform;
   final bool tintPlatform;
   final double carScale;
+
+  /// See [VehicleArtwork.dropShadowOpacity].
+  final double dropShadowOpacity;
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +83,7 @@ class VehiclePreview extends StatelessWidget {
     showPlatform: showPlatform,
     tintPlatform: tintPlatform,
     carScale: carScale,
+    dropShadowOpacity: dropShadowOpacity,
   );
 }
 

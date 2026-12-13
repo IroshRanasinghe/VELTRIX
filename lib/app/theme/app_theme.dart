@@ -17,6 +17,10 @@ abstract final class AppTheme {
 
     /// Overrides [accent] with any colour, e.g. the paint for "Match my car".
     int? accentArgb,
+
+    /// Settings › Driving › Density. Compact tightens Material components;
+    /// tap targets stay padded and VELTRIX's own controls keep 56 dp.
+    DisplayDensity density = DisplayDensity.comfort,
   }) {
     final accentColor = Color(accentArgb ?? accent.argb);
     final isLight = mode == AppThemeMode.light;
@@ -36,16 +40,21 @@ abstract final class AppTheme {
       fontFamily: AppTypography.fontFamily,
       scaffoldBackgroundColor: palette.surface,
       canvasColor: palette.surface,
-      visualDensity: VisualDensity.standard,
+      visualDensity: switch (density) {
+        DisplayDensity.comfort => VisualDensity.standard,
+        DisplayDensity.compact => VisualDensity.compact,
+      },
       materialTapTargetSize: MaterialTapTargetSize.padded,
       splashFactory: InkSparkle.splashFactory,
       extensions: [
         AppSemanticColors(
-          success: AppColors.success,
-          warning: AppColors.warning,
-          danger: AppColors.danger,
+          success: isLight ? AppColors.successDay : AppColors.success,
+          warning: isLight ? AppColors.warningDay : AppColors.warning,
+          danger: isLight ? AppColors.dangerDay : AppColors.danger,
           info: AppColors.info,
           accentGlow: accentColor.withValues(alpha: isLight ? 0.18 : 0.28),
+          brandMark: AppColors.brandMark,
+          panelShadow: isLight ? AppColors.panelShadowDay : Colors.transparent,
         ),
       ],
       appBarTheme: AppBarTheme(
@@ -134,7 +143,7 @@ abstract final class AppTheme {
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: scheme.primary,
-        linearTrackColor: palette.containerHighest,
+        linearTrackColor: palette.containerHigh,
         circularTrackColor: Colors.transparent,
       ),
     );
@@ -146,12 +155,20 @@ abstract final class AppTheme {
       brightness: isLight ? Brightness.light : Brightness.dark,
     );
     // On dark surfaces the exact accent is used for brand fidelity. On light
-    // surfaces the seed-derived tone is kept because vivid accents (cyan,
-    // amber) fail text contrast against white.
-    final primary = isLight ? seeded.primary : accent;
-    final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.dark
+    // surfaces Ion takes its spec day tone (§3.1), and the other accents the
+    // seed-derived tone, because vivid accents (amber, green) fail contrast
+    // against white.
+    final isIon = accent.toARGB32() == AccentColorOption.cyan.argb;
+    final primary = !isLight
+        ? accent
+        : isIon
+        ? AppColors.ionDay
+        : seeded.primary;
+    // Whichever of white and the dark ink reads better on the fill (day Ion
+    // takes the ink, as mockup `.seg .on` does).
+    final onPrimary = _contrast(Colors.white, primary) >= _contrast(AppColors.onAccentInk, primary)
         ? Colors.white
-        : Colors.black;
+        : AppColors.onAccentInk;
 
     return seeded.copyWith(
       primary: primary,
@@ -166,8 +183,14 @@ abstract final class AppTheme {
       surfaceContainerHighest: palette.containerHighest,
       outline: palette.outline,
       outlineVariant: palette.outlineVariant,
-      error: AppColors.danger,
+      error: isLight ? AppColors.dangerDay : AppColors.danger,
     );
+  }
+
+  static double _contrast(Color a, Color b) {
+    final la = a.computeLuminance();
+    final lb = b.computeLuminance();
+    return la > lb ? (la + 0.05) / (lb + 0.05) : (lb + 0.05) / (la + 0.05);
   }
 
   static ButtonStyle _buttonBase(TextTheme textTheme) => ButtonStyle(

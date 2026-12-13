@@ -8,7 +8,7 @@ import 'package:veltrix/features/navigation/domain/maps_app.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/settings_routes.dart';
 import 'package:veltrix/features/settings/presentation/widgets/panes/driving_pane.dart';
-import 'package:veltrix/shared/components/moving_lock.dart';
+import 'package:veltrix/features/settings/presentation/widgets/settings_rows.dart';
 import 'package:veltrix/shared/models/theme_options.dart';
 
 import '../../helpers/pump_app.dart';
@@ -80,6 +80,31 @@ void main() {
     expect(_animationsDisabled(tester), isTrue);
   });
 
+  testWidgets('car computer looks like its siblings: one line, reason under the segment', (
+    tester,
+  ) async {
+    await _pumpDriving(tester);
+    final car = find.text(SpeedSource.carComputer.label);
+    final gps = find.text(SpeedSource.gps.label);
+    Size optionOf(Finder label) =>
+        tester.getSize(find.ancestor(of: label, matching: find.byType(InkWell)).first);
+    expect(optionOf(car).height, optionOf(gps).height);
+    final reason = tester.getRect(find.text('Needs an OBD-II adapter'));
+    expect(reason.top, greaterThan(tester.getRect(car).bottom));
+  });
+
+  testWidgets('density Compact makes the app theme compact', (tester) async {
+    await _pumpDriving(tester);
+    VisualDensity density() => Theme.of(tester.element(find.byType(DrivingPane))).visualDensity;
+    expect(density(), VisualDensity.standard);
+
+    await _tapText(tester, DisplayDensity.compact.label);
+    expect(density(), VisualDensity.compact);
+
+    await _tapText(tester, DisplayDensity.comfort.label);
+    expect(density(), VisualDensity.standard);
+  });
+
   testWidgets('choices persist', (tester) async {
     final app = await _pumpDriving(tester);
 
@@ -106,24 +131,17 @@ void main() {
     ).called(1);
   });
 
-  testWidgets('controls are locked while moving', (tester) async {
+  testWidgets('controls stay usable while moving', (tester) async {
     final app = await _pumpDriving(tester);
     await startMoving(tester, app);
 
-    await tester.tap(find.text('mph · mi'), warnIfMissed: false);
-    await tester.tap(find.text(MotionLevel.off.label), warnIfMissed: false);
+    await tester.tap(find.text('mph · mi'));
     await tester.pumpAndSettle();
 
-    verifyNever(() => app.repository.saveGeneral(any()));
-    verifyNever(() => app.repository.saveUi(any()));
-    // Units, speedometer source, density and motion: each row is locked.
-    expect(
-      find.descendant(of: find.byType(DrivingPane), matching: find.byType(MovingLock)),
-      findsNWidgets(4),
-    );
+    verify(() => app.repository.saveGeneral(any())).called(1);
     expect(
       find.descendant(of: find.byType(DrivingPane), matching: find.byIcon(Icons.lock_rounded)),
-      findsNWidgets(4),
+      findsNothing,
     );
   });
 
@@ -139,6 +157,15 @@ void main() {
       await startMoving(tester, app);
       await _tapText(tester, 'Default maps app');
       expect(find.byType(SimpleDialog), findsOneWidget);
+    });
+
+    testWidgets('sits in the right column under Motion, as in mockup 18', (tester) async {
+      await _pumpDriving(tester);
+      final pane = tester.getRect(find.byType(DrivingPane));
+      final row = tester.getRect(find.widgetWithText(SettingsNavRow, 'Default maps app'));
+      final motion = tester.getRect(find.text('MOTION'));
+      expect(row.left, greaterThan(pane.center.dx));
+      expect(row.top, greaterThan(motion.bottom));
     });
 
     testWidgets('driving pane lists only installed maps apps', (tester) async {

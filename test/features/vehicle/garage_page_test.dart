@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -10,12 +11,14 @@ import 'package:veltrix/core/responsive/screen_info.dart';
 import 'package:veltrix/core/utils/result.dart';
 import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
+import 'package:veltrix/features/vehicle/data/datasources/vehicle_catalogue_parser.dart';
 import 'package:veltrix/features/vehicle/domain/entities/vehicle_catalogue.dart';
 import 'package:veltrix/features/vehicle/domain/entities/vehicle_profile.dart';
 import 'package:veltrix/features/vehicle/presentation/bloc/garage_cubit.dart';
 import 'package:veltrix/features/vehicle/presentation/layout/garage_layout.dart';
 import 'package:veltrix/features/vehicle/presentation/pages/garage_page.dart';
 import 'package:veltrix/features/vehicle/presentation/widgets/garage_sections.dart';
+import 'package:veltrix/features/vehicle/presentation/widgets/vehicle_artwork.dart';
 import 'package:veltrix/shared/models/theme_options.dart';
 
 import '../../helpers/pump_app.dart';
@@ -306,30 +309,21 @@ void main() {
     expect(find.text('Unsaved changes'), findsOneWidget);
   });
 
-  testWidgets('garage pickers are locked while moving', (tester) async {
+  testWidgets('garage pickers keep working while moving', (tester) async {
     setMediaScreen(tester, const Size(1280, 720));
     final app = TestApp(vehicleProfiles: FakeVehicleProfileRepository(_saved));
     await app.pump(tester, initialLocation: FeatureDestination.vehicle.path);
     final cubit = tester.element(find.byType(GarageView)).read<GarageCubit>();
     final initial = cubit.state.draft.paintId;
-    expect(find.bySemanticsLabel(RegExp('Locked while driving')), findsNothing);
 
-    // Parked: the same tap changes the paint, so the locked check below
-    // isn't vacuous.
+    await _startMoving(tester, app);
     await tester.ensureVisible(find.byType(GaragePaintMedallion).at(1));
     await tester.tap(find.byType(GaragePaintMedallion).at(1));
     await tester.pump();
-    final picked = cubit.state.draft.paintId;
-    expect(picked, isNot(initial));
-
-    await _startMoving(tester, app);
-    expect(find.bySemanticsLabel(RegExp('Locked while driving')), findsOneWidget);
-    await tester.tap(find.byType(GaragePaintMedallion).at(2), warnIfMissed: false);
-    await tester.pump();
-    expect(cubit.state.draft.paintId, picked);
+    expect(cubit.state.draft.paintId, isNot(initial));
   });
 
-  testWidgets('the model search closes when the car starts moving', (tester) async {
+  testWidgets('the model search stays open when the car starts moving', (tester) async {
     setMediaScreen(tester, const Size(1280, 720));
     final app = TestApp(vehicleProfiles: FakeVehicleProfileRepository(_saved));
     await app.pump(tester, initialLocation: FeatureDestination.vehicle.path);
@@ -339,7 +333,7 @@ void main() {
 
     await _startMoving(tester, app);
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(TextField), findsOneWidget);
   });
 
   testWidgets('leaving with unsaved changes asks first', (tester) async {
@@ -429,5 +423,60 @@ void main() {
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(find.text('Choose your vehicle'), findsWidgets);
+  });
+
+  group('model photos (garage-v3)', () {
+    /// Every car painter on the Garage stage and in the paint medallions.
+    List<VehicleArtworkPainter> carPainters(WidgetTester tester) => [
+      for (final scope in [find.byType(GarageStage), find.byType(GaragePaintMedallion)])
+        ...tester
+            .widgetList<CustomPaint>(find.descendant(of: scope, matching: find.byType(CustomPaint)))
+            .map((p) => p.painter)
+            .whereType<VehicleArtworkPainter>(),
+    ];
+
+    testWidgets(
+      'stage and medallions draw the recoloured photo once it loads',
+      (tester) async {
+        setMediaScreen(tester, const Size(1280, 720));
+        final image = bundledCatalogue().makes.first.models.first.image!;
+        final loaded = await tester.runAsync(() => CarImageData.load(image));
+        expect(loaded, isNotNull);
+        await TestApp(
+          vehicleProfiles: FakeVehicleProfileRepository(_firstPaint),
+        ).pump(tester, initialLocation: FeatureDestination.vehicle.path);
+        final painters = carPainters(tester);
+        // The stage plus the Aqua's 11 catalogue paints.
+        expect(painters.length, greaterThanOrEqualTo(12));
+        expect(painters.every((p) => p.images != null && !p.hideCar), isTrue);
+        expect(tester.takeException(), isNull);
+      },
+      // The supplied photos are local only (git-ignored, spec 6.6).
+      skip: !File('assets/cars/toyota_aqua_base.png').existsSync(),
+    );
+
+    testWidgets('a missing photo falls back to the illustration without errors', (tester) async {
+      setMediaScreen(tester, const Size(1280, 720));
+      final json = bundledCatalogueJson();
+      final aqua = ((json['makes']! as List).first as Map)['models'] as List;
+      (aqua.first as Map)['image'] = {
+        'base': 'assets/cars/missing_base.png',
+        'paint': 'assets/cars/missing_paint.png',
+      };
+      await TestApp(
+        vehicleCatalogue: FakeVehicleCatalogueRepository(
+          const VehicleCatalogueParser().parse(json),
+        ),
+        vehicleProfiles: FakeVehicleProfileRepository(_firstPaint),
+      ).pump(tester, initialLocation: FeatureDestination.vehicle.path);
+      // Let the asset loads fail for real.
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pump();
+      final painters = carPainters(tester);
+      expect(painters, isNotEmpty);
+      expect(painters.every((p) => p.images == null && !p.hideCar), isTrue);
+      expect(find.byIcon(Icons.broken_image), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

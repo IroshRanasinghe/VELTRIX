@@ -10,6 +10,8 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     required this.danger,
     required this.info,
     required this.accentGlow,
+    this.brandMark = const Color(0xFF00D1FF),
+    this.panelShadow = const Color(0x00000000),
   });
 
   final Color success;
@@ -20,6 +22,12 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
   /// Translucent accent for glows and selection halos.
   final Color accentGlow;
 
+  /// The VELTRIX mark's chevron (always bright Ion, as in the mockups).
+  final Color brandMark;
+
+  /// Shadow under raised panels; transparent where panels are flat (night).
+  final Color panelShadow;
+
   @override
   AppSemanticColors copyWith({
     Color? success,
@@ -27,12 +35,16 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     Color? danger,
     Color? info,
     Color? accentGlow,
+    Color? brandMark,
+    Color? panelShadow,
   }) => AppSemanticColors(
     success: success ?? this.success,
     warning: warning ?? this.warning,
     danger: danger ?? this.danger,
     info: info ?? this.info,
     accentGlow: accentGlow ?? this.accentGlow,
+    brandMark: brandMark ?? this.brandMark,
+    panelShadow: panelShadow ?? this.panelShadow,
   );
 
   @override
@@ -44,6 +56,8 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
       danger: Color.lerp(danger, other.danger, t)!,
       info: Color.lerp(info, other.info, t)!,
       accentGlow: Color.lerp(accentGlow, other.accentGlow, t)!,
+      brandMark: Color.lerp(brandMark, other.brandMark, t)!,
+      panelShadow: Color.lerp(panelShadow, other.panelShadow, t)!,
     );
   }
 }

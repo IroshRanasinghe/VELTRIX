@@ -85,6 +85,28 @@ void main() {
     }
   });
 
+  testWidgets('header and rail use the mockup type and Daylight selection', (tester) async {
+    setMediaScreen(tester, const Size(1280, 720));
+    await TestApp(
+      stored: const AppSettings(theme: ThemePreferences(dayNight: DayNightMode.alwaysDay)),
+    ).pump(tester, initialLocation: AppRoutes.settings);
+
+    expect(tester.widget<Text>(find.text('Settings')).style?.fontSize, 20);
+    // Rail labels are regular weight, the selected one too.
+    for (final group in SettingsGroup.values) {
+      final label = find.descendant(of: _groupTile(group), matching: find.text(group.label));
+      expect(tester.widget<Text>(label).style?.fontWeight, FontWeight.w400, reason: group.name);
+    }
+    // The selected row is Ion at 12% by day (mockup `--ion2`).
+    final scheme = Theme.of(tester.element(_groupTile(SettingsGroup.appearance))).colorScheme;
+    final material = tester.widget<Material>(
+      find
+          .descendant(of: _groupTile(SettingsGroup.appearance), matching: find.byType(Material))
+          .first,
+    );
+    expect(material.color, scheme.primary.withValues(alpha: 0.12));
+  });
+
   testWidgets('tapping Driving shows the driving pane and updates the URL to /settings/driving', (
     tester,
   ) async {
@@ -194,28 +216,20 @@ void main() {
         await app.pump(tester, initialLocation: SettingsGroup.appearance.path);
         await _startMoving(tester, app);
         expect(tester.takeException(), isNull);
-        expect(find.byType(MovingBanner), findsWidgets);
       });
     }
   });
 
-  testWidgets('moving shows the lock banner', (tester) async {
+  testWidgets('moving does not lock settings', (tester) async {
     setMediaScreen(tester, const Size(1280, 720));
     final app = TestApp();
     await app.pump(tester, initialLocation: AppRoutes.settings);
-    expect(find.text('Some settings are locked while you drive'), findsNothing);
-    expect(find.text('Moving'), findsNothing);
 
     await _startMoving(tester, app);
 
-    expect(find.text('Some settings are locked while you drive'), findsOneWidget);
-    expect(find.text('They unlock when the car stops. Viewing is still fine.'), findsOneWidget);
-    // 15 m/s, the live speed.
-    expect(find.text('54'), findsOneWidget);
-    expect(find.text('km/h'), findsOneWidget);
-    expect(find.text('Moving'), findsOneWidget);
-    // Appearance setup is locked while moving.
-    expect(find.bySemanticsLabel(RegExp('Locked while driving')), findsWidgets);
+    expect(find.text('Some settings are locked while you drive'), findsNothing);
+    expect(find.text('Moving'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('Locked while driving')), findsNothing);
   });
 }
 
