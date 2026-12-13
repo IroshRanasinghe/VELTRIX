@@ -7640,3 +7640,971 @@ _Agent ID: a25d3286be181f4df_
 > **Fix round:** All findings addressed, no new Critical/Important breakage.
 
 _Agent ID: aec84343a006bfdc2_
+
+## Session 65 — 2026-12-13 — Phase 2 MERGE-2: merge dev (phase 1 T8–T10) into phase-2
+
+**You (dispatching `flutter-feature-developer-agent`):**
+
+> MERGE-2: merge `dev` (now 965b46d: phase 1 Tasks 8 device/GPS status + Android channels, 9 LauncherStatusBar + fixed rail, 10 Home Hero matching mockups 02/05) into `phase-2` (HEAD 253112a, clean) in the worktree /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX-phase-2. Same rules as MERGE-1 (real merge commit; never touch the main checkout; never kill processes you didn't start; no subagents).
+> Dry-run conflicts: README.md, agent log, lib/app/app.dart, lib/app/bootstrap.dart, lib/core/di/injection.config.dart (regenerate, don't hand-merge), dashboard_cubit.dart, dashboard_state.dart, pubspec.yaml, test/helpers/pump_app.dart.
+> Critical to preserve from phase 2:
+> - DashboardCubit: Task 1's merge-on-save (every setter reloads the latest stored DashboardPreferences, changes only its field, saves via a queued write, adopts a stored homeStyle that differs) + `setHomeStyle` + `homeStyle` in state. Keep phase 1's new state/behaviour too. Both sides' cubit tests must pass.
+> - App-wide providers: PlacesCubit (T2), MapsLauncher DI (T3), plus phase 1's new DeviceStatusCubit etc. TestApp must provide all of them.
+> - pubspec: both sides' deps (flutter_map, latlong2, url_launcher + phase 1's).
+> Then `dart run build_runner build --delete-conflicting-outputs`, `flutter analyze` clean, `flutter test` all pass. Render 02-home-hero via /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/log/render.sh --plain-name 02-home (writes to phase-2 renders/) and confirm Hero still matches mockup-shots/02-home-hero.jpg (it's phase 1's work — only check the merge didn't break it).
+> Commit: `merge: phase 1 tasks 8–10 into phase 2` + Co-Authored-By trailer.
+> Report to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/merge-2-report.md (conflicts + resolutions, commands + output), short reply (Status, commits, tests, concerns, path) appended under `## Final reply`.
+
+**`flutter-feature-developer-agent`:**
+
+> ## Final reply
+>
+> Status: DONE
+> Commits: 6a6e799 merge: phase 1 tasks 8–10 into phase 2 (all fixes inside the merge)
+> Tests: flutter test → +1376 all passed; flutter analyze lib test → no issues
+> Concerns: Atlas test rig needed a MediaLibraryCubit (task 10's media empty state); dock removed per dev, homeStyle and merge-on-save kept; Hero's HomeMapCard is still mapless while phase 2's flutter_map MapCard could fill it (follow-up).
+> Report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/merge-2-report.md
+
+_Agent ID: a0f17dbc5e4a9ab16_
+
+## Session 66 — 2026-12-13 — Phase 2 Task 6b: wire Atlas and Cockpit into Home (implementer)
+
+**You (dispatching `flutter-ui-developer-agent`):**
+
+> You are implementing Task 6b: Atlas and Cockpit wired into Home — part of the VELTRIX phase 2 plan (Flutter automotive launcher).
+>
+> ## Task Description
+> Read your task brief first — it is your requirements, with the exact values to use verbatim:
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-6b-brief.md
+> Then read the binding global constraints: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/global-constraints.md
+>
+> ## Context
+> - Phase 2, Task 6b (second half of the brief's Task 6): wire the finished `AtlasContent` / `CockpitContent` (Task 6a, `widgets/atlas/atlas_content.dart`, `widgets/cockpit/cockpit_content.dart`) into Home by `DashboardPreferences.homeStyle`, now that phase 1 Tasks 9–10 (`LauncherStatusBar`, fixed rail, Hero matching mockups 02/05) have been merged into phase-2. Read `home_dashboard_page.dart` as it is NOW and the task-6a report (task-6a-report.md in this folder) first.
+> - Requirements (from the brief):
+>   - Choose the content by `homeStyle` inside the existing wide and short-landscape compositions (rail + status bar stay shared). Keep `HomeLayout` (size class) and `HomeStyle` (user choice) separate. Portrait layouts always show Hero even when Atlas/Cockpit is stored.
+>   - Home must react to a style change made in Settings (Task 1's DashboardCubit merges/adopts the stored style; make sure Home's cubit picks it up on return — test it).
+>   - Atlas short landscape: the speed moves to the status bar centre in place of the clock — add `LauncherStatusBar(centre: ...)` (an optional centre widget; default stays the clock). When it does, drop Atlas short's stopgap speed card if the space reads better without it (match mockup density).
+>   - Tests in `test/features/dashboard/home_dashboard_page_test.dart`: `atlas wide shows quick places, map and media`; `cockpit wide shows gauge, car and now-playing strip`; `atlas and cockpit fit every screen` (loop over `mediaScreens` × the two styles × the three theme modes, on the REAL Home page — this replaces 6a's estimated content sizes); `portrait shows hero even when atlas is stored`; `cockpit has no tile area`; `atlas short landscape shows speed in the status bar`; `changing the style in settings updates home`.
+> - Deferred items from 6a that now land here (phase 1 owns these widgets, which are now final):
+>   - `_StripEmpty` in cockpit_content.dart duplicates media_panel.dart's empty-state switch verbatim — extract a shared public resolver and use it from both.
+>   - Atlas's right column media panel vs mockup 03: eyebrow "INTERNET RADIO" (source label), a wide banner art (~296×150) instead of square art, left-aligned title, no time labels, rounded-square prev/next + Ion rounded-square play. If phase 1's `HomeMediaPanel` now matches mockup 02's look, add an Atlas variant (parameter) rather than changing Hero's.
+>   - "Where to?" bar mic (no voice input exists): keep the honest departure unless phase 1 added one.
+> - TARGET LOOK (owner wants EXACT): full-screen renders of Home in each style must match mockups 03 (Atlas, Daylight) and 04 (Cockpit, Midnight) at 1280×720, and the short-screen density of 25 at 1280×480. Render with the wrapper: append lines to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/log/render-extra.dart.txt is NOT enough to set a style — instead write your own temporary uncommitted render test named tool/render_screens/p2_home_styles_test.dart (git-excluded pattern) based on the tracked harness, pumping TestApp with homeStyle stored and the theme forced (Atlas → Always day, Cockpit → Always night), writing 03-home-atlas.png, 04-home-cockpit.png, 25-home-atlas-short.png, 25-home-cockpit-short.png, 02-home-hero.png (regression) to the phase-2 renders/ folder. Compare with the mockup shots and fix every difference you can; list the rest with causes.
+> - The real car photos are in the main checkout's assets/cars (git-ignored); copy them into the worktree's assets/cars/ if missing (never commit them).
+> - Never kill processes you didn't start. Commit: `feat(home): Atlas and Cockpit layouts` + Co-Authored-By trailer.
+> - ALSO (mockup 02, Hero): phase 1's Hero right column has a map card slot that draws no map (render renders/02-home-hero.png vs mockup-shots/02-home-hero.jpg: empty dark card with only the "Your area · tap for Maps" chip). Put phase 2's real `MapCard` (Task 4) in that slot, so Hero matches mockup 02 (dot at centre, chip bottom-left, OSM attribution). Keep Hero otherwise unchanged; re-render 02 and compare.
+> - Atlas media column vs mockup 03: phase 1's HomeMediaPanel now matches mockup 02's style (art left of title, rounded-square controls). Mockup 03's Atlas column uses a taller variant (eyebrow source label, wide banner art above the title, progress without times, rounded-square controls). Add that as a variant of HomeMediaPanel if needed, leaving Hero's untouched.
+> ## Before You Begin
+> If anything in the requirements is unclear, ask now.
+>
+> ## Your Job
+> 1. Implement exactly what the task specifies (TDD: run failing tests first, record RED output).
+> 2. Verify: `flutter analyze` → No issues found! Run the full `flutter test` once before committing.
+> 3. Commit with the message in the brief, ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+> 4. Self-review your diff (completeness, quality, YAGNI, test quality), fix issues, then report.
+>
+> Work from: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX-phase-2 (git worktree, branch phase-2; commit there). Do NOT touch /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX — another session is working there. Run flutter commands in the worktree. The .superpowers paths above live in the main checkout and are readable.
+>
+> ## You Do Not Dispatch Subagents
+> Do all the work yourself. Never spawn subagents or reviewers; review is scheduled by the controller after you report.
+>
+> ## Code Organization
+> Follow the plan's file structure; follow existing patterns; if a file grows beyond intent, report DONE_WITH_CONCERNS rather than restructuring. If over your head, report BLOCKED/NEEDS_CONTEXT with specifics.
+>
+> ## After Review Findings
+> If resumed with findings: fix, re-run covering tests, append a fix report (changes, command, output) to your report file, reply with the same short status contract.
+>
+> ## Report Format
+> Write your full report to: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-6b-report.md
+> (what you implemented, tests + results, TDD evidence RED/GREEN with commands and output, files changed, self-review findings, concerns, and any mockup gaps where the mockup was silent).
+> Then reply with ONLY (under 15 lines): Status (DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT), commits (short SHA + subject), one-line test summary, concerns, report path.
+> IMPORTANT (required, often missed): append that short reply, verbatim, to the end of your report file under a heading `## Final reply` (and do the same after any fix round).
+
+**`flutter-ui-developer-agent`:**
+
+> ## Final reply
+> Status: DONE_WITH_CONCERNS
+> Commit: ce24395 feat(home): Atlas and Cockpit layouts
+> Tests: home_dashboard_page_test 287 pass (170-case Atlas/Cockpit fit matrix on the real Home: 17 screens × 2 styles × 3 modes + 1.3× live/nothing); full suite 1557 pass; `flutter analyze lib test` clean
+> Concerns:
+> - Hero's map tap now hands off to the maps app (was the /navigation route).
+> - The Atlas banner media drops the volume button (mockup 03 shows 3 controls).
+> - The status bar stays phase 1's design in all styles (mockups 03/04 draw it differently).
+> - Renders have no media art or trip history (honest placeholders).
+> - Not checked with `flutter run -d macos`.
+> Report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-6b-report.md
+
+_Agent ID: a648d31338ec264bb_
+
+## Session 67 — 2026-12-13 — Phase 2 Task 6b: task review (spec + quality)
+
+**You (dispatching `general-purpose`):**
+
+> You are reviewing one task's implementation: first whether it matches its
+> requirements, then whether it is well-built. This is a task-scoped gate,
+> not a merge review — a broad whole-branch review happens separately after
+> all tasks are complete.
+>
+> ## What Was Requested
+>
+> Read the task brief: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-6b-brief.md
+>
+> Global constraints from the spec/design that bind this task:
+> Read: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/global-constraints.md (and the numbered mockup(s) named in the brief, in .superpowers/mockups/, when judging UI fidelity).
+>
+> ## What the Implementer Claims They Built
+>
+> Read the implementer's report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-6b-report.md
+>
+> ## Diff Under Review
+>
+> **Base:** 6a6e799
+> **Head:** ce24395
+> **Diff file:** /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/review-6a6e799..ce24395.diff
+>
+> Read the diff file once — it contains the commit list, a stat summary,
+> and the full diff with surrounding context, and it is your view of the
+> change. The diff's context lines ARE the changed files: do not Read a
+> changed file separately unless a hunk you must judge is cut off
+> mid-function — and say so in your report. Do not re-run git commands.
+> If the diff file is missing, fetch the diff yourself:
+> `git diff --stat 6a6e799..ce24395` and `git diff 6a6e799..ce24395`.
+> Do not crawl the broader codebase. Inspect code outside the diff only
+> to evaluate a concrete risk you can name — one focused check per named
+> risk, and name both the risk and what you checked in your report.
+> Cross-cutting changes are legitimate named risks: if the diff changes
+> lock ordering, a function or API contract, or shared mutable state,
+> checking the call sites is the right method.
+>
+> Your review is read-only on this checkout. Do not mutate the working
+> tree, the index, HEAD, or branch state in any way.
+>
+> ## You Do Not Dispatch Subagents
+>
+> Do all of this review yourself. Never spawn a subagent to review part
+> of the diff, and never spawn another reviewer for a second opinion.
+> This process already provides every review seat the work gets; a
+> reviewer you spawn duplicates one of them at full cost, and its
+> verdict counts for nothing. If the diff feels too large for one
+> pass, review it in passes yourself and say so in your report.
+>
+> ## Do Not Trust the Report
+>
+> Treat the implementer's report as unverified claims about the code. It
+> may be incomplete, inaccurate, or optimistic. Verify the claims against
+> the diff. Design rationales in the report are claims too: "left it per
+> YAGNI," "kept it simple deliberately," or any other justification is the
+> implementer grading their own work. Judge the code on its merits — a
+> stated rationale never downgrades a finding's severity.
+>
+> ## Tests
+>
+> The implementer already ran the tests and reported results with TDD
+> evidence for exactly this code. Do not re-run the suite to confirm their
+> report. Run a test only when reading the code raises a specific doubt
+> that no existing run answers — and then a focused test, never a
+> package-wide suite, race detector run, or repeated/high-count loop. If
+> heavy validation seems warranted, recommend it in your report instead of
+> running it. If you cannot run commands in this environment, name the
+> test you would run.
+>
+> Warnings or other noise in the implementer's reported test output are
+> findings — test output should be pristine.
+>
+> Evidence you cannot see is not evidence that doesn't exist. If the
+> report or its test evidence looks truncated, or you cannot locate the
+> results it claims, re-read the file at its stated path — and if it is
+> genuinely missing or garbled, report that as a gap for the controller.
+> Re-running the suite to regenerate what you failed to read is not
+> verification; illegibility of the evidence is not invalidation of it.
+>
+> ## Part 1: Spec Compliance
+>
+> Compare the diff against What Was Requested:
+>
+> - **Missing:** requirements they skipped, missed, or claimed without
+>   implementing
+> - **Extra:** features that weren't requested, over-engineering, unneeded
+>   "nice to haves"
+> - **Misunderstood:** right feature built the wrong way, wrong problem
+>   solved
+>
+> If the brief lists several files each with its own change (a batched
+> dispatch), check the diff against that list file by file: every listed
+> file must have its corresponding hunk. A listed file the diff never
+> touches is a Missing finding, no matter how clean the rest of the
+> batch looks.
+>
+> If a requirement cannot be verified from this diff alone (it lives in
+> unchanged code or spans tasks), report it as a ⚠️ item instead of
+> broadening your search.
+>
+> ## Part 2: Code Quality
+>
+> **Code quality:**
+> - Clean separation of concerns?
+> - Proper error handling?
+> - DRY without premature abstraction?
+> - Edge cases handled?
+>
+> **Tests:**
+> - Do the new and changed tests verify real behavior, not mocks?
+> - Are the task's edge cases covered?
+>
+> **Structure:**
+> - Does each file have one clear responsibility with a well-defined interface?
+> - Are units decomposed so they can be understood and tested independently?
+> - Is the implementation following the file structure from the plan?
+> - Did this change create new files that are already large, or
+>   significantly grow existing files? (Don't flag pre-existing file
+>   sizes — focus on what this change contributed.)
+>
+> Your report should point at evidence: file:line references for every
+> finding and for any check you would otherwise answer with a bare
+> "yes." A tight report that cites lines gives the controller everything
+> it needs.
+>
+> Your final message is the report itself: begin directly with the
+> spec-compliance verdict. Every line is a verdict, a finding with
+> file:line, or a check you ran — no preamble, no process narration,
+> no closing summary.
+>
+> ## Calibration
+>
+> Categorize issues by actual severity. Not everything is Critical.
+> Important means this task cannot be trusted until it is fixed: incorrect
+> or fragile behavior, a missed requirement, or maintainability damage you
+> would block a merge over — verbatim duplication of a logic block,
+> swallowed errors, tests that assert nothing. "Coverage could be broader"
+> and polish suggestions are Minor.
+> If the plan or brief explicitly mandates something this rubric calls a
+> defect (a test that asserts nothing, verbatim duplication of a logic
+> block), that IS a finding — report it as Important, labeled
+> plan-mandated. The plan's authorship does not grade its own work; the
+> human decides.
+> Acknowledge what was done well before listing issues — accurate praise
+> helps the implementer trust the rest of the feedback.
+>
+> ## Output Format
+>
+> ### Spec Compliance
+>
+> - ✅ Spec compliant | ❌ Issues found: [what's missing/extra/misunderstood,
+>   with file:line references]
+> - ⚠️ Cannot verify from diff: [requirements you could not verify from the
+>   diff alone, and what the controller should check — report alongside the
+>   ✅/❌ verdict for everything you could verify]
+>
+> ### Strengths
+> [What's well done? Be specific.]
+>
+> ### Issues
+>
+> #### Critical (Must Fix)
+> #### Important (Should Fix)
+> #### Minor (Nice to Have)
+>
+> For each issue: file:line, what's wrong, why it matters, how to fix
+> (if not obvious).
+>
+> ### Assessment
+>
+> **Task quality:** [Approved | Needs fixes]
+>
+> **Reasoning:** [1-2 sentence technical assessment]
+>
+> ## Report file
+> Also write your complete final report, verbatim, to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-6b-review.md before replying with it.
+>
+> ## Visual check (owner wants EXACT)
+> Compare full-screen renders in /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/renders/ — 03-home-atlas.png vs mockup-shots/03-home-atlas.jpg, 04-home-cockpit.png vs 04-home-cockpit.jpg, 02-home-hero.png vs 02-home-hero.jpg (regression + new map in the Hero slot), 25-home-atlas-short.png / 25-home-cockpit-short.png vs 25-home-short.jpg (density). Map tiles are a drawn test tile; media art is an honest placeholder. List every visible difference with its cause; findings only for this task's changes.
+> Code lives in the worktree /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX-phase-2.
+>
+> ## Controller rulings that amend the brief (binding requirements)
+> - Phase 2, Task 6b (second half of the brief's Task 6): wire the finished `AtlasContent` / `CockpitContent` (Task 6a, `widgets/atlas/atlas_content.dart`, `widgets/cockpit/cockpit_content.dart`) into Home by `DashboardPreferences.homeStyle`, now that phase 1 Tasks 9–10 (`LauncherStatusBar`, fixed rail, Hero matching mockups 02/05) have been merged into phase-2. Read `home_dashboard_page.dart` as it is NOW and the task-6a report (task-6a-report.md in this folder) first.
+> - Requirements (from the brief):
+>   - Choose the content by `homeStyle` inside the existing wide and short-landscape compositions (rail + status bar stay shared). Keep `HomeLayout` (size class) and `HomeStyle` (user choice) separate. Portrait layouts always show Hero even when Atlas/Cockpit is stored.
+>   - Home must react to a style change made in Settings (Task 1's DashboardCubit merges/adopts the stored style; make sure Home's cubit picks it up on return — test it).
+>   - Atlas short landscape: the speed moves to the status bar centre in place of the clock — add `LauncherStatusBar(centre: ...)` (an optional centre widget; default stays the clock). When it does, drop Atlas short's stopgap speed card if the space reads better without it (match mockup density).
+>   - Tests in `test/features/dashboard/home_dashboard_page_test.dart`: `atlas wide shows quick places, map and media`; `cockpit wide shows gauge, car and now-playing strip`; `atlas and cockpit fit every screen` (loop over `mediaScreens` × the two styles × the three theme modes, on the REAL Home page — this replaces 6a's estimated content sizes); `portrait shows hero even when atlas is stored`; `cockpit has no tile area`; `atlas short landscape shows speed in the status bar`; `changing the style in settings updates home`.
+> - Deferred items from 6a that now land here (phase 1 owns these widgets, which are now final):
+>   - `_StripEmpty` in cockpit_content.dart duplicates media_panel.dart's empty-state switch verbatim — extract a shared public resolver and use it from both.
+>   - Atlas's right column media panel vs mockup 03: eyebrow "INTERNET RADIO" (source label), a wide banner art (~296×150) instead of square art, left-aligned title, no time labels, rounded-square prev/next + Ion rounded-square play. If phase 1's `HomeMediaPanel` now matches mockup 02's look, add an Atlas variant (parameter) rather than changing Hero's.
+>   - "Where to?" bar mic (no voice input exists): keep the honest departure unless phase 1 added one.
+> - TARGET LOOK (owner wants EXACT): full-screen renders of Home in each style must match mockups 03 (Atlas, Daylight) and 04 (Cockpit, Midnight) at 1280×720, and the short-screen density of 25 at 1280×480. Render with the wrapper: append lines to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/log/render-extra.dart.txt is NOT enough to set a style — instead write your own temporary uncommitted render test named tool/render_screens/p2_home_styles_test.dart (git-excluded pattern) based on the tracked harness, pumping TestApp with homeStyle stored and the theme forced (Atlas → Always day, Cockpit → Always night), writing 03-home-atlas.png, 04-home-cockpit.png, 25-home-atlas-short.png, 25-home-cockpit-short.png, 02-home-hero.png (regression) to the phase-2 renders/ folder. Compare with the mockup shots and fix every difference you can; list the rest with causes.
+> - The real car photos are in the main checkout's assets/cars (git-ignored); copy them into the worktree's assets/cars/ if missing (never commit them).
+> - Never kill processes you didn't start. Commit: `feat(home): Atlas and Cockpit layouts` + Co-Authored-By trailer.
+> - ALSO (mockup 02, Hero): phase 1's Hero right column has a map card slot that draws no map (render renders/02-home-hero.png vs mockup-shots/02-home-hero.jpg: empty dark card with only the "Your area · tap for Maps" chip). Put phase 2's real `MapCard` (Task 4) in that slot, so Hero matches mockup 02 (dot at centre, chip bottom-left, OSM attribution). Keep Hero otherwise unchanged; re-render 02 and compare.
+> - Atlas media column vs mockup 03: phase 1's HomeMediaPanel now matches mockup 02's style (art left of title, rounded-square controls). Mockup 03's Atlas column uses a taller variant (eyebrow source label, wide banner art above the title, progress without times, rounded-square controls). Add that as a variant of HomeMediaPanel if needed, leaving Hero's untouched.
+
+**`general-purpose`:**
+
+> ### Spec Compliance
+>
+> - ✅ Spec compliant. Every brief requirement and controller ruling has a matching hunk:
+>   - Style is chosen inside the shared landscape shell; rail and status bar are shared; `HomeLayout` and `HomeStyle` stay separate (home_dashboard_page.dart:335-371). Portrait never reads the style (portrait test at home_dashboard_page_test.dart:1959-1969).
+>   - Home adopts a style changed in Settings: `DashboardCubit.reloadPreferences` (dashboard_cubit.dart:99-117) is triggered by a routerDelegate listener (home_dashboard_page.dart:258-279), with a page test (test:2017-2032) and two cubit tests (dashboard_cubit_test.dart:1673-1695). The `DashboardState.copyWith` bug that dropped `showSeconds`/`units` is fixed (dashboard_state.dart:144-155).
+>   - `LauncherStatusBar(centre:)` is optional and defaults to the clock (launcher_status_bar.dart:1618-1647). `StatusBarSpeed` is used only for Atlas short (home_dashboard_page.dart:343, 399-404). The stopgap speed card is removed (atlas_content.dart:644-664).
+>   - All 7 required tests are present under the brief's names (test:1886-2080). The fit matrix runs on the real Home page: `mediaScreens` × 2 styles × 3 modes, plus 1.3× text with live data and with nothing available.
+>   - `_StripEmpty`'s duplicated switch is extracted into a public `MediaEmptyMessage.of`, used by Cockpit's strip and Home's `_EmptyState` (media_panel.dart:1454-1515; cockpit_content.dart:1167-1171).
+>   - Atlas media uses a new `banner: true` variant: source eyebrow, wide art, left-aligned title, progress without times, prev/play/next (media_panel.dart:1198-1210, 1280-1285, 1307-1389). Hero's default panel is untouched.
+>   - The "Where to?" mic is wired to the voice assistant, because phase 1's `DestinationBar.onVoice` exists (atlas_content.dart:584-588, 634-638, 700).
+>   - Hero's map slot is now the real `MapCard` (home_dashboard_page.dart:500-505), and `HomeMapCard` is deleted.
+>   - Commit message: `feat(home): Atlas and Cockpit layouts`.
+> - ⚠️ Cannot verify from the diff alone:
+>   - Settings › Appearance must use its own `DashboardCubit` instance that saves through the same repository. The page test at test:2017 exercises this end to end, so it is covered indirectly.
+>   - The route-change reload relies on `ModalRoute.isCurrentOf(context)` turning false while a pushed route covers Home. Checked: `_open` is `context.push` (home_dashboard_page.dart:171). If Settings is ever moved onto a different navigator (for example a ShellRoute where Home's own navigator stays current), the reload would silently stop firing. The current router passes the test.
+>   - Hero's night map colour (see Minor 3) comes from Task 4's tile filter, which is outside this diff.
+>
+> ### Strengths
+> - The hard-to-see bug in `DashboardState.copyWith` (`showSeconds: showSeconds, units: units` ignored the arguments) is fixed in the same change that needs it (dashboard_state.dart:152-155).
+> - `reloadPreferences` awaits queued writes, guards `loaded` and `isClosed` before and after the async load, and deliberately leaves `placements` alone. The test proves the layout survives the reload (dashboard_cubit_test.dart:1686).
+> - The router listener is detached in `dispose` and re-attached if the router instance changes (home_dashboard_page.dart:259-266, 283). The guard check (disabling the call makes the test fail) is real RED evidence.
+> - Rebuilds stay narrow: the shell selects only `homeStyle` (:336), `StatusBarSpeed` selects only the speed (status_bar_speed.dart:934-936), and `_StyledLayout` selects only `units`.
+> - `StatusBarSpeed` is honest: a muted `—` without a fix (it requires `isAvailable && fix != null`), a 56 dp minimum target, and a semantics label. The test asserts the dash, the number, that no clock is shown, the target size and the driving-mode tap (test:1971-1995).
+> - The `MediaEmptyMessage` extraction removes the verbatim duplication cleanly. `_openPlayer` moved to a top-level function, and nothing else changed.
+> - The `MapCard` provider ownership is now correct: `_ownsProvider` (map_card.dart:754-786) means a registered provider is never disposed by the card. `PendingTileProvider` keeps every page test off the network.
+> - The Hero map test now checks the hand-off through `FakeMapsLauncher.calls` instead of the old route (test:1855-1857), and the denied-location test is scoped properly instead of being loosened (test:1781-1792).
+>
+> ### Issues
+>
+> #### Critical (Must Fix)
+> None.
+>
+> #### Important (Should Fix)
+> None.
+>
+> #### Minor (Nice to Have)
+> 1. **README.md:56 is now false.** It still says "Map: VELTRIX has no map renderer yet, so the card never draws streets. With a fix it says … without one, 'No location yet · The map appears once GPS has a fix'". The Hero map is now the real `MapCard` with tiles, and its no-fix text is "No location yet / Searching for GPS…" (test:1833-1834). The diff edited README line 43 for this very change but left the honest-states bullet behind. Fix: describe MapCard's real states (tiles + dot + chip + OSM credit; "No location yet"; "Map needs internet").
+> 2. **Atlas wide column widths are off mockup 03 by 8–16 dp.** Render vs mockup:
+>    - left card 101–420 vs 100–428;
+>    - map 435–928 vs 444–920;
+>    - right column 944–1263 vs 936–1264.
+>
+>    As a knock-on, the banner art is about 287×143 instead of about 296×150, because of `min(150, maxWidth/2)` (media_panel.dart:1338-1341). The cause is the `_sideShare`/clamp formula in atlas_content.dart:576-577 (6a's code, but the owner asked for exact). Fix: target left about 328 and right about 328 at 1280×720 (or 1180 content width), or derive both from the mockup ratios.
+> 3. **The Hero map at night reads slate-blue, not mockup 02's deep navy** (renders/02-home-hero.png vs mockup-shots/02-home-hero.jpg). It is the most visible remaining difference on 02. The cause is `MapCard`'s night tile filter (Task 4) applied to a light tile. Real OSM tiles are also light, so on a device it will most likely look the same, not just in the render. This is not this diff's code, but this task made it visible on Hero. Recommend a Task 4 follow-up to darken the night filter.
+> 4. **Atlas short quick-place tiles stretch to about 165 dp tall each** at 1280×480 (renders/25-home-atlas-short.png), with a lot of empty space inside each tile (quick_places.dart:846-890, `fill: true`). There is no Atlas-short mockup (25 shows Hero short only), so this is judgement. Capping the stretch (for example at about 1.5× `_tileHeight`, then centring the grid) would read denser and closer to mockup 25's tight look.
+> 5. **The Hero map passes a no-op `MapCard(onOpenMaps: () {})`** (home_dashboard_page.dart:505). It works, because MapCard does the hand-off itself, but it reads as an unfinished callback. Either make `onOpenMaps` optional on `MapCard`, or add a comment that the hand-off is internal (the comment above it is close).
+> 6. **MapCard has a test seam in production code:** `getIt.isRegistered<TileProvider>()` (map_card.dart:771-772). It is harmless in production, where nothing is registered, but it is a test or render seam living in a widget. The report owns up to it. Acceptable. Optionally register the network provider in DI so the widget always resolves from getIt.
+> 7. **The banner header keeps the source-only eyebrow on fallback.** When `_BannerNowPlaying` falls back to `_NowPlaying` (media_panel.dart:1342-1344), the header still uses `sourceLabel: true` (:1234), so a short Atlas wide panel shows "SPOTIFY" instead of "NOW PLAYING · Spotify". It is cosmetic and only on short-and-wide screens.
+> 8. **test/helpers/map_fakes.dart:2094-2096 has a stray blank line** between `dart:async` and `dart:typed_data` in the same import group. Run `dart format` or fix the import grouping.
+> 9. **No tests cover `StatusBarSpeed`'s imperial unit or `QuickPlaces(fill:)` when it falls back to natural height on very short columns.** The fit matrix guards the second against overflow only. This is coverage breadth only.
+>
+> ### Visual check (renders vs mockup shots)
+> - **03 Atlas (Daylight):**
+>   - These match: the three-column structure, "Where to?" with the Ion mic, the 2×2 places, the speed card at the foot, the centred map dot, the car card with Open in Maps, the "INTERNET RADIO" eyebrow, the wide banner, the left-aligned title, the bar without times, the 3 rounded-square controls with the Ion Play, and the weather strip.
+>   - Differences:
+>     - Column widths and banner size (Minor 2).
+>     - Status bar (phase 1 design: a title/date stack and a clock without AM/PM, where the mockup has a spaced "TOYOTA AQUA" with the clock and date inline; plus an extra volume pill). This is phase-1-owned, not this task.
+>     - The map chip and OSM credit are present where mockup 03 has none. The credit is required by the global constraints.
+>     - The stand-in tile has visible seams (render only).
+>     - "Rain" vs "Showers" (weather label mapping).
+>     - Trip "0.0 km · —" vs "0.7 km · 9 min" (honest data).
+>     - Note-glyph art vs gradient (honest placeholder).
+> - **04 Cockpit (Midnight):** very close.
+>   - These match: the gauge arc, ticks and the 68, the blue Aqua on the ring, TRIP/DRIVING/WEATHER, and the strip layout.
+>   - Differences:
+>     - The strip subtitle is "98.2 FM · Sinhala · Internet radio" vs "98.2 FM · Internet radio" (artist plus app in the test data).
+>     - The transport sits about 20 dp left of the mockup's, and the volume slider is shorter (about 780–1160 vs 765–1213), which is 6a strip geometry.
+>     - DRIVING `—`, trip 0.0 km (honest).
+>     - Status bar: car name/date vs "Good afternoon", and more pills (phase 1).
+>     - Rail has Radio (phase 1, same as the other mockups).
+> - **02 Hero (regression + map):** only the map slot changed.
+>   - The dot is at the exact centre of the card, the chip is bottom-left and the OSM credit bottom-right, as in the mockup.
+>   - Difference: the tile colour is slate vs navy (Minor 3).
+>   - Everything else is unchanged from the phase 1 render. Media and data differences come from the test session (Spotify playing).
+> - **25 short (1280×480):**
+>   - Both styles fill the screen with no empty bands, which matches the density of mockup 25.
+>   - Atlas: "68 km/h" is centred in the status bar; map │ places │ media.
+>   - Cockpit: gauge │ car over the strip, and the clock stays.
+>   - The places tiles are over-stretched (Minor 4).
+>   - The status bar is phase 1's short design, not mockup 25's ("Good evening · Sat 12 Dec" with the clock on the right). This is phase-1-owned.
+>
+> ### Checks run
+> - **Named risk: `_open` uses push, so Home stays mounted and the route listener can see it become current again.** Checked home_dashboard_page.dart:171 (`context.push`).
+> - **Named risk: no references to the deleted `HomeMapCard` remain.** Grepped lib/, test/ and README.md in the worktree: none.
+> - **Named risk: the README still describes the old map.** Grepped README for "no map renderer": still at line 143 of the worktree file (diff line 56). This is Minor 1.
+> - I re-ran no tests. The reported evidence (287 + 20 + 1557 passes, analyze clean for lib and test) is complete and legible in task-6b-report.md.
+>
+> ### Assessment
+>
+> **Task quality:** Approved
+>
+> **Reasoning:** Every requirement is implemented with tests on the real Home page and good TDD evidence. The cubit reload and the route listener are guarded correctly, and the 6a duplication and the `copyWith` bug are both fixed. What remains is visual polish against the exact-match standard (column widths, the night map tint, stretched short tiles) and one stale README line, none of which makes the task untrustworthy.
+
+_Agent ID: a5f92999321b13fe2_
+
+## Session 68 — 2026-12-13 — Phase 2 Task 7 — verification, mockup polish and README
+
+**You (dispatching `flutter-ui-developer-agent`):**
+
+> You are implementing Task 7: Verification, mockup polish and README — part of the VELTRIX phase 2 plan (Flutter automotive launcher).
+>
+> ## Task Description
+> Read your task brief first — it is your requirements, with the exact values to use verbatim:
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-7-brief.md
+> Then read the binding global constraints: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/global-constraints.md
+>
+> ## Context
+> - Phase 2, Task 7 of 7 (last): verification, mockup polish and README. All of Tasks 1–6b are done and reviewed in the worktree (HEAD ce24395); phase 1 Tasks 2b–10 are merged in. Read the task reports in this folder (task-1..6b-report.md) for what exists.
+> - Step 2 ("compare with the mockups, fix every difference or list it"): the owner wants the UI EXACTLY like the gallery. Fix these known differences first (from the 6b review, task-6b-review.md "Minor" + visual check):
+>   1. Atlas wide column widths: target left ≈328, map ≈476, right ≈328 dp at 1280×720 (mockup 03: left card x≈100–428, map 444–920, right 936–1264); banner art ≈296×150.
+>   2. MapCard night filter: the night map should read deep navy like mockups 02/04 (not slate-blue). Tune the ColorFilter matrix in map_card.dart for a light OSM tile so roads read as mid-blue lines on near-midnight ground (compare 02-home-hero.jpg's map). Re-render Hero night and Atlas short night.
+>   3. Atlas short quick-place tiles over-stretch (~165 dp each at 1280×480): cap the stretch (~1.5× tile height) and centre the grid.
+>   4. MapCard `onOpenMaps` no-op in Hero: make the callback optional.
+>   5. Banner fallback eyebrow: when the banner falls back to the compact now-playing, use "NOW PLAYING · <source>".
+>   6. README map line (README.md ~"no map renderer yet") is stale — describe MapCard's real states.
+>   7. test/helpers/map_fakes.dart stray blank line in imports (dart format).
+>   8. Tests: StatusBarSpeed in imperial; QuickPlaces(fill:) natural-height fallback on a very short column.
+>   Then re-render every phase 2 screen and compare once more; fix what's left that is phase 2's; list the rest (with cause and owner: phase 1 / honest data / later phase) in the README's known-gaps list.
+>   Renders: tracked harness via /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/log/render.sh (writes to phase-2 renders/); for style-specific renders use a temporary uncommitted tool/render_screens/p2_*_test.dart (git-excluded) like 6b did. Plan step 2's "macOS at 1280×720 and 800×480": also try `flutter run -d macos` briefly if a screenshot is feasible; otherwise renders at 1280×720 and 800×480 count — say which.
+> - Step 3 (Android): an emulator `emulator-5554` is running (it may be used by the phase 1 session too — installing our debug build replaces theirs temporarily; that's acceptable, but don't wipe data or close the emulator). Check what you can: Fuel/Parking open a maps app with the search filled in (or the web fallback if no maps app is installed — say which), Home navigates to the saved address, airplane mode (`adb shell cmd connectivity airplane-mode enable`, then disable after) on a fresh install shows "Map needs internet". Waze uninstall fallback: only if Waze is installed; otherwise state it's covered by unit tests. Capture `adb exec-out screencap -p` PNGs into the phase-2 renders/ folder as evidence.
+> - Step 4 README: layouts (Hero/Atlas/Cockpit, phones always Hero), MAP_TILE_URL configuration + the owner open item (OSM tiles dev-only), hand-off rules (only on tap, fallback order, desktop web), the places privacy line, the testing table (new test files + the render commands), known gaps.
+> - Steps 1 and 5 as the brief says (build_runner, analyze, test). Commit polish as `fix(home): match mockups 02–04 and 25 more closely` and docs as the brief's message; both with Co-Authored-By trailer.
+> - Never kill processes you didn't start.
+> ## Before You Begin
+> If anything in the requirements is unclear, ask now.
+>
+> ## Your Job
+> 1. Implement exactly what the task specifies (TDD: run failing tests first, record RED output).
+> 2. Verify: `flutter analyze` → No issues found! Run the full `flutter test` once before committing.
+> 3. Commit with the message in the brief, ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+> 4. Self-review your diff (completeness, quality, YAGNI, test quality), fix issues, then report.
+>
+> Work from: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX-phase-2 (git worktree, branch phase-2; commit there). Do NOT touch /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX — another session is working there. Run flutter commands in the worktree. The .superpowers paths above live in the main checkout and are readable.
+>
+> ## You Do Not Dispatch Subagents
+> Do all the work yourself. Never spawn subagents or reviewers; review is scheduled by the controller after you report.
+>
+> ## Code Organization
+> Follow the plan's file structure; follow existing patterns; if a file grows beyond intent, report DONE_WITH_CONCERNS rather than restructuring. If over your head, report BLOCKED/NEEDS_CONTEXT with specifics.
+>
+> ## After Review Findings
+> If resumed with findings: fix, re-run covering tests, append a fix report (changes, command, output) to your report file, reply with the same short status contract.
+>
+> ## Report Format
+> Write your full report to: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-7-report.md
+> (what you implemented, tests + results, TDD evidence RED/GREEN with commands and output, files changed, self-review findings, concerns, and any mockup gaps where the mockup was silent).
+> Then reply with ONLY (under 15 lines): Status (DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT), commits (short SHA + subject), one-line test summary, concerns, report path.
+> IMPORTANT (required, often missed): append that short reply, verbatim, to the end of your report file under a heading `## Final reply` (and do the same after any fix round).
+
+**`flutter-ui-developer-agent`:**
+
+> Status: DONE_WITH_CONCERNS
+> Commits: fdf466f fix(home): match mockups 02–04 and 25 more closely; 7d4a0e3 docs: phase 2 layouts, maps hand-off and tile configuration
+> Tests: full suite 1573 pass (was 1557); `flutter analyze lib test` clean; build_runner up to date
+> Concerns:
+> - Android exposed a Task 4 crash: the const User-Agent map made flutter_map's putIfAbsent throw. Now fixed and tested.
+> - Map tiles are now restyled by day too (mockup 03); night is deep navy (mockup 02). Labels and POIs are dropped.
+> - Hero Home/Work chips now read Places: a hand-off, or Settings › Places when not set. Before, they always said "Not set".
+> - Waze is not installed on the emulator, so the uninstall fallback is covered by unit tests only. Not checked with `flutter run -d macos`; renders at 1280×720 and 800×480 instead.
+> Report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-7-report.md
+
+_Agent ID: a58bb43c700fa746c_
+
+## Session 69 — 2026-12-13 — Phase 2 Task 7 — task review
+
+**You (dispatching `flutter-code-review-agent`):**
+
+> You are reviewing one task's implementation: first whether it matches its
+> requirements, then whether it is well-built. This is a task-scoped gate,
+> not a merge review — a broad whole-branch review happens separately after
+> all tasks are complete.
+>
+> ## What Was Requested
+>
+> Read the task brief: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-7-brief.md
+>
+> Global constraints from the spec/design that bind this task:
+> Read: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/global-constraints.md (and the numbered mockup(s) named in the brief, in .superpowers/mockups/, when judging UI fidelity).
+>
+> ## What the Implementer Claims They Built
+>
+> Read the implementer's report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-7-report.md
+>
+> ## Diff Under Review
+>
+> **Base:** ce24395
+> **Head:** 7d4a0e3
+> **Diff file:** /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/review-ce24395..7d4a0e3.diff
+>
+> Read the diff file once — it contains the commit list, a stat summary,
+> and the full diff with surrounding context, and it is your view of the
+> change. The diff's context lines ARE the changed files: do not Read a
+> changed file separately unless a hunk you must judge is cut off
+> mid-function — and say so in your report. Do not re-run git commands.
+> If the diff file is missing, fetch the diff yourself:
+> `git diff --stat ce24395..7d4a0e3` and `git diff ce24395..7d4a0e3`.
+> Do not crawl the broader codebase. Inspect code outside the diff only
+> to evaluate a concrete risk you can name — one focused check per named
+> risk, and name both the risk and what you checked in your report.
+> Cross-cutting changes are legitimate named risks: if the diff changes
+> lock ordering, a function or API contract, or shared mutable state,
+> checking the call sites is the right method.
+>
+> Your review is read-only on this checkout. Do not mutate the working
+> tree, the index, HEAD, or branch state in any way.
+>
+> ## You Do Not Dispatch Subagents
+>
+> Do all of this review yourself. Never spawn a subagent to review part
+> of the diff, and never spawn another reviewer for a second opinion.
+> This process already provides every review seat the work gets; a
+> reviewer you spawn duplicates one of them at full cost, and its
+> verdict counts for nothing. If the diff feels too large for one
+> pass, review it in passes yourself and say so in your report.
+>
+> ## Do Not Trust the Report
+>
+> Treat the implementer's report as unverified claims about the code. It
+> may be incomplete, inaccurate, or optimistic. Verify the claims against
+> the diff. Design rationales in the report are claims too: "left it per
+> YAGNI," "kept it simple deliberately," or any other justification is the
+> implementer grading their own work. Judge the code on its merits — a
+> stated rationale never downgrades a finding's severity.
+>
+> ## Tests
+>
+> The implementer already ran the tests and reported results with TDD
+> evidence for exactly this code. Do not re-run the suite to confirm their
+> report. Run a test only when reading the code raises a specific doubt
+> that no existing run answers — and then a focused test, never a
+> package-wide suite, race detector run, or repeated/high-count loop. If
+> heavy validation seems warranted, recommend it in your report instead of
+> running it. If you cannot run commands in this environment, name the
+> test you would run.
+>
+> Warnings or other noise in the implementer's reported test output are
+> findings — test output should be pristine.
+>
+> Evidence you cannot see is not evidence that doesn't exist. If the
+> report or its test evidence looks truncated, or you cannot locate the
+> results it claims, re-read the file at its stated path — and if it is
+> genuinely missing or garbled, report that as a gap for the controller.
+> Re-running the suite to regenerate what you failed to read is not
+> verification; illegibility of the evidence is not invalidation of it.
+>
+> ## Part 1: Spec Compliance
+>
+> Compare the diff against What Was Requested:
+>
+> - **Missing:** requirements they skipped, missed, or claimed without
+>   implementing
+> - **Extra:** features that weren't requested, over-engineering, unneeded
+>   "nice to haves"
+> - **Misunderstood:** right feature built the wrong way, wrong problem
+>   solved
+>
+> If the brief lists several files each with its own change (a batched
+> dispatch), check the diff against that list file by file: every listed
+> file must have its corresponding hunk. A listed file the diff never
+> touches is a Missing finding, no matter how clean the rest of the
+> batch looks.
+>
+> If a requirement cannot be verified from this diff alone (it lives in
+> unchanged code or spans tasks), report it as a ⚠️ item instead of
+> broadening your search.
+>
+> ## Part 2: Code Quality
+>
+> **Code quality:**
+> - Clean separation of concerns?
+> - Proper error handling?
+> - DRY without premature abstraction?
+> - Edge cases handled?
+>
+> **Tests:**
+> - Do the new and changed tests verify real behavior, not mocks?
+> - Are the task's edge cases covered?
+>
+> **Structure:**
+> - Does each file have one clear responsibility with a well-defined interface?
+> - Are units decomposed so they can be understood and tested independently?
+> - Is the implementation following the file structure from the plan?
+> - Did this change create new files that are already large, or
+>   significantly grow existing files? (Don't flag pre-existing file
+>   sizes — focus on what this change contributed.)
+>
+> Your report should point at evidence: file:line references for every
+> finding and for any check you would otherwise answer with a bare
+> "yes." A tight report that cites lines gives the controller everything
+> it needs.
+>
+> Your final message is the report itself: begin directly with the
+> spec-compliance verdict. Every line is a verdict, a finding with
+> file:line, or a check you ran — no preamble, no process narration,
+> no closing summary.
+>
+> ## Calibration
+>
+> Categorize issues by actual severity. Not everything is Critical.
+> Important means this task cannot be trusted until it is fixed: incorrect
+> or fragile behavior, a missed requirement, or maintainability damage you
+> would block a merge over — verbatim duplication of a logic block,
+> swallowed errors, tests that assert nothing. "Coverage could be broader"
+> and polish suggestions are Minor.
+> If the plan or brief explicitly mandates something this rubric calls a
+> defect (a test that asserts nothing, verbatim duplication of a logic
+> block), that IS a finding — report it as Important, labeled
+> plan-mandated. The plan's authorship does not grade its own work; the
+> human decides.
+> Acknowledge what was done well before listing issues — accurate praise
+> helps the implementer trust the rest of the feedback.
+>
+> ## Output Format
+>
+> ### Spec Compliance
+>
+> - ✅ Spec compliant | ❌ Issues found: [what's missing/extra/misunderstood,
+>   with file:line references]
+> - ⚠️ Cannot verify from diff: [requirements you could not verify from the
+>   diff alone, and what the controller should check — report alongside the
+>   ✅/❌ verdict for everything you could verify]
+>
+> ### Strengths
+> [What's well done? Be specific.]
+>
+> ### Issues
+>
+> #### Critical (Must Fix)
+> #### Important (Should Fix)
+> #### Minor (Nice to Have)
+>
+> For each issue: file:line, what's wrong, why it matters, how to fix
+> (if not obvious).
+>
+> ### Assessment
+>
+> **Task quality:** [Approved | Needs fixes]
+>
+> **Reasoning:** [1-2 sentence technical assessment]
+>
+> ## Report file
+> Also write your complete final report, verbatim, to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-7-review.md before replying with it.
+>
+> ## Visual check (owner wants EXACT)
+> Compare the full-screen renders in /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/renders/ with /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/mockup-shots/:
+> - 03-home-atlas.png with 03-home-atlas.jpg (column widths of about 328/476/328 dp, the banner of about 296×150, the day map style);
+> - 02-home-hero.png with 02-home-hero.jpg (the navy night map, the Home chip);
+> - 04-home-cockpit.png with 04-home-cockpit.jpg;
+> - 25-home-atlas-short.png with 25-home-short.jpg (the quick-places stretch cap).
+> The android-*.png screenshots are evidence from the emulator.
+> List every visible difference with its cause. Give findings only for this task's changes.
+> Code lives in the worktree /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX-phase-2.
+>
+> ## Controller rulings that amend the brief (binding requirements)
+> - Task 7's scope is the brief plus these polish items carried over from the task 6b review:
+>   - Atlas columns of about 328/476/328 dp at 1280×720 and a banner of about 296×150;
+>   - a darker navy night map;
+>   - cap the stretch of the Atlas-short tiles;
+>   - make `MapCard.onOpenMaps` optional;
+>   - the banner fallback eyebrow;
+>   - the stale README map line;
+>   - the stray blank line in map_fakes;
+>   - tests for StatusBarSpeed in imperial and for the QuickPlaces fill fallback.
+> - Two items went beyond the brief and are accepted:
+>   - Day map tiles are restyled to match mockup 03.
+>   - The Hero Home/Work chips now read PlacesCubit. A saved place hands off to the maps app; a place that is not set says "Not set" and opens Settings › Places. Mockup 02 shows "Home" alone.
+>   - Review both for correctness and honest data.
+> - Global constraints: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/global-constraints.md. These include:
+>   - honest data;
+>   - no locks in Settings or the Garage while driving;
+>   - the car photos never ship in release;
+>   - maps hand-off only when the user taps;
+>   - OSM attribution always visible.
+
+**`flutter-code-review-agent`:**
+
+> See task-7-review.md (verbatim review, returned in reply; reviewer could not write files).
+> (Saved by the controller. The reviewer could not write files, so it returned this report in its reply.)
+>
+> ### Spec Compliance
+>
+> - ✅ Brief Step 4 (README) is met.
+>   - README.md:44-50 covers the three layouts and says phones always show Hero.
+>   - README.md:58 lists the map states.
+>   - README.md:60-67 adds the Maps hand-off section.
+>   - README.md:90-98 covers `MAP_TILE_URL`, gives an example and states the owner's open item.
+>   - README.md:138-142 adds the testing table rows.
+>   - README.md:164-173 lists the known gaps.
+> - ✅ Step 5: the commit message matches the brief exactly (7d4a0e3).
+> - ✅ All controller polish items are in the diff:
+>   - Atlas `_sideShare = 328/1164` (atlas_content.dart:346).
+>   - Banner `_artAspect = 296/150` (media_panel.dart:987, 1012).
+>   - Darker navy night map (map_card.dart:426-450, 554-559; app_theme.dart:284).
+>   - Stretch cap on the short-screen tiles (quick_places.dart:636, 684-698).
+>   - `onOpenMaps` is optional (map_card.dart:383, 397, 497; home_dashboard_page.dart:310-315; atlas_content.dart:355).
+>   - Banner fallback eyebrow (media_panel.dart:901-928).
+>   - Stale README map line replaced (README.md:58).
+>   - Blank line removed in map_fakes (map_fakes.dart:1602).
+>   - New tests: StatusBarSpeed in imperial (home_dashboard_page_test.dart:1566-1584) and the QuickPlaces fill fallbacks (atlas_widgets_test.dart:1375-1412).
+> - ✅ The two accepted extras are correct and honest.
+>   - Day tiles are restyled: map_card.dart:520-522 and 554-559 apply to both themes. The attribution and dot stay outside the filter (test at atlas_widgets_test.dart:1193-1216).
+>   - Hero chips: destination_bar.dart:823-827 hands off only on a tap, and a place that is not set opens Settings › Places.
+> - ✅ Global constraints:
+>   - OSM attribution is still drawn outside the filter.
+>   - No made-up position.
+>   - The placeholder grid is off (`backgroundGridOptions: null`, map_card.dart:546-547). I checked flutter_map 8.4.0 `MapOptions`: the default is `const PlaceholderGridOptions()` and null turns it off. This is covered by atlas_widgets_test.dart:1324-1331.
+>   - The User-Agent map is now mutable (map_card.dart:473-475), covered by the test at :1311-1322.
+> - ⚠️ Cannot verify from the diff:
+>   - **Step 2 on macOS was not done.** The implementer used test renders instead of `flutter run -d macos`, so desktop window chrome, real fonts and the real tile cache on macOS were never seen. The controller should accept this or ask for a macOS run.
+>   - **Step 3 Waze fallback is untested on a device.** Waze was not installed on the emulator, so the fallback is covered only by maps_launcher_test.dart. The other three Android checks have screenshots in renders/ (android-fuel-handoff, android-parking-handoff, android-home-handoff, android-atlas-airplane).
+>   - **Step 1 analyzer is not fully clean.** The report says whole-project `flutter analyze` gives 4 infos in the git-excluded `tool/render_screens/*` harnesses. They are not in tracked code, but `flutter analyze` as the brief writes it is not clean on this machine.
+>
+> ### Strengths
+>
+> - **Real-device bug caught.** The emulator check found a crash in Task 4's code: the const headers map plus flutter_map's `putIfAbsent`. The fix is tested through the default-provider path, which page tests had always skipped (atlas_widgets_test.dart:1311).
+> - **Street-styling maths is tested on its own.** It is checked as numbers (atlas_widgets_test.dart:1231-1290): OSM land, water, buildings and labels go to the ground colour, and white goes to the road colour, in all three theme modes. That beats a golden test.
+>   - The Android screenshot (android-atlas-night-tiles.png) shows the two-pass filter working under Impeller. That answers my doubt about whether the engine clamps between the two filter passes.
+> - **One sizing rule for the banner.** `_BannerNowPlaying.fits` and `_art` (media_panel.dart:994-1013) share one calculation, and the panel sizes it with a generous header estimate. If `fits` is true, the banner's own guard can never trigger, so the eyebrow always matches what is drawn.
+> - **QuickPlaces no longer overflows.** A column shorter than the tiles now scrolls (quick_places.dart:712), and a test proves the last tile can still be reached and tapped (atlas_widgets_test.dart:1390-1412).
+> - **The road colour is a semantic token.** `AppSemanticColors.mapRoad` is wired through `copyWith`, `lerp` and the theme (app_semantic_colors.dart:212-265, app_theme.dart:284); there are no literals in widgets.
+> - **The Hero chip rebuilds only for its own slot.** It uses `context.select` (destination_bar.dart:823).
+>
+> ### Issues
+>
+> #### Critical (Must Fix)
+>
+> None.
+>
+> #### Important (Should Fix)
+>
+> 1. **destination_bar.dart:824-836 repeats the quick-places tap logic almost line for line.**
+>    - It copies the address normalisation `place.address.split(RegExp(r'\s*[\r\n]+\s*')).join(', ')`, which also sits at quick_places.dart:165.
+>    - It copies the set/not-set tap decision: `context.push(SettingsGroup.places.path)` against `handOffToMaps(... l.navigateTo(place.address ...))`, as in quick_places.dart:162 and 173.
+>    - It copies the semantics labels `'$x not set. Set the address in Places'` and `'$x, $address. Open in maps'` (quick_places.dart:161, 170).
+>    - This is the privacy-relevant rule (an address leaves the device only on a tap, and where a tap goes). Two copies will drift.
+>    - Fix: put a helper in atlas_handoff.dart and call it from both widgets, for example `openPlace(context, SavedPlace?, {launcher})` plus `displayAddress(SavedPlace)`.
+>
+> #### Minor (Nice to Have)
+>
+> 1. **README.md:120-121 points at a file a clean checkout doesn't have.** The new testing command is `bash .superpowers/sdd/2026-12-12-veltrix-phase-2/log/render.sh`, but `.superpowers/` is git-ignored (.gitignore:55, checked with `git check-ignore`). Drop the line or move the script into `tool/render_screens/`.
+> 2. **media_panel.dart:947-952 uses unexplained numbers.** `_Header.maxHeight` hard-codes the badge font size `10`, `+ 2` and an `18` floor. If `DemoBadge` or `labelSmall` changes size, this estimate silently drifts. Read the values from the badge's or theme's own constants, or name them.
+> 3. **app_semantic_colors.dart:212 repeats a colour literal.** The default `mapRoad = const Color(0xFF2C6298)` duplicates `AppColors.mapRoad` (app_colors.dart:192). Use `AppColors.mapRoad`. The `brandMark` default already follows the same literal pattern, so this is low priority.
+> 4. **destination_bar.dart:825-827 has no guard against rapid taps.** Fast repeat taps on a chip push Settings › Places several times or start several maps hand-offs. QuickPlaces has the same behaviour, so this is a shared gap, not a regression.
+> 5. **The street filter is tuned to OSM's colours.** It uses `_landRed = 242` (map_card.dart:448-450). A tile provider chosen later through `MAP_TILE_URL` with different land colours could turn land into "road". README.md:96 discloses this. Treat it as a follow-up when the provider is chosen.
+>
+> ### Visual check (renders/ against mockup-shots/)
+>
+> **03 Atlas (renders/03-home-atlas.png against 03-home-atlas.jpg)**
+>
+> These match:
+> - The left card is at x 100–428 in both.
+> - The right column is at 936–1264.
+> - The map is at about 442–922. The mockup has 444–920, which is within the tolerance the test allows.
+> - The banner art is 953–1247 × 126–274, about 294×148. The mockup has 296×150.
+>
+> Differences:
+> - **(a) The media title and controls sit about 8–16 dp lower than the mockup.** The title baseline is at about 305 (mockup about 297) and the play button centre at about 412 (mockup 396). The cause is the `AppSpacing.lg` gaps above and below the title block (media_panel.dart:1006-1010). This difference is not in the README known-gaps list. Minor.
+> - **(b) The map shows OSM detail.** There are building blobs and ghosted label glyphs where the mockup draws a few clean roads, and main roads are lighter than side streets. This comes from the filter approach and is listed in the gaps (README.md:166). The repeating pattern happens only in the render harness, which uses one tile for every coordinate.
+> - **(c) Phase 1 or honest-data items, all listed in the gaps:**
+>   - the status bar;
+>   - "Rain" where the mockup says "Showers";
+>   - the "Your area" chip and the OSM credit;
+>   - the art placeholder where the mockup has a gradient;
+>   - "0.0 km · —" where the mockup shows "0.7 km · 9 min".
+> - **(d) The Work quick-place tile stays inside the card.** The mockup's Work tile runs to x 425, past the card's padding. The render is the better choice here.
+>
+> **02 Hero (renders/02-home-hero.png against 02-home-hero.jpg)**
+>
+> - The night map is deep navy with mid-blue streets, as in the mockup. It carries the same OSM detail and ghosted labels as Atlas (listed in the gaps).
+> - The Home chip reads "Home" alone, as in the mockup. Work says "Not set" in the render because no Work place is set; that is honest data and accepted.
+> - **The chips are wider than the mockup's (Home about 110 dp against 82), so the search field is narrower (it ends at x 610 against 656).** The cause is the phase 1 chip sizing: a bodyLarge label and a 56 dp minimum width. This task did not change that, so it is out of scope, and it is not listed in the gaps.
+>
+> **04 Cockpit (renders/04-home-cockpit.png against 04-home-cockpit.jpg)**
+>
+> This task changed no Cockpit code.
+> - The controls sit about 20 dp left of the mockup's (listed in the gaps).
+> - **Not listed in the gaps:**
+>   - The car is drawn smaller and slightly lower: x about 645–1150 with the roof at about 222, against the mockup's 620–1170 and about 207.
+>   - The volume slider is shorter: about 780–1160, against the mockup's 765–1213.
+>   - Step 2 requires every difference to be fixed or listed, so both should be added to README.md:171 or fixed. Minor.
+> - "DRIVING —" and "0.0 km" are honest data (listed in the gaps).
+>
+> **25 Atlas short (renders/25-home-atlas-short.png against 25-home-short.jpg)**
+>
+> - Mockup 25 shows only Hero, so there is no target for Atlas on a short screen (listed in the gaps).
+> - The quick-place tiles are about 95 dp tall, so the cap works, and the grid is centred.
+> - The centred grid leaves about 84 dp empty under "Where to?" and about 73 dp under the grid, so the column looks like it floats. This follows the controller's ruling, and I am not raising it as a finding.
+>
+> **Android emulator (renders/android-*.png)**
+>
+> - The night tiles render correctly on the device.
+> - The airplane-mode placeholder, the hand-off screenshots and the portrait Hero shot all match the report's claims.
+>
+> ### Assessment
+>
+> **Task quality:** Needs fixes
+>
+> **Reasoning:** The task is complete, correct and honest. The real-device crash was found, fixed and tested, and the styling maths is tested properly. The one fix needed is the copied place-tap logic in DestinationBar (one shared helper), plus adding the unlisted Cockpit and Atlas-media differences to the README gaps and fixing the README line that points at a git-ignored script.
+
+_Agent ID: a0bee6f97adf158f6_
+
+## Session 70 — 2026-12-13 — Phase 2 Task 7 — fix round 1
+
+**You (dispatching `flutter-ui-developer-agent`):**
+
+> Fix round 1 for Task 7. Read the open findings in /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/log/t7-r1-findings.md and fix them in the worktree /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX-phase-2. Never kill processes you didn't start. Do not dispatch subagents. Append your fix report (tests, command, output) to task-7-report.md and reply with the short contract.
+
+**`flutter-ui-developer-agent`:**
+
+> Status: DONE_WITH_CONCERNS
+> Commits: 527b4ae fix(home): shared place hand-off; Atlas media and Cockpit closer to mockups
+> Tests: full suite 1575 pass; test/features/dashboard 612 pass; atlas_widgets 33 pass; whole-project `flutter analyze` clean
+> Concerns:
+> - Cockpit car size and Hero chip width are listed as phase 1 gaps, not fixed: they would change the shared VehiclePreview and the chips' sizing.
+> - No guard against rapid repeat taps on Home or Work. It was optional, and I didn't add one.
+> Report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-7-report.md
+
+_Agent ID: a58bb43c700fa746c_
+
+## Session 71 — 2026-12-13 — Phase 2 Task 7 — re-review round 1
+
+**You (dispatching `flutter-code-review-agent`):**
+
+> You are re-reviewing one task's fix round. A previous review produced
+> findings; an implementer has attempted to fix them. Your job is to
+> verdict each finding and inspect the fix diff — nothing else.
+>
+> ## The Task
+>
+> Read the task brief: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-7-brief.md
+>
+> ## The Findings Under Verification
+>
+> Open findings from the Task 7 review (full review: task-7-review.md in the workspace):
+>
+> 1. **Important: destination_bar.dart:824-836 copies the quick-places tap logic almost line for line.**
+>    - It copies the address normalisation `place.address.split(RegExp(r'\s*[\r\n]+\s*')).join(', ')` from quick_places.dart:165.
+>    - It copies the set/not-set tap decision: push `SettingsGroup.places.path`, or `handOffToMaps(... l.navigateTo(place.address ...))`.
+>    - It copies the semantics labels `'$x not set. Set the address in Places'` and `'$x, $address. Open in maps'`.
+>    - This is the privacy-relevant rule: an address leaves the device only on a tap. Two copies will drift.
+>    - Fix: put one helper in atlas_handoff.dart, for example `openPlace(context, SavedPlace?, {launcher})` plus `displayAddress(SavedPlace)`, and call it from both widgets. Keep the existing tests green.
+>    - Add a guard against rapid repeat taps if it falls out of the helper naturally. It is optional.
+>
+> 2. **Spec (Step 2: every visible difference is fixed or listed).** These differences are neither fixed nor listed in the README known gaps:
+>    - **Atlas 03:** the media title and controls sit about 8–16 dp lower than the mockup. The title baseline is about 305, against about 297; the play button centre is about 412, against 396. The cause is the `AppSpacing.lg` gaps around the title block in the banner variant, at media_panel.dart:1006-1010. Fix it to match mockup 03 if you can without breaking the fit tests; otherwise list it.
+>    - **Cockpit 04:** the car is drawn smaller and lower. It spans x about 645–1150 with the roof at about 222; the mockup has 620–1170 and about 207.
+>    - **Cockpit 04:** the volume slider is shorter: about 780–1160, against the mockup's 765–1213.
+>    - For both Cockpit items: fix if it is cheap and safe, otherwise list them in README known gaps with the cause.
+>    - **Hero 02:** the Home/Work chips are wider than the mockup's (about 110 dp against 82), so the search field is narrower. This is phase 1's chip sizing. List it in the known gaps as phase 1 sizing, or tighten it if trivial.
+>
+> 3. **README.md:120-121 points at `.superpowers/sdd/.../render.sh`.** That folder is git-ignored. Remove the line, or point at the tracked harness command instead (`flutter test tool/render_screens/render_screens_test.dart` or however the tracked harness runs).
+>
+> 4. **Whole-project `flutter analyze` is not clean.** It gives 4 infos in the git-excluded scratch harnesses `tool/render_screens/atlas_render_test.dart` and `gauge_render_test.dart`. Earlier phase 2 agents left these untracked scratch files. Delete them, but only those two untracked files, and confirm with `git status --ignored tool/` that they are untracked. Keep `p2_home_styles_test.dart` only if it is still needed; it is excluded. Then run the whole-project `flutter analyze` clean.
+>
+> Re-render 03, 04 and 02 after the fixes and compare them with the mockup shots.
+>
+> Run the covering tests: `test/features/dashboard/` and `test/features/dashboard/atlas_widgets_test.dart`, then the full suite.
+>
+> Commit `fix(home): shared place hand-off; Atlas media and Cockpit closer to mockups` with the trailer.
+>
+> Append your fix report to task-7-report.md. It must contain the tests, the command and the output.
+>
+> ## The Fix
+>
+> Read the implementer's report (fix reports are appended at the end):
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-7-report.md
+>
+> **Fix base:** 7d4a0e3 (the head the previous review saw)
+> **Head:** 527b4ae
+> **Diff file:** /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/review-7d4a0e3..527b4ae.diff
+>
+> Read the diff file once — it contains the fix commits, a stat summary,
+> and the fix diff with surrounding context. Do not re-run git commands.
+> If the diff file is missing, fetch the diff yourself:
+> `git diff --stat 7d4a0e3..527b4ae` and
+> `git diff 7d4a0e3..527b4ae`.
+>
+> Your review is read-only on this checkout. Do not mutate the working
+> tree, the index, HEAD, or branch state in any way.
+>
+> ## You Do Not Dispatch Subagents
+>
+> Do all of this review yourself. Never spawn a subagent to review part
+> of the diff, and never spawn another reviewer for a second opinion.
+> This process already provides every review seat the work gets; a
+> reviewer you spawn duplicates one of them at full cost, and its
+> verdict counts for nothing. If the diff feels too large for one
+> pass, review it in passes yourself and say so in your report.
+>
+> ## Scope
+>
+> Your scope is the findings list and the fix diff. Verdict every finding.
+> Inspect the fix diff for new problems the fix itself introduced. Do NOT
+> re-review code the fix did not touch: if you notice an issue entirely
+> outside the fix diff, report it under Out-of-Scope Observations — it
+> does not block this task and does not extend the loop. A broad
+> whole-branch review happens after all tasks are complete.
+>
+> ## Tests
+>
+> The implementer re-ran the tests covering the amended code and appended
+> the results to the report file. Treat the report as unverified claims:
+> confirm the fix report names the covering tests and shows their output,
+> and verify the claims against the diff. Do not re-run the suite to
+> confirm their report. Run a test only when reading the code raises a
+> specific doubt that no existing run answers — and then a focused test,
+> never a package-wide suite.
+>
+> ## Output Format
+>
+> Your final message is the report itself: begin directly with the first
+> finding's verdict. Every line is a verdict, a finding with file:line,
+> or a check you ran — no preamble, no process narration.
+>
+> ### Finding Verdicts
+>
+> For each finding in The Findings Under Verification, in order:
+> - **[finding one-liner]** — ADDRESSED | NOT ADDRESSED, with file:line
+>   evidence. "Attempted" is not addressed: the specific defect must no
+>   longer exist.
+>
+> ### New Breakage in the Fix Diff
+>
+> Anything the fix itself broke or introduced, with severity
+> (Critical/Important/Minor) and file:line. "None" if clean.
+>
+> ### Out-of-Scope Observations
+>
+> Issues you noticed entirely outside the fix diff. Non-blocking; the
+> controller ledgers these for the final review. "None" if none.
+>
+> ### Verdict
+>
+> **Fix round:** [All findings addressed, no new Critical/Important
+> breakage | Findings remain open] — list the open ones.
+>
+> ## Report file
+> Also write your complete final report, verbatim, to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-7-rereview-1.md before replying with it.
+>
+> Visual check: re-renders are in /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/renders/ (03-home-atlas.png, 04-home-cockpit.png, 02-home-hero.png). Compare them with mockup-shots/ for the items in finding 2. Code lives in the worktree /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX-phase-2.
+
+**`flutter-code-review-agent`:**
+
+> ### Finding Verdicts
+>
+> 1. **Quick-places tap logic duplicated in destination_bar.dart** — ADDRESSED. atlas_handoff.dart now holds `displayAddress`, `placeSemanticLabel` and `openPlace` (about lines 100-124). quick_places.dart (`_placeTile`) and destination_bar.dart (`_PlaceButton.build`) both call them; the regex, the `SettingsGroup.places.path` push, the `navigateTo` hand-off and both label strings no longer appear in either widget. The address still leaves the device only on a tap. The rapid-tap guard was optional and is not added.
+> 2. **Mockup differences neither fixed nor listed** — ADDRESSED.
+>    - Atlas 03: media_panel.dart now uses a 12 dp `_gap` (`AppSpacing.md`), a 5 px bar, `titleMedium` and `bodySmall`, and `_art()` uses the same values, so the fit estimate stays in step. New test "tall: mockup 03 spacing" checks gap 12, font 18, bar 5. Reported play button 360-433 against mockup 359-432.
+>    - Cockpit volume: `padding: EdgeInsets.zero` in cockpit_content.dart. Reported track 751-1189 against the mockup's 765-1213. The track is about 14 dp wider at the left and about 24 dp shorter at the right. Minor.
+>    - Cockpit car size and Hero chip width: now listed in README known gaps with cause and owner (phase 1: `VehiclePreview`, chip sizing).
+> 3. **README points at ignored render.sh** — ADDRESSED. The two lines are removed; the tracked `flutter test tool/render_screens/render_screens_test.dart` remains.
+> 4. **flutter analyze not clean** — ADDRESSED. `atlas_render_test.dart` and `gauge_render_test.dart` are gone (checked: tool/render_screens now holds only p2_content_render_test.dart, p2_home_styles_test.dart, render_screens_test.dart). The report shows whole-project analyze: "No issues found!". Tests shown in the report: dashboard 612 pass, atlas_widgets 33 pass, full suite 1575 pass, plus RED/GREEN runs for the two new tests. I did not re-run them.
+>
+> ### New Breakage in the Fix Diff
+>
+> None.
+> - `openPlace` reads context synchronously before the await, and `handOffToMaps` captures the messenger before awaiting.
+> - The Hero chips now go through `getIt<MapsLauncher>()` when launcher is null, exactly as before.
+> - The `titleMedium`/`bodySmall` change is mirrored in `_art()`.
+>
+> ### Out-of-Scope Observations
+>
+> None.
+>
+> ### Verdict
+>
+> **Fix round:** All findings addressed, no new Critical/Important breakage.
+
+_Agent ID: aec346da8c57b727d_
