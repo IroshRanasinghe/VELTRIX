@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../../core/di/injection.dart';
 import '../../../../navigation/domain/maps_app.dart';
 import '../../../../navigation/domain/maps_launcher.dart';
+import '../../../../places/domain/entities/saved_place.dart';
 import '../../../../settings/domain/entities/app_settings.dart';
 import '../../../../settings/presentation/bloc/general_settings_cubit.dart';
+import '../../../../settings/presentation/settings_routes.dart';
 
 /// Hands a destination, search or position to the driver's default maps app
 /// and tells them when no maps app could be opened.
@@ -27,4 +32,30 @@ Future<bool> handOffToMaps(
     return false;
   }
   return true;
+}
+
+/// A saved address on one line ("No. 24, Main Street, Dehiattakandiya").
+String displayAddress(SavedPlace place) => place.address.split(RegExp(r'\s*[\r\n]+\s*')).join(', ');
+
+/// What a screen reader says for a Home or Work button: what the tap does.
+String placeSemanticLabel(String title, SavedPlace? place) => place == null
+    ? '$title not set. Set the address in Places'
+    : '$title, ${displayAddress(place)}. Open in maps';
+
+/// The one rule for tapping Home or Work, wherever it is drawn (Hero's
+/// chips, Atlas's quick places). A saved address goes to the maps app, and
+/// only now, on the driver's tap. One not set opens Settings › Places to
+/// set it; nothing is sent.
+void openPlace(BuildContext context, SavedPlace? place, {MapsLauncher? launcher}) {
+  if (place == null) {
+    unawaited(context.push(SettingsGroup.places.path));
+    return;
+  }
+  unawaited(
+    handOffToMaps(
+      context,
+      (l, app) => l.navigateTo(place.address, preferred: app),
+      launcher: launcher,
+    ),
+  );
 }

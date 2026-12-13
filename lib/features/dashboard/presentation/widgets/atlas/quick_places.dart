@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../../app/theme/app_tokens.dart';
 import '../../../../../core/extensions/context_extensions.dart';
@@ -10,7 +9,6 @@ import '../../../../navigation/domain/maps_app.dart';
 import '../../../../navigation/domain/maps_launcher.dart';
 import '../../../../places/domain/entities/saved_place.dart';
 import '../../../../places/presentation/bloc/places_cubit.dart';
-import '../../../../settings/presentation/settings_routes.dart';
 import 'atlas_handoff.dart';
 
 /// Home, Work, Fuel and Parking as rounded tiles (mockup 03, "Atlas").
@@ -153,26 +151,12 @@ class QuickPlaces extends StatelessWidget {
     IconData icon,
   ) {
     final place = places[slot];
-    if (place == null) {
-      return _PlaceTile(
-        icon: icon,
-        title: title,
-        subtitle: 'Tap to set',
-        semanticLabel: '$title not set. Set the address in Places',
-        onTap: () => context.push(SettingsGroup.places.path),
-      );
-    }
-    final address = place.address.split(RegExp(r'\s*[\r\n]+\s*')).join(', ');
     return _PlaceTile(
       icon: icon,
       title: title,
-      subtitle: address,
-      semanticLabel: '$title, $address. Open in maps',
-      onTap: () => handOffToMaps(
-        context,
-        (l, app) => l.navigateTo(place.address, preferred: app),
-        launcher: launcher,
-      ),
+      subtitle: place == null ? 'Tap to set' : displayAddress(place),
+      semanticLabel: placeSemanticLabel(title, place),
+      onTap: () => openPlace(context, place, launcher: launcher),
     );
   }
 }

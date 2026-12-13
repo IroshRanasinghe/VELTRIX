@@ -277,8 +277,11 @@ class _BannerNowPlaying extends StatelessWidget {
   static const double _artAspect = 296 / 150;
   static const double _minArtHeight = 90;
 
-  /// Progress bar height (mockup 03: a 4 px bar, no times).
-  static const double _barHeight = 4;
+  /// Progress bar height (mockup 03's `.bar`: 5 px, no times).
+  static const double _barHeight = 5;
+
+  /// Mockup 03's column gap between art, titles, bar and controls (12 px).
+  static const double _gap = AppSpacing.md;
 
   /// Whether the banner has room for useful art in [size].
   static bool fits(BuildContext context, MediaSession session, Size size) =>
@@ -289,15 +292,15 @@ class _BannerNowPlaying extends StatelessWidget {
   static double _art(BuildContext context, MediaSession session, Size size) {
     final text = context.textStyles;
     final scaler = MediaQuery.textScalerOf(context);
-    final titleLine = scaler.scale(text.titleLarge?.fontSize ?? 22) * 1.35;
-    final artistLine = scaler.scale(text.bodyMedium?.fontSize ?? 16) * 1.5;
+    final titleLine = scaler.scale(text.titleMedium?.fontSize ?? 18) * 1.35;
+    final artistLine = scaler.scale(text.bodySmall?.fontSize ?? 14) * 1.5;
     final showProgress = !session.isLive && session.position != null;
     final below =
-        AppSpacing.lg +
+        _gap +
         titleLine +
         (session.artist == null ? 0 : artistLine) +
-        (showProgress ? AppSpacing.md + _barHeight : 0) +
-        AppSpacing.lg +
+        (showProgress ? _gap + _barHeight : 0) +
+        _gap +
         _Controls.playLarge;
     return math.min(math.min(_artHeight, size.width / _artAspect), size.height - below);
   }
@@ -319,22 +322,23 @@ class _BannerNowPlaying extends StatelessWidget {
             height: art,
             child: MediaArtwork(session: session, square: false),
           ),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: _gap),
           Text(
             session.title ?? session.appName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: text.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+            // Mockup 03: 18 px semibold title, 14 px muted artist.
+            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
           if (session.artist != null)
             Text(
               session.artist!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: text.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant),
+              style: text.bodySmall?.copyWith(color: context.colors.onSurfaceVariant),
             ),
           if (showProgress) ...[
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: _gap),
             PlaybackTicker(
               session: session,
               builder: (context, _) => ClipRRect(
@@ -346,7 +350,7 @@ class _BannerNowPlaying extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: _gap),
           SizedBox(
             height: _Controls.playLarge,
             child: _Controls(session: session, large: true, showVolume: false),

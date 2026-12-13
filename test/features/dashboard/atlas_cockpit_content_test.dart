@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:veltrix/app/theme/app_theme.dart';
+import 'package:veltrix/app/theme/app_tokens.dart';
 import 'package:veltrix/core/platform/platform_capabilities.dart';
 import 'package:veltrix/core/responsive/screen_info.dart';
 import 'package:veltrix/core/utils/result.dart';
@@ -327,6 +328,29 @@ void main() {
       expect(eyebrow(tester), 'SPOTIFY');
     });
 
+    testWidgets('tall: mockup 03 spacing, 12 dp between art, titles, bar and controls', (
+      tester,
+    ) async {
+      final rig = _Rig();
+      await rig.pump(tester, panel(560));
+      final art = tester.getRect(find.byKey(HomeMediaPanel.bannerArtKey));
+      final title = find.text('Midnight Drive (Extended Mix)');
+      final titleRect = tester.getRect(title);
+      expect(titleRect.top - art.bottom, closeTo(12, 0.5));
+      // 18 px semibold title, as mockup 03 draws it.
+      expect(tester.widget<Text>(title).style?.fontSize, 18);
+      final bar = tester.getRect(
+        find.descendant(
+          of: find.byType(HomeMediaPanel),
+          matching: find.byType(LinearProgressIndicator),
+        ),
+      );
+      expect(bar.height, 5);
+      // The 74 dp controls row: Previous sits centred in it.
+      final previous = tester.getRect(find.byTooltip('Previous'));
+      expect(previous.center.dy - 74 / 2 - bar.bottom, closeTo(12, 0.5));
+    });
+
     testWidgets('too short for the banner: the row layout says NOW PLAYING · source', (
       tester,
     ) async {
@@ -385,6 +409,23 @@ void main() {
       await tester.tapAt(tester.getTopLeft(slider) + Offset(tester.getSize(slider).width - 30, 28));
       await tester.pump();
       expect(rig.audioRepository.volumes.last, greaterThan(12));
+    });
+
+    testWidgets('the volume bar runs from speaker to speaker (mockup 04)', (tester) async {
+      final rig = _Rig();
+      await rig.pump(tester, _cockpit());
+      final slider = find.descendant(
+        of: find.byKey(CockpitNowPlayingStrip.volumeKey),
+        matching: find.byType(Slider),
+      );
+      final down = tester.getRect(find.byTooltip('Volume down'));
+      final up = tester.getRect(find.byTooltip('Volume up'));
+      expect(tester.getRect(slider).left, closeTo(down.right, 1));
+      expect(tester.getRect(slider).right, closeTo(up.left, 1));
+      // No inset inside the slider either: the track itself meets the
+      // speakers, whose 56 dp buttons give the ends their touch room.
+      expect(SliderTheme.of(tester.element(slider)).padding, EdgeInsets.zero);
+      expect(down.width, greaterThanOrEqualTo(AppSpacing.minTouchTarget));
     });
 
     testWidgets('without volume control the slot shows the real playback progress', (tester) async {

@@ -492,6 +492,9 @@ class _StripVolumeState extends State<_StripVolume> {
               trackShape: const RoundedRectSliderTrackShape(),
               tickMarkShape: SliderTickMarkShape.noTickMark,
               showValueIndicator: ShowValueIndicator.never,
+              // Mockup 04: the bar runs from speaker to speaker. The 56 dp
+              // speaker buttons already give the ends their touch room.
+              padding: EdgeInsets.zero,
             ),
             child: Slider(
               value: value,

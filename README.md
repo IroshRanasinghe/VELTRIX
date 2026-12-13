@@ -343,8 +343,6 @@ flutter test
 flutter test --coverage
 # Screenshots for comparing with the mockups by eye (not part of `flutter test`):
 flutter test tool/render_screens/render_screens_test.dart
-# Phase 2 renders into the phase 2 folder (same harness, other output folder):
-bash .superpowers/sdd/2026-12-12-veltrix-phase-2/log/render.sh
 ```
 
 | Area | File |
@@ -414,6 +412,8 @@ More limitations:
   - Atlas weather says "Rain" for Open-Meteo's rain codes where mockup 03 says "Showers". Cause: the shared `weatherConditionLabel` mapping. Owner: phase 1 (weather).
   - The map always shows "Your area · tap for Maps" and the OSM credit; mockup 03 has neither. The credit is required by the tile licence. Owner: honest data.
   - Cockpit's now-playing controls sit about 15 dp left of mockup 04's, and its buttons are 58 / 74 dp where the mockup draws 60 / 74. Owner: phase 2, minor, left as is.
+  - Cockpit's car is drawn a little smaller and lower than mockup 04's (about x 645–1150 with the roof at 222, against 620–1170 and 207 at 1280×720). Cause: the shared `VehiclePreview` insets the photo inside its 3:1 box, where the mockup's car fills the column. Changing it would move the car on Hero and the Garage too. Owner: phase 1 (`VehiclePreview`).
+  - Hero's Home and Work chips are about 110 dp wide against mockup 02's 82, so "Where to?" is narrower. Cause: phase 1's chip sizing (16 dp padding, 16 px label, room for "Not set"). Owner: phase 1.
   - Atlas on short screens has no mockup (mockup 25 shows Hero). Its speed sits in the status bar's centre and the quick places are one column below 290 dp. Owner: design.
   - Settings › Appearance lacks mockup 17's "Live car motion" and "Welcome screen" rows; Settings lacks "Media & start-up" and "Status" groups. Owner: later phases.
 - No custom font is bundled. Add one under `assets/fonts/`, then set `AppTypography.fontFamily`.

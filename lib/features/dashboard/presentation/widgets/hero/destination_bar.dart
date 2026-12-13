@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../../app/theme/app_tokens.dart';
 import '../../../../../core/extensions/context_extensions.dart';
 import '../../../../places/domain/entities/saved_place.dart';
 import '../../../../places/presentation/bloc/places_cubit.dart';
-import '../../../../settings/presentation/settings_routes.dart';
 import '../atlas/atlas_handoff.dart';
 
 /// "Where to?" search and saved destinations (Home, Work), styled as
@@ -165,17 +163,12 @@ class _PlaceButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final place = context.select<PlacesCubit, SavedPlace?>((c) => c.state[slot]);
-    final address = place?.address.split(RegExp(r'\s*[\r\n]+\s*')).join(', ');
-    final VoidCallback onTap = place == null
-        ? () => context.push(SettingsGroup.places.path)
-        : () => handOffToMaps(context, (l, app) => l.navigateTo(place.address, preferred: app));
+    void onTap() => openPlace(context, place);
     return Tooltip(
-      message: address == null ? '$label · not set' : '$label · $address',
+      message: place == null ? '$label · not set' : '$label · ${displayAddress(place)}',
       child: Semantics(
         button: true,
-        label: address == null
-            ? '$label not set. Set the address in Places'
-            : '$label, $address. Open in maps',
+        label: placeSemanticLabel(label, place),
         excludeSemantics: true,
         child: Material(
           color: colors.surfaceContainerHigh,
