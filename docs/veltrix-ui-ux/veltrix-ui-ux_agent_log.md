@@ -4242,3 +4242,205 @@ _Agent ID: a48527231f0aa83b5_
 > **Fix round:** All findings addressed, no new Critical/Important breakage.
 
 _Agent ID: ada895b21b479d7b9_
+
+## Session 34 — 2026-12-13 — Phase 1 Task 9: implement status bar and fixed rail (implementer)
+
+**You (dispatching `flutter-ui-developer-agent`):**
+
+> You are implementing Task 9: Status bar and fixed rail — part of the VELTRIX phase 1 plan (Flutter automotive launcher).
+>
+> ## Task Description
+> Read your task brief first — it is your requirements, with the exact values to use verbatim:
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-9-brief.md
+> Then read the binding global constraints: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/global-constraints.md
+>
+> ## Context
+> - Done so far: Tasks 1–8 incl. owner corrections: real car photos (2b), no moving locks anywhere (6b; moving_lock.dart deleted; CLAUDE.md records it), palettes per spec §3.1 + Settings typography (7b), Status/GPS pages with app-wide `DeviceStatusCubit` (8 — read `task-8-report.md` for its state API). `DayNightCubit` (basis + carSignalUnavailable), app-wide `MyVehicleCubit`, `VolumeCubit` exist. `VeltrixMark` (the V chevron logo, Task 7) exists — use it for the status-bar mark; the mockups show the outline-V mark, not the boxed "V" tile the old rail has.
+> - The owner insists the UI match the mockups literally. Targets (Read them): `/Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/mockup-shots/02-home-hero.jpg` (status bar: mark, title + date left; big clock centre with small "PM"; pills right: Bluetooth, Wi-Fi, "◎ 15", "🔊 64", "☾ Auto · Night"; fixed rail Home/Maps/Music/Phone/Radio/Apps with Settings at the bottom, selected Home as an Ion-outlined tile), `05-home-nothing.jpg` (title is the car name "Toyota Aqua"; day/night pill "☾ Auto"), `25-home-short.jpg` (compact: icon-only rail, no labels) and `26-home-phone.jpg` (phone bottom bar: Home, Music, Maps, Garage-ish ◉, Settings — the brief says Home, Maps, Music, Apps, Settings; follow the brief's five unless the mockup clearly differs, and say what you chose).
+> - Status-bar left text: the mockup 02 shows a greeting ("Good afternoon") where the brief says car name; mockup 05 (newer, v6) shows the car name. Controller ruling: car name when a car is saved, else "VELTRIX" (brief + mockup 05); date below.
+> - Visual acceptance: extend the render harness to render Home at 1280×720, 1280×480 and 390×844 after your change, Read them next to 02/05/25/26, fix every status-bar/rail difference (the hero and right column are Task 10 — just list those), and report what remains.
+> - Task 8 (d734db7): `DeviceStatusCubit` is app-wide (state: sources, satellitesUsed, availableCount); status cards use a local regular-13px pill style matching the mockup chips — the status-bar pills in mockup 02 look the same, reuse that look.
+> ## Before You Begin
+> If anything in the requirements is unclear, ask now.
+>
+> ## Your Job
+> 1. Implement exactly what the task specifies (TDD: run failing tests first, record RED output).
+> 2. Verify: `flutter analyze` → No issues found! Run the full `flutter test` once before committing.
+> 3. Commit with the message in the brief, ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+> 4. Self-review your diff (completeness, quality, YAGNI, test quality), fix issues, then report.
+>
+> Work from: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX (branch dev; commit there).
+>
+> ## You Do Not Dispatch Subagents
+> Do all the work yourself. Never spawn subagents or reviewers; review is scheduled by the controller after you report.
+>
+> ## Code Organization
+> Follow the plan's file structure; follow existing patterns; if a file grows beyond intent, report DONE_WITH_CONCERNS rather than restructuring. If over your head, report BLOCKED/NEEDS_CONTEXT with specifics.
+>
+> ## After Review Findings
+> If resumed with findings: fix, re-run covering tests, append a fix report (changes, command, output) to your report file, reply with the same short status contract.
+>
+> ## Report Format
+> Write your full report to: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-9-report.md
+> (what you implemented, tests + results, TDD evidence RED/GREEN with commands and output, files changed, self-review findings, concerns, and any mockup gaps where the mockup was silent).
+> Then reply with ONLY (under 15 lines): Status (DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT), commits (short SHA + subject), one-line test summary, concerns, report path.
+> IMPORTANT (required, often missed): append that short reply, verbatim, to the end of your report file under a heading `## Final reply` (and do the same after any fix round).
+
+**`flutter-ui-developer-agent`:**
+
+>
+> Status: DONE_WITH_CONCERNS
+> Commit: 366a236 feat(shell): status bar and fixed rail per the approved IA; drop rail pinning
+> Tests: analyze clean; full suite 1055 passed (12 new status-bar tests, 4 new rail/bottom-bar tests; 6 dock tests deleted); renders 02/25/26/06 re-rendered and compared.
+> Concerns: compact 48 dp bar makes pill tap targets 48 dp tall (56 wide); status bar needs Home's DashboardCubit + VolumeCubit above it; mockup 05's sixth "⎚" pill omitted (brief lists five); compact layout no longer has a 12/24 clock toggle; not checked with flutter run -d macos.
+> Report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-9-report.md
+
+_Agent ID: a5a9b77a5ebfe3460_
+
+## Session 35 — 2026-12-13 — Task 9 review (spec + quality)
+
+**You (dispatching `general-purpose`):**
+
+> You are reviewing Task 9 of the VELTRIX phase 1 plan (Flutter). Work from /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX; the `flutter-code-review` skill has the project checklist. Ignore the uncommitted CLAUDE.md edit. Your full instructions are in this file — read it first and follow it exactly (including the section at the end). Write your complete report VERBATIM (not condensed) to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-9-review.md:
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/log/t9-review-prompt.md
+
+**`general-purpose`:**
+
+> ### Spec Compliance
+>
+> - ❌ Issues found (one requirement conflict, no missing deliverable):
+>   - Global constraint "touch targets >= 56 dp" is not met by the compact (48 dp) status bar pills. `launcher_status_bar.dart` `_Pill` target uses `minHeight: compact ? LauncherStatusBar.compactHeight : minTouchTarget` (about diff line 1960), so the target is 48 dp tall, and the chip is 36 dp. The brief fixes the bar at 48 dp, so brief and constraint conflict. The implementer chose the brief and flagged it. The human must decide. It is not a code bug.
+>   - Mockup 05's sixth pill is omitted. That is consistent with the brief's five-pill table (and with mockup 02, which shows five).
+> - ✅ Everything else in the brief is implemented file by file:
+>   - `LauncherStatusBar(compact)`, 64/48 dp.
+>   - Left/centre/right content, and pill routes (`/connectivity`, `/connectivity/gps`, `/settings/appearance`).
+>   - Volume pill gated on `VolumeState.status != null`, which the implementer says is derived from `canControlMediaSessions`. The gate is outside this diff, so see the cannot-verify item below.
+>   - `RailEntry` enum in the right order with the right routes.
+>   - Dock, `onCustomize`, `resolveDock` and the dock sheet removed. `DashboardPreferences.dock` kept with a doc comment.
+>   - `phone` and `radio` `FeatureDestination` placeholders.
+>   - 5-entry bottom bar.
+>   - The six brief-named tests exist (the status-bar test file and the rail/bottom-bar tests). Deleted dock tests are listed in the report; the commit message was not visible in the diff.
+> - ⚠️ Cannot verify from diff:
+>   - That `PlatformAudioRepository` returns `null` status unless `canControlMediaSessions` (the volume-pill gate). Check `lib/features/media/.../platform_audio_repository.dart`.
+>   - That the commit message lists the deleted dock tests (the brief requires this). Check `git show -s 366a236`.
+>
+> ### Visual check (mockups 02/05/25/26 vs renders 02/25/26)
+>
+> Status bar, 1280x720 (02 vs render): matches closely. It has the mark, a two-line name and date, the clock centred between the groups, five pills of similar size, Ion for Auto · Night, a bottom border, and 64 dp height. Differences:
+> 1. Network pill: the mockup draws it muted (▽). The render draws Wi-Fi in Ion, as "live" (`on: network.isLive`). The mockup keeps only GPS, Bluetooth and day/night in Ion. Bluetooth is muted in 02 too, so "live = Ion" is a rule the mockup does not use. Mockup 02's Bluetooth pill is muted as well.
+> 2. Title: the mockup shows a greeting ("Good afternoon") plus the weekday and date in 02. 05 shows the car name. The render uses the car name. This is fine and follows the brief. The date reads "Sunday, 13 December" in the render, the same style as the mockup.
+> 3. Clock: the mockup clock is narrow and condensed, about 28 px tall, with a small muted "PM" in 12-hour mode. The render is larger and heavier at 34 px, with no PM since 24-hour is on. The size is slightly larger than the mockup's apparent glyph height. Minor.
+> 4. Day/night label: 02 reads "Auto · Night"; 05 reads "Auto" (☾ + Auto). The render matches 02. Mockup 05's "Auto" is the pending/ no-fix variant, which matches the implemented pending label.
+> 5. Pill glyphs: the mockup uses text glyphs and Material icons are used instead. Accepted.
+>
+> Rail 1280x720 (02): matches. It is 84 dp wide, with a flat strip and right border. The tile pitch is 64, there are 7 entries, Settings is pinned at the bottom, and Home has the tinted tile with an Ion left edge. The labels are 10 px. The mockup has no VELTRIX mark in the rail (the status bar carries it), and neither does the render. Good.
+>
+> Compact 1280x480 (25 vs render): large structural differences, all following the brief, not the old home-v2 mockup:
+> 1. Mockup 25 has no pill row, with the mark at the top of the rail, "Good evening · Sat 12 Dec" at the left of a thin strip and a right-aligned clock at the top right. The render has a 48 dp bar with the mark, "Toyota Aqua · Sun 13 Dec", a centred clock and five pills. Brief wins (plan-mandated), but note it contradicts the numbered mockup literally. 25 is "home-v2" (older). `CLAUDE.md` says the newer mockup wins and v6/v5/v4 > others; home-v2 is listed as the source for short screens, so the owner should confirm that the brief's compact bar is intended.
+> 2. The rail shows 7 icons in the render vs 4 icons in the mockup (Home, Music, Maps, Apps) plus Settings. The brief mandates 7.
+> 3. The mockup's rail tiles are 46 dp, and the render's are 56 dp. Correct per the touch-target rule.
+> 4. Pill tap targets are 48 dp tall (see above).
+>
+> Phone 390x844 (26 vs render): the portrait layout still has `HeroHeader` (Task 10). The bottom bar matches the mockup's look: 64 dp, tinted selected tile with an Ion bottom edge, top border, 5 icon tiles. Difference: the mockup's order and icons are Home, Music, Maps, ◉, Settings; the render has Home, Maps, Music, Apps, Settings, which the brief specifies. No status bar on phones in either. Matches.
+>
+> Hero, right column and the weather/map cards: Task 10, not flagged.
+>
+> ### Strengths
+> - The layout delegate (`_BarLayout`) reproduces the mockup's flex row: the clock is centred in the free space, the title ellipsises first, and the pills scale down last.
+> - The dock removal is thorough: cubit, state, catalog, sheets and the tile-area/customise-sheet entry points are all gone, with no dead code left. The storage field is kept with a doc comment. A new test checks that a stored dock survives saves.
+> - Rail items are 56 dp high everywhere. A real size assertion plus a tooltip per entry exist in the 800x480 test. The semantics labels are on every pill, rail item and bottom-bar item.
+> - Pill tap targets are at least 56 dp wide. The bottom bar's tap targets fill the 64 dp bar.
+> - Theme tokens are used, with metrics named after the mockup classes. No raw colours.
+> - A status-bar fit matrix covers 4 sizes x 3 themes at 1.3x text. README updated.
+> - `DeviceStatusState.network` was added with `props` updated. Honest unavailable states are handled for pills (dash for no fix, disabled Bluetooth icon, hidden volume pill off Android).
+>
+> ### Issues
+>
+> #### Critical (Must Fix)
+> None.
+>
+> #### Important (Should Fix)
+> 1. `launcher_status_bar.dart` `_Pill` (about diff line 1960): the compact-bar pill targets are 48 dp tall, which breaks the global 56 dp rule (and the chip is 36 dp). The brief fixes the bar at 48 dp, so this is plan-mandated. Either the owner accepts the exception for the compact bar, or the compact bar grows to 56 dp. The status-bar tests assert no tap-target size at all, so the exception is invisible. Add a test that records the intended minimum (width at least 56, plus a documented height).
+> 2. `launcher_status_bar.dart` `_Pills`: it wraps all pills in `FittedBox(fit: BoxFit.scaleDown)`. With large text or narrow bars, the whole row scales, including the tap targets, and can go below 56 in both dimensions without any test noticing. The fit matrix only checks "no exception". Assert pill size at 800x480, 1.3x, or stop scaling the targets (shrink the chip text, not the target).
+> 3. `launcher_status_bar.dart` `_Clock`/`_Pills` read `DashboardCubit` and `VolumeCubit`, which only Home provides, from a widget in `lib/shared/components`. Any other screen that adds the bar throws `ProviderNotFoundException`. The implementer flagged this. The 12/24-hour setting should come from an app-wide source, or the bar should take them as parameters. Acceptable for now, but record it for Task 10 and later screens.
+> 4. The compact landscape layout lost the 12/24-hour clock toggle (the old `HeroHeader` clock tap) and the status-bar clock does not toggle (`launcher_status_bar.dart` `_Clock`), so on short head units there is no way to change the setting. The README's "Clock & date ... Tap toggles 12/24-hour" row is now only true on wide layouts. Update the README row or restore the toggle (tap target on the clock, at least 56 dp).
+>
+> #### Minor (Nice to Have)
+> 1. Network pill is Ion when live; the mockups draw it muted (02 and 05). Use `on: false` for network (and probably Bluetooth) to match, or note the deliberate deviation.
+> 2. `_Pills` uses `context.watch<DeviceStatusCubit>()` and `context.watch<DayNightCubit>()`, so the whole row rebuilds on every state emission (the cubit has a ticker). Use `BlocSelector` or `select` for the fields used.
+> 3. Volume pill has no `onTap` and no tooltip. It is a non-interactive element in a bar of buttons. Fine per the brief, but its 56 dp target is dead space.
+> 4. Garage rail shows nothing selected and is 72 dp wide, while garage-v3 shows a selected Garage tile at 76 dp. Mismatch is noted in the report.
+> 5. `HomeMetrics.gap` at 1440x540 uses the content height, not the screen height, so the gap differs from the old behaviour. Cosmetic, noted in the report.
+> 6. `_WideLayout` now receives content-area `ScreenInfo`, and `screen.height < 640` / `isUltraWide` now evaluate against the area under the status bar, not the screen. Worth a glance when Task 10 touches the hero (cannot judge from the diff).
+> 7. The `Home` rail item opens nothing when tapped on Home (`_openEntry`). Harmless.
+>
+> ### Assessment
+>
+> **Task quality:** Needs fixes (small).
+>
+> **Reasoning:** The implementation is clean, complete against the brief, and matches the 1280x720 status bar and rail closely, with the dock removed thoroughly. The open items are the 56 dp rule on compact pills (which conflicts with the brief's 48 dp bar and needs an owner decision), the lack of tests that would catch scaled-down tap targets, the clock-toggle regression on short screens, and the Home-only cubit dependency of a shared widget.
+
+_Agent ID: a263dc26c9e6bc1a2_
+
+## Session 36 — 2026-12-13 — Task 9 fix round 1
+
+**You (dispatching `general-purpose`):**
+
+> Fix round 1 for Task 9. Findings from the task review (full review: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-9-review.md), with my rulings:
+>
+> 1. [Important] Compact status-bar pill targets are 48 dp tall (chip 36 dp), below the global ≥56 dp touch-target rule. RULING: grow the compact bar to 56 dp (`LauncherStatusBar.compactHeight` = 56) so every pill target is ≥56×56. Re-check the 1280×480 / 853×480 fit.
+> 2. [Important] `_Pills` wraps the pills in `FittedBox(fit: BoxFit.scaleDown)`, so at large text or narrow bars the tap targets scale below 56 dp unnoticed. Do not scale the targets: shrink or ellipsise the chip content instead. Add a test asserting every pill's hit box is ≥56×56 at 800×480 and 1280×480 at 1.3× text (and 1280×720).
+> 3. [Important] `_Clock`/`_Pills` in lib/shared/components read `DashboardCubit` and `VolumeCubit`, which only Home provides, so any other screen using the bar throws ProviderNotFoundException. Make the bar take what it needs from Home as parameters (e.g. `use24HourClock`, `onToggleClock`, volume state or a nullable volume value) and read only app-wide cubits itself. Add a test that pumps the bar without Dashboard/Volume cubits.
+> 4. [Important] The compact layout lost the 12/24-hour toggle; the status-bar clock doesn't toggle. Make the status-bar clock tappable (toggles 12/24, target ≥56 dp) on both bar sizes, and keep README's "Tap toggles 12/24-hour" row true. Test it.
+> 5. [Ruled from Minor — literal mockup] Network and Bluetooth pills must be drawn muted even when live (mockups 02/05); only GPS (with a fix) and day/night use Ion.
+> 6. [Minor, cheap] `_Pills` uses `context.watch` on DeviceStatusCubit/DayNightCubit, rebuilding the row on every tick. Use `select`/BlocSelector for the fields used.
+>
+> Do these with TDD where testable. Covering tests: test/shared/components/launcher_status_bar_test.dart (and the Home/rail tests you touched). Run them plus `flutter analyze`, then the full `flutter test`. Regenerate renders (`flutter test tool/render_screens/render_screens_test.dart`) and look at 02-home-hero and 25-home-short. Commit on dev (never stage CLAUDE.md or assets/cars). Append a "## Fix round 1" section to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-9-report.md with: what changed, covering tests, the commands run and their output. Then append your verbatim final reply under "## Final reply (fix 1)" in that file and return: status, commits, one-line test summary, concerns.
+
+**`general-purpose`:**
+
+>
+> Status: DONE_WITH_CONCERNS
+> Commits: 9eff90c fix(shell): 56 dp status-bar targets, clock toggle, no Home-only cubits (on top of 366a236)
+> Tests: analyze clean; full suite 1061 passed (6 new status-bar tests incl. 56×56 hit boxes at 1× and 1.3× on 800/853/1280×480 and 1280×720, standalone-bar test, clock toggle on both bar sizes); renders 02/25 regenerated and checked.
+> Concerns: the wide hero keeps its own clock until Task 10 (the hero clock test now targets it with `.last`); the compact rail's gaps are 2 dp to fit under the 56 dp bar; not checked with flutter run -d macos.
+
+_Agent ID: a5a9b77a5ebfe3460_
+
+## Session 37 — 2026-12-13 — Task 9 re-review round 1
+
+**You (dispatching `general-purpose`):**
+
+> You are doing a scoped re-review of Task 9 fix round 1 in the VELTRIX Flutter repo at /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX. Ignore the uncommitted CLAUDE.md and agent-log edits. Read your instructions in this file and follow them exactly. Write your complete report VERBATIM (not condensed) to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-9-rereview-1.md:
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/log/t9-rereview-1-prompt.md
+
+**`general-purpose`:**
+
+> ### Finding Verdicts
+>
+> 1. **Compact pill targets 48 dp tall; grow compact bar to 56** — ADDRESSED. launcher_status_bar.dart: `compactHeight = AppSpacing.minTouchTarget` (56). Pill target `minHeight` is now a flat `AppSpacing.minTouchTarget`; the border moved to `foregroundDecoration`, so the full 56 dp stays tappable. README and the test ('compact status bar is 56 dp') updated. 1280x480 / 853x480 fit re-checked: the rail was tightened (launcher_navigation.dart: compactPadding 6, compactGap xxs, 6 + 7x56 + 6x2 + 6 = 416 of 424 dp), and the 800x480 rail test now asserts `maxScrollExtent == 0`. Render 25-home-short.png shows the bar, all 7 rail icons with Settings at the bottom, the hero and the chip strip fitting with no clipping.
+> 2. **FittedBox scaling pill targets; add 56x56 hit-box test at 800x480 / 1280x480 at 1.3x and 1280x720** — ADDRESSED. The `FittedBox` around the `_Pills` row is gone. The pills are a plain `Row` with `Flexible` GPS, volume and day/night (flex 2) pills. The chip text is `Flexible` with `TextOverflow.ellipsis`. The target `ConstrainedBox` keeps a 56x56 minimum. The clock's `FittedBox` now sits inside a 56x56-minimum target, so only the digits scale. Tests ('touch targets' group, test/shared/launcher_status_bar_test.dart) assert rect width and height >= 56 for the clock and all five pills at 1x on 1280x720, 1280x480 and 800x480, and at 1.3x text on 1280x720, 1280x480, 853x480 and 800x480, with `takeException` null. This covers the sizes the finding asked for, plus more.
+> 3. **Bar reads Home-only DashboardCubit/VolumeCubit; take parameters; test without them** — ADDRESSED. `LauncherStatusBar` takes `use24HourClock`, `onToggleClock`, `volumePercent` and `volumeSilent`. The DashboardCubit and VolumeCubit imports are removed from launcher_status_bar.dart, and it reads only DeviceStatus, DayNight, Theme and MyVehicle. `_HomeStatusBar` in home_dashboard_page.dart selects the two Home values and passes them in. The test 'works without Home's cubits' pumps the bar in a bare MaterialApp with only the four app-wide cubits.
+> 4. **Status-bar clock must toggle 12/24 on both bar sizes, >= 56 dp, README true, tested** — ADDRESSED. `_Clock` is an `InkWell` with a 56x56 minimum target, button semantics, and `onTap` wired to `saveDashboardChange(setUse24HourClock(!use24Hour))` for both compact and wide (the same `_HomeStatusBar`). README now says "tap toggles it". The tests tap the clock at 1280x720 and 1280x480, check that AM/PM appears, and verify the save. The standalone test checks that the callback fires.
+> 5. **Bluetooth and network muted even when live; only GPS (with fix) and day/night Ion** — ADDRESSED. The Bluetooth and network pills no longer pass `on`, so they use the default muted colour. GPS keeps `on: hasFix` and day/night keeps `on: true`. The test 'Bluetooth and network pills stay muted; GPS with a fix and day/night use Ion' asserts the icon colours. Render 02-home-hero.png shows muted Bluetooth and Wi-Fi.
+> 6. **`context.watch` rebuilds on every tick; use select** — ADDRESSED. `_Pills` now uses `context.select` for the Bluetooth and network sources, `network`, `satellitesUsed`, `isDay`, the pending basis and the theme day/night mode. `_HomeStatusBar` also selects only `use24HourClock` and the volume status.
+>
+> ### New Breakage in the Fix Diff
+>
+> None Critical or Important.
+>
+> - Minor (launcher_status_bar.dart, `_Pills`/`_Pill`): at extreme width/scale combinations the `Flexible` pill could be given less than 56 dp, and the target's `minWidth` would then overflow rather than shrink. This is not reproduced: the tests pass at 1.3x text on 800x480 with no exception. It would show as an overflow, not as a silent shrink.
+> - Minor (test): the hero clock test now uses `.last` to pick the hero clock, because both clocks share the "Clock ..." label until Task 10 removes the hero clock. It is a temporary coupling to widget order.
+> - The report shows analyze clean, the targeted suites passing (101 tests), the full suite at 1061 passing and the render tests at 11 passing. This matches the diff, and I did not re-run them.
+>
+> ### Out-of-Scope Observations
+>
+> - Mockup-shots/25-home-short.jpg is an older mockup with no top status bar (it shows a logo in the rail and a clock at the top right). The render follows the approved status-bar IA from commit 366a236, which is outside this fix. The bar itself matches mockup 02's style.
+> - The mockup 02 render shows Bluetooth and network pills with a faint Ion-tinted border and glyph. The ruling for finding 5 says muted, and the code follows the ruling.
+> - The wide hero still has its own clock (Task 10 removes it), so two clocks show at 1280x720 in the meantime.
+>
+> ### Verdict
+>
+> **Fix round:** All findings addressed, no new Critical/Important breakage.
+
+_Agent ID: ab59445201c7b5c02_
