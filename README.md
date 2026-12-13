@@ -117,9 +117,9 @@ The entry route (`/`). Every widget runs on real data where the platform provide
 
 ### Status bar and navigation
 
-On landscape screens Home sits under the **status bar** (`LauncherStatusBar`, 64 dp; 48 dp on short head units) and beside the fixed **rail**.
+On landscape screens Home sits under the **status bar** (`LauncherStatusBar`, 64 dp; 56 dp on short head units) and beside the fixed **rail**.
 
-- **Status bar:** the VELTRIX mark, the saved car's name (“VELTRIX” until one is saved) and the date; the clock (follows the 12/24-hour setting); pills for Bluetooth and internet (open Status), GPS satellites in the fix or `—` (opens GPS status), media volume (Android only, where it can be read) and day/night (opens Settings › Appearance).
+- **Status bar:** the VELTRIX mark, the saved car's name (“VELTRIX” until one is saved) and the date; the clock (follows the 12/24-hour setting; tap toggles it); pills for Bluetooth and internet (open Status), GPS satellites in the fix or `—` (opens GPS status), media volume (Android only, where it can be read) and day/night (opens Settings › Appearance). Every pill and the clock are at least 56 × 56 dp; when space runs out the pill labels ellipsise, the targets never shrink. The bar reads only app-wide cubits; the screen passes the clock setting and volume.
 - **Rail:** Home, Maps, Music, Phone, Radio, Apps, with Settings at the bottom, always in that order. Labels show on screens at least 1000 × 600; shorter screens show icons with tooltips. Phone and Radio open placeholders until their modules ship.
 - **Phones:** a bottom bar with Home, Maps, Music, Apps and Settings.
 - The rail can no longer be customised. `DashboardPreferences.dock` from older versions stays in storage, unused.

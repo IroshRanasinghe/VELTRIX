@@ -294,7 +294,8 @@ void main() {
       await app.pump(tester);
       expect(dashboardCubit(tester).state.use24HourClock, isTrue);
 
-      await tester.tap(find.bySemanticsLabel(RegExp('^Clock')));
+      // The hero's clock (the status bar's has its own test).
+      await tester.tap(find.bySemanticsLabel(RegExp('^Clock')).last);
       await tester.pumpAndSettle();
       expect(dashboardCubit(tester).state.use24HourClock, isFalse);
       verify(() => app.repository.saveDashboard(any())).called(1);
@@ -405,6 +406,10 @@ void main() {
       // Every item is on screen without scrolling.
       final bottom = tester.getBottomLeft(items.last).dy;
       expect(bottom, lessThanOrEqualTo(480));
+      final scrollState = tester.state<ScrollableState>(
+        find.descendant(of: find.byType(LauncherRail), matching: find.byType(Scrollable)),
+      );
+      expect(scrollState.position.maxScrollExtent, 0);
       for (final entry in RailEntry.values) {
         expect(find.byTooltip(entry.label), findsOneWidget, reason: entry.name);
       }

@@ -12,10 +12,8 @@ import '../../core/extensions/context_extensions.dart';
 import '../../features/connectivity/domain/entities/source_status.dart';
 import '../../features/connectivity/domain/repositories/network_repository.dart';
 import '../../features/connectivity/presentation/bloc/device_status_cubit.dart';
-import '../../features/dashboard/presentation/bloc/dashboard_cubit.dart';
 import '../../features/dashboard/presentation/formatting/dashboard_format.dart';
 import '../../features/dashboard/presentation/widgets/home_common.dart';
-import '../../features/media/presentation/bloc/volume_cubit.dart';
 import '../../features/settings/presentation/bloc/day_night_cubit.dart';
 import '../../features/settings/presentation/bloc/theme_cubit.dart';
 import '../../features/settings/presentation/settings_routes.dart';
@@ -31,18 +29,37 @@ enum StatusBarPill { bluetooth, network, gps, volume, dayNight }
 /// status pills on the right. Each pill opens the screen that explains or
 /// fixes what it shows.
 ///
-/// Reads the app-wide `DeviceStatusCubit`, `DayNightCubit`, `ThemeCubit`
-/// and `MyVehicleCubit`, plus Home's `DashboardCubit` (the 12/24-hour
-/// setting) and `VolumeCubit`.
+/// Reads only app-wide cubits itself (`DeviceStatusCubit`,
+/// `DayNightCubit`, `ThemeCubit`, `MyVehicleCubit`); the screen that shows
+/// it passes the clock setting and the media volume, so any screen can use
+/// it.
 class LauncherStatusBar extends StatelessWidget {
-  const LauncherStatusBar({required this.compact, super.key});
+  const LauncherStatusBar({
+    required this.compact,
+    required this.use24HourClock,
+    required this.onToggleClock,
+    this.volumePercent,
+    this.volumeSilent = false,
+    super.key,
+  });
 
-  /// Short head units (mockup 25): a 48 dp bar with one line of text.
+  /// Short head units (mockup 25): a 56 dp bar with one line of text.
   final bool compact;
 
-  /// Mockup `.sbar` height, and the short-screen bar.
+  final bool use24HourClock;
+
+  /// The clock was tapped: switch between 12 and 24 hour.
+  final VoidCallback onToggleClock;
+
+  /// Media volume 0–100, or `null` where it can't be read (the pill hides).
+  final int? volumePercent;
+
+  /// Muted or at the bottom of its range.
+  final bool volumeSilent;
+
+  /// Mockup `.sbar` height; the short-screen bar is one touch target tall.
   static const double height = 64;
-  static const double compactHeight = 48;
+  static const double compactHeight = AppSpacing.minTouchTarget;
 
   static const Key clockKey = ValueKey('status-bar-clock');
   static Key keyOf(StatusBarPill pill) => ValueKey('status-pill-${pill.name}');
@@ -56,7 +73,8 @@ class LauncherStatusBar extends StatelessWidget {
       explicitChildNodes: true,
       child: Container(
         height: compact ? compactHeight : height,
-        decoration: BoxDecoration(
+        // Drawn over the content so the full height stays tappable.
+        foregroundDecoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: colors.outlineVariant)),
         ),
         child: CustomMultiChildLayout(
@@ -72,11 +90,15 @@ class LauncherStatusBar extends StatelessWidget {
             ),
             LayoutId(
               id: _Slot.clock,
-              child: _Clock(compact: compact),
+              child: _Clock(compact: compact, use24Hour: use24HourClock, onTap: onToggleClock),
             ),
             LayoutId(
               id: _Slot.pills,
-              child: _Pills(compact: compact),
+              child: _Pills(
+                compact: compact,
+                volumePercent: volumePercent,
+                volumeSilent: volumeSilent,
+              ),
             ),
           ],
         ),
@@ -97,7 +119,7 @@ abstract final class _Metrics {
   /// `.sbar` gap between its parts.
   static const double gap = AppSpacing.lg;
 
-  /// `.pill` height (36 dp on the 48 dp bar).
+  /// `.pill` height (36 dp on the short bar).
   static const double pill = 40;
   static const double compactPill = 36;
 
@@ -122,7 +144,8 @@ enum _Slot { mark, title, clock, pills }
 
 /// Places the parts as the mockup's flex row does: mark and title at the
 /// left, pills at the right, the clock centred in the space between. The
-/// title gives way first (ellipsis), then the pills scale down.
+/// title gives way first, then the pills' labels (both ellipsise); tap
+/// targets never shrink.
 class _BarLayout extends MultiChildLayoutDelegate {
   _BarLayout({required this.compact});
 
@@ -217,13 +240,14 @@ class _Title extends StatelessWidget {
 }
 
 class _Clock extends StatelessWidget {
-  const _Clock({required this.compact});
+  const _Clock({required this.compact, required this.use24Hour, required this.onTap});
 
   final bool compact;
+  final bool use24Hour;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final use24Hour = context.select((DashboardCubit c) => c.state.use24HourClock);
     final colors = context.colors;
     final size = compact ? _Metrics.compactClock : _Metrics.clock;
     return NowBuilder(
@@ -232,33 +256,53 @@ class _Clock extends StatelessWidget {
         final period = use24Hour ? null : DashboardFormat.dayPeriod(now);
         return Semantics(
           key: LauncherStatusBar.clockKey,
-          label: 'Time $time${period == null ? '' : ' $period'}',
+          button: true,
+          label:
+              'Clock $time${period == null ? '' : ' $period'}. '
+              'Tap to switch between 12 and 24 hour',
           excludeSemantics: true,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  time,
-                  maxLines: 1,
-                  style: AppTypography.numeral(fontSize: size, color: colors.onSurface),
-                ),
-                if (period != null) ...[
-                  const SizedBox(width: AppSpacing.xs),
-                  Text(
-                    period,
-                    maxLines: 1,
-                    style: AppTypography.numeral(
-                      fontSize: size * 16 / 34,
-                      fontWeight: FontWeight.w500,
-                      color: colors.onSurfaceVariant,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: AppRadius.mdAll,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: AppSpacing.minTouchTarget,
+                minHeight: AppSpacing.minTouchTarget,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                child: Center(
+                  widthFactor: 1,
+                  // Only the digits scale down; the target keeps its size.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(
+                          time,
+                          maxLines: 1,
+                          style: AppTypography.numeral(fontSize: size, color: colors.onSurface),
+                        ),
+                        if (period != null) ...[
+                          const SizedBox(width: AppSpacing.xs),
+                          Text(
+                            period,
+                            maxLines: 1,
+                            style: AppTypography.numeral(
+                              fontSize: size * 16 / 34,
+                              fontWeight: FontWeight.w500,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                ],
-              ],
+                ),
+              ),
             ),
           ),
         );
@@ -268,57 +312,58 @@ class _Clock extends StatelessWidget {
 }
 
 class _Pills extends StatelessWidget {
-  const _Pills({required this.compact});
+  const _Pills({required this.compact, required this.volumePercent, required this.volumeSilent});
 
   final bool compact;
+  final int? volumePercent;
+  final bool volumeSilent;
 
   @override
   Widget build(BuildContext context) {
-    final status = context.watch<DeviceStatusCubit>().state;
-    final audio = context.select((VolumeCubit c) => c.state.status);
-    final dayNight = context.watch<DayNightCubit>().state;
+    final bluetooth = context.select((DeviceStatusCubit c) => c.state.of(StatusSource.bluetooth));
+    final network = context.select((DeviceStatusCubit c) => c.state.of(StatusSource.network));
+    final networkKind = context.select((DeviceStatusCubit c) => c.state.network);
+    final satellites = context.select((DeviceStatusCubit c) => c.state.satellitesUsed);
+    final isDay = context.select((DayNightCubit c) => c.state.isDay);
+    final pending = context.select((DayNightCubit c) => c.state.basis == DayNightBasis.pending);
     final mode = context.select((ThemeCubit c) => c.state.dayNight);
 
-    final bluetooth = status.of(StatusSource.bluetooth);
-    final network = status.of(StatusSource.network);
-    final satellites = status.satellitesUsed;
     final hasFix = satellites != null && satellites > 0;
-    final period = dayNight.isDay ? 'Day' : 'Night';
+    final period = isDay ? 'Day' : 'Night';
     final dayNightLabel = switch (mode) {
       DayNightMode.alwaysDay || DayNightMode.alwaysNight => period,
-      _ when dayNight.basis == DayNightBasis.pending => 'Auto',
+      _ when pending => 'Auto',
       _ => 'Auto · $period',
     };
 
     void open(String route) => context.push(route);
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: Alignment.centerRight,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _Pill(
-            pill: StatusBarPill.bluetooth,
-            compact: compact,
-            icon: bluetooth.isLive ? Icons.bluetooth_rounded : Icons.bluetooth_disabled_rounded,
-            on: bluetooth.isLive,
-            semantics: 'Bluetooth: ${bluetooth.headline}. Open status',
-            onTap: () => open(FeatureDestination.connectivity.path),
-          ),
-          _Pill(
-            pill: StatusBarPill.network,
-            compact: compact,
-            icon: switch (status.network) {
-              NetworkKind.wifi => Icons.wifi_rounded,
-              NetworkKind.mobile => Icons.signal_cellular_alt_rounded,
-              NetworkKind.none => Icons.wifi_off_rounded,
-              null => Icons.wifi_find_rounded,
-            },
-            on: network.isLive,
-            semantics: 'Internet: ${network.headline}. Open status',
-            onTap: () => open(FeatureDestination.connectivity.path),
-          ),
-          _Pill(
+    // Pills with a label are Flexible: when space runs out their labels
+    // ellipsise (day/night first gets twice the share); targets stay 56 dp.
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Bluetooth and internet are muted even when live (mockups 02, 05).
+        _Pill(
+          pill: StatusBarPill.bluetooth,
+          compact: compact,
+          icon: bluetooth.isLive ? Icons.bluetooth_rounded : Icons.bluetooth_disabled_rounded,
+          semantics: 'Bluetooth: ${bluetooth.headline}. Open status',
+          onTap: () => open(FeatureDestination.connectivity.path),
+        ),
+        _Pill(
+          pill: StatusBarPill.network,
+          compact: compact,
+          icon: switch (networkKind) {
+            NetworkKind.wifi => Icons.wifi_rounded,
+            NetworkKind.mobile => Icons.signal_cellular_alt_rounded,
+            NetworkKind.none => Icons.wifi_off_rounded,
+            null => Icons.wifi_find_rounded,
+          },
+          semantics: 'Internet: ${network.headline}. Open status',
+          onTap: () => open(FeatureDestination.connectivity.path),
+        ),
+        Flexible(
+          child: _Pill(
             pill: StatusBarPill.gps,
             compact: compact,
             icon: hasFix ? Icons.gps_fixed_rounded : Icons.gps_not_fixed_rounded,
@@ -329,32 +374,36 @@ class _Pills extends StatelessWidget {
                 : 'GPS: no fix. Open GPS status',
             onTap: () => open(AppRoutes.gpsStatus),
           ),
-          if (audio != null)
-            _Pill(
+        ),
+        if (volumePercent case final percent?)
+          Flexible(
+            child: _Pill(
               pill: StatusBarPill.volume,
               compact: compact,
-              icon: audio.isSilent ? Icons.volume_off_rounded : Icons.volume_up_rounded,
-              text: '${audio.percent}',
-              semantics: audio.muted ? 'Volume muted' : 'Volume ${audio.percent} percent',
+              icon: volumeSilent ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+              text: '$percent',
+              semantics: volumeSilent ? 'Volume muted' : 'Volume $percent percent',
             ),
-          _Pill(
+          ),
+        Flexible(
+          flex: 2,
+          child: _Pill(
             pill: StatusBarPill.dayNight,
             compact: compact,
-            icon: dayNight.isDay ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+            icon: isDay ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
             text: dayNightLabel,
             on: true,
             semantics: 'Day and night: $dayNightLabel. Open appearance settings',
             onTap: () => open(SettingsGroup.appearance.path),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
 /// Mockup `.pill`: a 40 dp rounded chip (s3 fill, line border, 13 px
-/// muted text; Ion when [on]) inside a tap target of at least 56 dp wide
-/// and as tall as the bar allows.
+/// muted text; Ion when [on]) inside a tap target of at least 56 × 56 dp.
 class _Pill extends StatelessWidget {
   const _Pill({
     required this.pill,
@@ -394,13 +443,16 @@ class _Pill extends StatelessWidget {
           Icon(icon, size: _Metrics.pillIcon, color: foreground),
           if (text case final text?) ...[
             const SizedBox(width: _Metrics.pillGap),
-            Text(
-              text,
-              maxLines: 1,
-              style: context.textStyles.bodySmall?.copyWith(
-                fontSize: _Metrics.pillText,
-                fontWeight: FontWeight.w400,
-                color: foreground,
+            Flexible(
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.textStyles.bodySmall?.copyWith(
+                  fontSize: _Metrics.pillText,
+                  fontWeight: FontWeight.w400,
+                  color: foreground,
+                ),
               ),
             ),
           ],
@@ -408,9 +460,9 @@ class _Pill extends StatelessWidget {
       ),
     );
     final target = ConstrainedBox(
-      constraints: BoxConstraints(
+      constraints: const BoxConstraints(
         minWidth: AppSpacing.minTouchTarget,
-        minHeight: compact ? LauncherStatusBar.compactHeight : AppSpacing.minTouchTarget,
+        minHeight: AppSpacing.minTouchTarget,
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: _Metrics.gap / 2),

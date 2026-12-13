@@ -46,11 +46,12 @@ abstract final class _RailMetrics {
   static const double label = 10;
 
   /// `.rail` padding and gap (8). Short screens close the gaps so seven
-  /// 56 dp items fit an 800×480 unit under the 48 dp status bar.
+  /// 56 dp items fit a 480 dp unit under the 56 dp status bar without
+  /// scrolling (6 + 7 × 56 + 6 × 2 + 6 = 416 of 424 dp).
   static const double padding = 14;
-  static const double compactPadding = AppSpacing.sm;
+  static const double compactPadding = 6;
   static const double gap = AppSpacing.sm;
-  static const double compactGap = AppSpacing.xs;
+  static const double compactGap = AppSpacing.xxs;
 
   /// The VELTRIX mark at the top, where there is no status bar (Garage).
   static const double mark = 34;

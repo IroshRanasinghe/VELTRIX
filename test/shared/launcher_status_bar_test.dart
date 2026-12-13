@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:veltrix/app/router/app_routes.dart';
+import 'package:veltrix/app/theme/app_tokens.dart';
 import 'package:veltrix/core/di/injection.dart';
 import 'package:veltrix/core/platform/platform_capabilities.dart';
 import 'package:veltrix/features/connectivity/domain/repositories/network_repository.dart';
@@ -148,12 +151,119 @@ void main() {
     expect(pillText(tester, StatusBarPill.dayNight), 'Day');
   });
 
-  testWidgets('compact status bar is 48 dp on short head units', (tester) async {
+  testWidgets('compact status bar is 56 dp on short head units', (tester) async {
     setMediaScreen(tester, const Size(1280, 480));
     await pumpHome(tester, liveApp());
     final bar = find.byType(LauncherStatusBar);
-    expect(tester.getSize(bar).height, 48);
+    expect(tester.getSize(bar).height, 56);
     expect(find.descendant(of: bar, matching: find.textContaining('Toyota Aqua')), findsOneWidget);
+  });
+
+  testWidgets('Bluetooth and network pills stay muted; GPS with a fix and day/night use Ion', (
+    tester,
+  ) async {
+    setMediaScreen(tester, const Size(1280, 720));
+    await pumpHome(tester, liveApp());
+    final colors = Theme.of(tester.element(find.byType(LauncherStatusBar))).colorScheme;
+    Color? iconColor(StatusBarPill p) =>
+        tester.widget<Icon>(find.descendant(of: pill(p), matching: find.byType(Icon))).color;
+    expect(iconColor(StatusBarPill.bluetooth), colors.onSurfaceVariant);
+    expect(iconColor(StatusBarPill.network), colors.onSurfaceVariant);
+    expect(iconColor(StatusBarPill.gps), colors.primary);
+    expect(iconColor(StatusBarPill.dayNight), colors.primary);
+  });
+
+  for (final size in const [Size(1280, 720), Size(1280, 480)]) {
+    testWidgets('tapping the clock toggles 12/24-hour · $size', (tester) async {
+      setMediaScreen(tester, size);
+      final app = liveApp();
+      await pumpHome(tester, app);
+      final clock = find.byKey(LauncherStatusBar.clockKey);
+      final period = DateTime.now().hour < 12 ? 'AM' : 'PM';
+      expect(find.descendant(of: clock, matching: find.text(period)), findsNothing);
+      await tester.tap(clock);
+      await tester.pump();
+      expect(find.descendant(of: clock, matching: find.text(period)), findsOneWidget);
+      verify(() => app.repository.saveDashboard(any())).called(1);
+    });
+  }
+
+  group('touch targets', () {
+    Future<void> expectTargets(WidgetTester tester, Size size) async {
+      setMediaScreen(tester, size);
+      await getIt.reset();
+      await pumpHome(tester, liveApp());
+      for (final finder in [
+        find.byKey(LauncherStatusBar.clockKey),
+        for (final p in StatusBarPill.values) pill(p),
+      ]) {
+        final rect = tester.getRect(finder);
+        expect(
+          rect.width,
+          greaterThanOrEqualTo(AppSpacing.minTouchTarget),
+          reason: '$size $finder',
+        );
+        expect(
+          rect.height,
+          greaterThanOrEqualTo(AppSpacing.minTouchTarget),
+          reason: '$size $finder',
+        );
+      }
+      expect(tester.takeException(), isNull);
+    }
+
+    testWidgets('pill and clock hit boxes are at least 56x56 at 1x', (tester) async {
+      for (final size in const [Size(1280, 720), Size(1280, 480), Size(800, 480)]) {
+        await expectTargets(tester, size);
+      }
+    });
+
+    testWidgets('pill and clock hit boxes are at least 56x56 at 1.3x text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      for (final size in const [Size(1280, 720), Size(1280, 480), Size(853, 480), Size(800, 480)]) {
+        await expectTargets(tester, size);
+      }
+    });
+  });
+
+  testWidgets('works without Home\'s cubits (only app-wide ones)', (tester) async {
+    setMediaScreen(tester, const Size(1280, 720));
+    final app = liveApp();
+    addTearDown(app.deviceStatusCubit.close);
+    addTearDown(app.dayNightCubit.close);
+    addTearDown(app.myVehicleCubit.close);
+    addTearDown(app.themeCubit.close);
+    var toggles = 0;
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: app.themeCubit),
+          BlocProvider.value(value: app.dayNightCubit),
+          BlocProvider.value(value: app.myVehicleCubit),
+          BlocProvider.value(value: app.deviceStatusCubit),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                LauncherStatusBar(
+                  compact: false,
+                  use24HourClock: false,
+                  onToggleClock: () => toggles++,
+                  volumePercent: 42,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(pillText(tester, StatusBarPill.volume), '42');
+    expect(find.text('VELTRIX'), findsOneWidget);
+    await tester.tap(find.byKey(LauncherStatusBar.clockKey));
+    expect(toggles, 1);
   });
 
   group('fits', () {

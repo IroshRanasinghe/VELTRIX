@@ -160,7 +160,7 @@ class _LandscapeShell extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      LauncherStatusBar(compact: layout == HomeLayout.compactLandscape),
+      _HomeStatusBar(compact: layout == HomeLayout.compactLandscape),
       Expanded(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -181,6 +181,30 @@ class _LandscapeShell extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// The status bar with Home's clock setting (tap toggles 12/24-hour) and
+/// media volume. Its own widget, so only it rebuilds when they change.
+class _HomeStatusBar extends StatelessWidget {
+  const _HomeStatusBar({required this.compact});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final use24Hour = context.select((DashboardCubit c) => c.state.use24HourClock);
+    final audio = context.select((VolumeCubit c) => c.state.status);
+    return LauncherStatusBar(
+      compact: compact,
+      use24HourClock: use24Hour,
+      onToggleClock: () => saveDashboardChange(
+        context,
+        () => context.read<DashboardCubit>().setUse24HourClock(value: !use24Hour),
+      ),
+      volumePercent: audio?.percent,
+      volumeSilent: audio?.isSilent ?? false,
+    );
+  }
 }
 
 /// Wide head units, landscape tablets, POS, laptops and desktops, beside
