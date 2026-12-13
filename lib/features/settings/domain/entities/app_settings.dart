@@ -58,9 +58,10 @@ abstract class DashboardPreferences with _$DashboardPreferences {
     /// list is a deliberately empty dashboard.
     List<DashboardWidgetPlacement>? layout,
 
-    /// Modules pinned to the navigation rail / bottom bar, by
-    /// `FeatureDestination` name, in order. `null` means the default dock.
-    /// Home and Settings are always present and are not stored here.
+    /// Unused: modules the user once pinned to the navigation rail, by
+    /// `FeatureDestination` name. The rail is fixed since phase 1 (Home,
+    /// Maps, Music, Phone, Radio, Apps, Settings); the field stays so
+    /// stored settings keep loading and saving unchanged.
     List<String>? dock,
   }) = _DashboardPreferences;
 

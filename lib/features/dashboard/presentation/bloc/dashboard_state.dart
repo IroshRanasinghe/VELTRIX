@@ -10,7 +10,6 @@ final class DashboardState extends Equatable {
     this.showSeconds = false,
     this.units = UnitSystem.metric,
     this.editing = false,
-    this.dock = DashboardCatalog.defaultDock,
   });
 
   /// `false` until preferences are read; the grid stays empty meanwhile so
@@ -34,9 +33,6 @@ final class DashboardState extends Equatable {
   final UnitSystem units;
   final bool editing;
 
-  /// Modules pinned to the rail / bottom bar, by `FeatureDestination` name.
-  final List<String> dock;
-
   /// Tiles the user removed, which can be added back.
   List<DashboardWidgetKind> get hiddenKinds {
     final visible = {for (final p in placements) p.kind};
@@ -52,7 +48,6 @@ final class DashboardState extends Equatable {
     List<String>? favoriteIds,
     bool? use24HourClock,
     bool? editing,
-    List<String>? dock,
   }) => DashboardState(
     loaded: loaded,
     isDefaultLayout: isDefaultLayout ?? this.isDefaultLayout,
@@ -62,7 +57,6 @@ final class DashboardState extends Equatable {
     showSeconds: showSeconds,
     units: units,
     editing: editing ?? this.editing,
-    dock: dock ?? this.dock,
   );
 
   @override
@@ -75,6 +69,5 @@ final class DashboardState extends Equatable {
     showSeconds,
     units,
     editing,
-    dock,
   ];
 }

@@ -134,11 +134,6 @@ class _Toolbar extends StatelessWidget {
                           icon: const Icon(Icons.add_rounded),
                           label: const Text('Add'),
                         ),
-                      IconButton(
-                        tooltip: 'Customize navigation',
-                        icon: const Icon(Icons.view_sidebar_rounded),
-                        onPressed: () => editDock(context),
-                      ),
                       TextButton(
                         style: compactButton,
                         onPressed: () => confirmDashboardReset(context),

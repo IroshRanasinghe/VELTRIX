@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:veltrix/app/router/app_routes.dart';
+import 'package:veltrix/app/theme/app_tokens.dart';
 import 'package:veltrix/core/di/injection.dart';
 import 'package:veltrix/core/responsive/screen_info.dart';
 import 'package:veltrix/core/utils/result.dart';
@@ -346,46 +347,88 @@ void main() {
       expect(router.state.uri.path, AppRoutes.settings);
     });
 
-    testWidgets('long-pressing a rail module customizes the dock', (tester) async {
-      setScreen(tester, const Size(1280, 720));
-      final app = TestApp();
-      await app.pump(tester);
-
-      await tester.longPress(
-        find.descendant(of: find.byType(LauncherRail), matching: find.text('Apps')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Navigation'), findsWidgets);
-      await tester.tap(find.widgetWithText(CheckboxListTile, 'Apps'));
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
-
-      expect(dashboardCubit(tester).state.dock, isNot(contains('apps')));
-      expect(
-        find.descendant(of: find.byType(LauncherRail), matching: find.text('Apps')),
-        findsNothing,
-      );
-      verify(() => app.repository.saveDashboard(any())).called(1);
-    });
-
-    testWidgets('the dock holds at most five modules', (tester) async {
+    testWidgets('rail has the 7 fixed entries in order', (tester) async {
       setScreen(tester, const Size(1280, 720));
       await TestApp().pump(tester);
-      await tester.longPress(
-        find.descendant(of: find.byType(LauncherRail), matching: find.text('Media')),
-      );
-      await tester.pumpAndSettle();
-      // Five are pinned by default, so unpinned modules cannot be ticked.
-      final voice = tester.widget<CheckboxListTile>(find.widgetWithText(CheckboxListTile, 'Voice'));
-      expect(voice.onChanged, isNull);
+      final rail = find.byType(LauncherRail);
+      final labels = [
+        for (final entry in RailEntry.values)
+          tester.getTopLeft(find.descendant(of: rail, matching: find.text(entry.label))).dy,
+      ];
+      expect(RailEntry.values.map((e) => e.label), [
+        'Home',
+        'Maps',
+        'Music',
+        'Phone',
+        'Radio',
+        'Apps',
+        'Settings',
+      ]);
+      expect(labels, [...labels]..sort());
+      expect(tester.widget<LauncherRail>(rail).selected, RailEntry.home);
     });
 
-    testWidgets('phone bottom bar shows Home, three modules and Settings', (tester) async {
+    testWidgets('rail entries open their routes', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final router = await TestApp().pump(tester);
+      for (final (entry, path) in [
+        (RailEntry.maps, FeatureDestination.navigation.path),
+        (RailEntry.music, FeatureDestination.media.path),
+        (RailEntry.phone, FeatureDestination.phone.path),
+        (RailEntry.radio, FeatureDestination.radio.path),
+        (RailEntry.apps, FeatureDestination.apps.path),
+        (RailEntry.settings, AppRoutes.settings),
+      ]) {
+        await tester.tap(
+          find.descendant(of: find.byType(LauncherRail), matching: find.text(entry.label)),
+        );
+        await tester.pumpAndSettle();
+        expect(router.state.uri.path, path, reason: entry.name);
+        router.go(AppRoutes.home);
+        await tester.pumpAndSettle();
+      }
+    });
+
+    testWidgets('rail fits 800x480 with 7 items', (tester) async {
+      setScreen(tester, const Size(800, 480));
+      await liveDataApp().pump(tester);
+      final items = find.descendant(
+        of: find.byType(LauncherRail),
+        matching: find.byKey(const ValueKey('rail-item')),
+      );
+      expect(items, findsNWidgets(7));
+      for (final element in items.evaluate()) {
+        final box = element.renderObject! as RenderBox;
+        expect(box.size.height, greaterThanOrEqualTo(AppSpacing.minTouchTarget));
+        expect(box.size.width, greaterThanOrEqualTo(AppSpacing.minTouchTarget));
+      }
+      // Every item is on screen without scrolling.
+      final bottom = tester.getBottomLeft(items.last).dy;
+      expect(bottom, lessThanOrEqualTo(480));
+      for (final entry in RailEntry.values) {
+        expect(find.byTooltip(entry.label), findsOneWidget, reason: entry.name);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('bottom bar has 5 entries on phones', (tester) async {
       setScreen(tester, const Size(390, 844));
       final router = await TestApp().pump(tester);
-      final bar = find.byType(NavigationBar);
-      expect(tester.widget<NavigationBar>(bar).destinations, hasLength(5));
-      await tester.tap(find.descendant(of: bar, matching: find.text('Navigation')));
+      final bar = find.byType(LauncherBottomBar);
+      expect(LauncherBottomBar.entries, [
+        RailEntry.home,
+        RailEntry.maps,
+        RailEntry.music,
+        RailEntry.apps,
+        RailEntry.settings,
+      ]);
+      final items = find.descendant(of: bar, matching: find.byKey(const ValueKey('bar-item')));
+      expect(items, findsNWidgets(5));
+      for (final element in items.evaluate()) {
+        final box = element.renderObject! as RenderBox;
+        expect(box.size.height, greaterThanOrEqualTo(AppSpacing.minTouchTarget));
+      }
+      await tester.tap(find.descendant(of: bar, matching: find.byTooltip('Maps')));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, FeatureDestination.navigation.path);
     });

@@ -178,35 +178,14 @@ void main() {
     verifyNever(() => repository.saveDashboard(any()));
   });
 
-  group('dock', () {
-    test('defaults until the user pins modules', () async {
-      final cubit = await loaded();
-      expect(cubit.state.dock, DashboardCatalog.defaultDock);
-    });
-
-    test('setDock persists the order, capped at the maximum', () async {
-      final cubit = await loaded();
-      await cubit.setDock([
-        'apps',
-        'media',
-        'navigation',
-        'vehicle',
-        'connectivity',
-        'drivingMode',
-      ]);
-      expect(cubit.state.dock, ['apps', 'media', 'navigation', 'vehicle', 'connectivity']);
-      final saved =
-          verify(() => repository.saveDashboard(captureAny())).captured.last
-              as DashboardPreferences;
-      expect(saved.dock, cubit.state.dock);
-    });
-
-    test('restores a stored dock', () async {
-      stored(const AppSettings(dashboard: DashboardPreferences(dock: ['apps'])));
-      final cubit = DashboardCubit(repository);
-      await cubit.load();
-      expect(cubit.state.dock, ['apps']);
-    });
+  test('a stored dock from older versions survives saves (the rail is fixed now)', () async {
+    stored(const AppSettings(dashboard: DashboardPreferences(dock: ['apps'])));
+    final cubit = DashboardCubit(repository);
+    await cubit.load();
+    await cubit.setUse24HourClock(value: false);
+    final saved =
+        verify(() => repository.saveDashboard(captureAny())).captured.last as DashboardPreferences;
+    expect(saved.dock, ['apps']);
   });
 
   blocTest<DashboardCubit, DashboardState>(

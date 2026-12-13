@@ -9,8 +9,6 @@ import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/responsive/responsive_layout.dart';
 import '../../../../core/responsive/screen_info.dart';
-import '../../../dashboard/presentation/bloc/dashboard_cubit.dart';
-import '../../../dashboard/presentation/widgets/dashboard_actions.dart';
 import '../../../dashboard/presentation/widgets/launcher_navigation.dart';
 import '../bloc/garage_cubit.dart';
 import '../layout/garage_layout.dart';
@@ -23,14 +21,8 @@ class GaragePage extends StatelessWidget {
   const GaragePage({super.key});
 
   @override
-  Widget build(BuildContext context) => MultiBlocProvider(
-    providers: [
-      BlocProvider(create: (_) => getIt<GarageCubit>()..load()),
-      // The rail shows the user's pinned modules.
-      BlocProvider(create: (_) => getIt<DashboardCubit>()..load()),
-    ],
-    child: const GarageView(),
-  );
+  Widget build(BuildContext context) =>
+      BlocProvider(create: (_) => getIt<GarageCubit>()..load(), child: const GarageView());
 }
 
 class GarageView extends StatelessWidget {
@@ -159,15 +151,11 @@ class _LandscapeLayout extends StatelessWidget {
   final bool compact;
   final bool desktop;
 
-  /// garage-v3's rail: 76 px, icons only.
-  static const double _rail = 76;
-
   /// Desktop picker; compact picker is a share of the width.
   static const double _desktopPicker = 540;
 
   @override
   Widget build(BuildContext context) {
-    final dock = context.select((DashboardCubit c) => c.state.dock);
     final pickerWidth = desktop
         ? _desktopPicker
         : compact
@@ -178,18 +166,11 @@ class _LandscapeLayout extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         LauncherRail(
-          dock: resolveDock(dock),
           labelled: false,
-          flat: true,
-          width: _rail,
-          current: FeatureDestination.vehicle,
-          onOpenHome: () => _guarded(context, () => context.go(AppRoutes.home)),
-          onOpen: (destination) {
-            if (destination == FeatureDestination.vehicle) return;
-            unawaited(_guarded(context, () => context.go(destination.path)));
-          },
-          onOpenSettings: () => unawaited(_guarded(context, () => context.go(AppRoutes.settings))),
-          onCustomize: () => unawaited(editDock(context)),
+          showMark: true,
+          // The Garage isn't a rail entry (it opens from the hero's car).
+          selected: null,
+          onOpen: (entry) => unawaited(_guarded(context, () => context.go(entry.route))),
         ),
         Expanded(
           child: GarageStage(compact: compact, onReset: () => unawaited(_confirmReset(context))),

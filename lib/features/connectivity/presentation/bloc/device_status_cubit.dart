@@ -25,6 +25,7 @@ final class DeviceStatusState extends Equatable {
     this.satellitesUsed,
     this.lastFixAt,
     this.locationAvailability,
+    this.network,
   });
 
   /// One entry per [StatusSource], in its order.
@@ -39,13 +40,17 @@ final class DeviceStatusState extends Equatable {
   /// `null` until the first check.
   final LocationAvailability? locationAvailability;
 
+  /// The current link (the status bar picks its icon from it); `null`
+  /// until the first check.
+  final NetworkKind? network;
+
   /// How many sources are [SourceState.live].
   int get availableCount => sources.where((s) => s.isLive).length;
 
   SourceStatus of(StatusSource source) => sources.firstWhere((s) => s.source == source);
 
   @override
-  List<Object?> get props => [sources, satellitesUsed, lastFixAt, locationAvailability];
+  List<Object?> get props => [sources, satellitesUsed, lastFixAt, locationAvailability, network];
 }
 
 /// Every device source at a glance (spec §7, mockup 11). App-wide: the
@@ -233,6 +238,7 @@ class DeviceStatusCubit extends Cubit<DeviceStatusState> {
         satellitesUsed: satellites?.where((s) => s.usedInFix).length,
         lastFixAt: inputs.fix?.timestamp,
         locationAvailability: inputs.availability,
+        network: inputs.network,
       ),
     );
   }

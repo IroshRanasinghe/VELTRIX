@@ -17,12 +17,12 @@ enum HomeLayout {
   /// Bottom bar; a full-width hero over media and tiles side by side.
   tabletPortrait,
 
-  /// Slim icon rail; one-line status row; hero beside a narrow media panel;
+  /// Compact status bar; icon rail; hero beside a narrow media panel;
   /// tiles become a chip strip.
   compactLandscape,
 
-  /// Labelled rail; chamfered hero on the left; media panel over the tile
-  /// grid in a capped right column.
+  /// Status bar; labelled rail; chamfered hero on the left; media panel
+  /// over the tile grid in a capped right column.
   wide;
 
   static HomeLayout of(ScreenInfo screen) {
@@ -44,10 +44,6 @@ abstract final class HomeMetrics {
   /// Whether rail items carry labels: wide layouts with room for them.
   static bool railLabelled(HomeLayout layout, ScreenInfo screen) =>
       layout == HomeLayout.wide && screen.width >= 1000 && screen.height >= 600;
-
-  /// Rail width: labelled, or icons only on short or narrow screens.
-  static double railWidth(HomeLayout layout, ScreenInfo screen) =>
-      railLabelled(layout, screen) ? 92 : 72;
 
   /// Right column (media + tiles) on wide screens. Stays capped so extra
   /// width goes to the hero.

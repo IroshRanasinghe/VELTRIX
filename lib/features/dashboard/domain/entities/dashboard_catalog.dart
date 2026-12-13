@@ -51,20 +51,6 @@ abstract final class DashboardCatalog {
     'module:vehicle',
   ];
 
-  /// Modules on the navigation rail / bottom bar until the user picks their
-  /// own, by `FeatureDestination` name.
-  static const List<String> defaultDock = [
-    'media',
-    'navigation',
-    'apps',
-    'vehicle',
-    'connectivity',
-  ];
-
-  /// Most modules the dock holds besides the fixed Home and Settings, so
-  /// the rail fits a 480 dp tall head unit without scrolling.
-  static const int maxDockItems = 5;
-
   /// Sizes [kind] supports; empty for kinds that are not tiles.
   static List<DashboardWidgetSize> sizesOf(DashboardWidgetKind kind) =>
       allowedSizes[kind] ?? const [];

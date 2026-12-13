@@ -45,7 +45,9 @@ enum FeatureDestination {
     Icons.speed_rounded,
     'Distraction-free driving view',
   ),
-  screenSaver('/screen-saver', 'Screen Saver', Icons.nightlight_round, 'Idle and ambient display');
+  screenSaver('/screen-saver', 'Screen Saver', Icons.nightlight_round, 'Idle and ambient display'),
+  phone('/phone', 'Phone', Icons.phone_rounded, 'Calls and contacts from your phone'),
+  radio('/radio', 'Radio', Icons.radio_rounded, 'FM and internet radio');
 
   const FeatureDestination(this.path, this.label, this.icon, this.description);
 
