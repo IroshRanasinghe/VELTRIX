@@ -25,8 +25,10 @@ class AppearancePane extends StatelessWidget {
       SizedBox(height: AppSpacing.lg),
       _AccentChips(),
       SizedBox(height: AppSpacing.lg),
-      // Mockup 17's row grid: Full screen is the right-hand cell.
-      SettingsColumns(children: [null, _FullScreenRow()]),
+      // Mockup 17's row grid. Its other toggles (speed-coloured gauge, live
+      // car motion, welcome) come in later phases, so Full screen takes the
+      // first cell rather than leaving the left half empty.
+      SettingsColumns(children: [_FullScreenRow()]),
     ],
   );
 }

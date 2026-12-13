@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:veltrix/app/theme/app_theme.dart';
 import 'package:veltrix/core/di/injection.dart';
 import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
@@ -117,11 +118,14 @@ void main() {
     expect(weightOf('Match my car'), FontWeight.w400);
   });
 
-  testWidgets('full screen sits in the right column with the mockup subtitle', (tester) async {
+  testWidgets('full screen takes the grid\'s first cell, with the mockup subtitle', (tester) async {
     await _pumpAppearance(tester);
     final pane = tester.getRect(find.byType(AppearancePane));
     final row = tester.getRect(find.byType(SettingsSwitchRow));
-    expect(row.left, greaterThan(pane.center.dx));
+    // No empty left half: the later-phase toggles that shared its row are
+    // left out.
+    expect(row.left, pane.left);
+    expect(row.right, lessThan(pane.center.dx));
     expect(find.text('Hide Android status and navigation bars'), findsOneWidget);
   });
 
@@ -142,7 +146,12 @@ void main() {
 
     await _tapText(tester, 'Match my car');
 
-    expect(_activeTheme(tester).colorScheme.primary, const Color(_red));
+    // At night the paint is lifted until it reads on the surface (4.5:1).
+    final theme = _activeTheme(tester);
+    expect(
+      theme.colorScheme.primary,
+      AppTheme.readableOn(const Color(_red), theme.scaffoldBackgroundColor),
+    );
     expect(find.textContaining('too neutral'), findsNothing);
     verify(() => app.repository.saveTheme(const ThemePreferences(matchVehicle: true))).called(1);
   });

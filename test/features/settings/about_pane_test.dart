@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -173,6 +174,34 @@ void main() {
     expect(app.generalSettingsCubit.state, const GeneralSettings());
   });
 
+  testWidgets('a reset that finishes after the pane closed still reaches the live app', (
+    tester,
+  ) async {
+    final app = TestApp(
+      stored: const AppSettings(
+        theme: ThemePreferences(accent: AccentColorOption.purple),
+        general: GeneralSettings(units: UnitSystem.imperial),
+      ),
+    );
+    setMediaScreen(tester, const Size(1280, 720));
+    final storage = Completer<Result<void>>();
+    when(app.repository.reset).thenAnswer((_) => storage.future);
+    final router = await app.pump(tester, initialLocation: SettingsGroup.about.path);
+
+    await _tap(tester, find.text('Reset…'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Reset'));
+    await tester.pump();
+    router.go(SettingsGroup.appearance.path);
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutPane), findsNothing);
+
+    storage.complete(const Success(null));
+    await tester.pumpAndSettle();
+
+    expect(app.themeCubit.state, const ThemePreferences());
+    expect(app.generalSettingsCubit.state, const GeneralSettings());
+  });
+
   testWidgets('a failed reset says so and keeps the current settings', (tester) async {
     final app = TestApp(
       stored: const AppSettings(general: GeneralSettings(units: UnitSystem.imperial)),
@@ -212,6 +241,21 @@ void main() {
 
       expect(cubit.state.reset, ResetStatus.done);
       expect(cubit.state.carNotForgotten, isTrue);
+    });
+
+    test('closing during a reset still finishes it and reports done', () async {
+      final settings = MockSettingsRepository();
+      final storage = Completer<Result<void>>();
+      when(settings.reset).thenAnswer((_) => storage.future);
+      final vehicles = FakeVehicleProfileRepository(_aqua);
+      final cubit = build(settings, vehicles);
+
+      final outcome = cubit.resetAll(forgetCar: true);
+      await cubit.close();
+      storage.complete(const Success(null));
+
+      expect(await outcome, ResetStatus.done);
+      expect(vehicles.clears, 1);
     });
 
     test('a failed settings reset leaves the car alone', () async {

@@ -16,19 +16,25 @@ abstract final class AppTheme {
     AccentColorOption accent = AccentColorOption.cyan,
 
     /// Overrides [accent] with any colour, e.g. the paint for "Match my car".
+    /// On the night palettes it is lightened until it reads on the surface
+    /// (see [minNightAccentContrast]); day themes derive their own tone.
     int? accentArgb,
 
     /// Settings › Driving › Density. Compact tightens Material components;
     /// tap targets stay padded and VELTRIX's own controls keep 56 dp.
     DisplayDensity density = DisplayDensity.comfort,
   }) {
-    final accentColor = Color(accentArgb ?? accent.argb);
     final isLight = mode == AppThemeMode.light;
     final palette = switch (mode) {
       AppThemeMode.automotive => AppColors.automotive,
       AppThemeMode.dark => AppColors.dark,
       AppThemeMode.light => AppColors.light,
     };
+    final accentColor = accentArgb == null
+        ? Color(accent.argb)
+        : isLight
+        ? Color(accentArgb)
+        : readableOn(Color(accentArgb), palette.surface);
     final scheme = _colorScheme(palette, accentColor, isLight: isLight);
     final textTheme = AppTypography.textTheme(palette.onSurface, palette.onSurfaceVariant);
 
@@ -185,6 +191,26 @@ abstract final class AppTheme {
       outlineVariant: palette.outlineVariant,
       error: isLight ? AppColors.dangerDay : AppColors.danger,
     );
+  }
+
+  /// The accent colours text and icons a driver glances at (eyebrows,
+  /// status pills, the selected rail glyph), so a custom accent must reach
+  /// the WCAG text contrast on the night surface.
+  static const double minNightAccentContrast = 4.5;
+
+  /// [color] with its lightness raised (hue and saturation kept) until it
+  /// reaches [minContrast] against [background]; unchanged when it already
+  /// does.
+  static Color readableOn(
+    Color color,
+    Color background, {
+    double minContrast = minNightAccentContrast,
+  }) {
+    var hsl = HSLColor.fromColor(color);
+    while (_contrast(hsl.toColor(), background) < minContrast && hsl.lightness < 1) {
+      hsl = hsl.withLightness((hsl.lightness + 0.01).clamp(0.0, 1.0));
+    }
+    return hsl.toColor().withValues(alpha: color.a);
   }
 
   static double _contrast(Color a, Color b) {
