@@ -12,7 +12,7 @@ Every screen, panel or widget you build or change must follow the VELTRIX mockup
   - `veltrix-v4.html`: the Home layouts (Hero, Atlas, Cockpit), Welcome, GPS status and Settings › Appearance.
   - `garage-v3.html`: the Garage, with round paint medallions.
   - `veltrix-v5.html`: Settings › My vehicle, Documents & Fuel QR, Car health (OBD-II) and All apps.
-  - `veltrix-v6.html`: Maps, Music, Radio, Vehicle & device status, Driving mode, Screen saver; Settings › Driving, Media & start-up, Places, Status & permissions and About; Home with nothing available; Settings locked while moving.
+  - `veltrix-v6.html`: Maps, Music, Radio, Vehicle & device status, Driving mode, Screen saver; Settings › Driving, Media & start-up, Places, Status & permissions and About; Home with nothing available; Settings locked while moving (superseded: Settings never lock, see below).
   - `other-screens.html`: older 1440×540 drafts, replaced by `veltrix-v6.html`. Don't build from it.
   - `home-v2.html`: Home on short screens (1280×480) and phones.
 - **If the server isn't running,** start it:
@@ -43,6 +43,6 @@ The four car images in the mockups match that app's renders. They are for develo
 ## Honest data and driving safety
 
 - Every live value is real, or clearly marked unavailable or demo.
-- Nothing that needs typing or setup is allowed while the car is moving.
+- **Settings and the Garage never lock while driving** (owner decision, 2026-12-13). Every setting, the Garage pickers and their dialogs stay usable while the car is moving. Don't add `MovingLock`-style locks, a "locked while you drive" banner or a Moving chip to them. This overrides mockup 24 and the moving-lock rules in spec section 8 for these screens.
 
 See the spec, sections 7 and 8.
