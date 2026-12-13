@@ -857,7 +857,7 @@ class GaragePaintMedallion extends StatelessWidget {
 
 /// Every Garage control in one widget — CAR MODEL and its selector, PAINT
 /// with the finish switch, the medallions, and the photo / save actions —
-/// so it can be locked as a unit while the vehicle is moving.
+/// so every layout places them as one block.
 class GaragePickerPanel extends StatelessWidget {
   const GaragePickerPanel({
     this.compact = false,

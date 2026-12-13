@@ -18,6 +18,9 @@ class FakeLocationRepository implements LocationRepository {
   /// Availability after a permission request; defaults to [current].
   LocationAvailability? afterRequest;
   int requestCount = 0;
+
+  /// How many times [availability] was called.
+  int availabilityCalls = 0;
   final List<LocationAvailability> openedSettingsFor = [];
   final StreamController<LocationFix> _fixes = StreamController.broadcast();
 
@@ -26,6 +29,7 @@ class FakeLocationRepository implements LocationRepository {
 
   @override
   Future<LocationAvailability> availability({bool request = false}) async {
+    availabilityCalls++;
     if (request && current == LocationAvailability.denied) {
       requestCount++;
       current = afterRequest ?? current;
