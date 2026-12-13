@@ -52,6 +52,7 @@ Cross-cutting rules:
 | The dashboard's mini player uses the media feature's `MediaPlayerCubit` | The dashboard composes modules. Its old `MediaSessionRepository`/`NowPlaying` stub was removed instead of being kept as a second copy of the media domain. |
 | Media integration is a platform channel written in the app (`android/.../media/`), not a pub package | No maintained package reads *other* apps' sessions through `MediaSessionManager`. Packages like `audio_service` publish the app's own session, which VELTRIX doesn't have. |
 | `DayNightCubit` takes `ThemeCubit`, and `MyVehicleCubit` is app-wide | The theme must follow the day/night setting and the saved vehicle on every screen, so both live above the router in `VeltrixApp`. `DayNightCubit` reads the day/night setting from `ThemeCubit` (the one source of theme preferences) instead of a second copy. |
+| Maps hand-off opens apps by URI (`url_launcher`), Android only; other platforms open the Google Maps web link | VELTRIX never draws routes. App links use `LaunchMode.externalNonBrowserApplication`, because a `waze.com` link would otherwise open in a browser when Waze is missing and the fallback would never run. |
 | Weather uses its own Dio (`createPublicApiDio`), not `ApiClient` | `ApiClient` targets the app's backend and adds the auth token. A third-party API must never receive that token. |
 
 ## Folder structure
@@ -286,10 +287,11 @@ flutter test --coverage
 | Media domain (position extrapolation, capabilities, primary session, inventory, history JSON, formatting) | `test/features/media/media_domain_test.dart` |
 | Media platform channel: payload parsing, method contract, error handling, artwork cache, one shared native listener, non-Android behaviour | `test/features/media/media_platform_test.dart` |
 | Listening history (10 s rule, skips, several apps), history storage, player/volume/library cubits | `test/features/media/media_state_test.dart` |
+| Maps hand-off: URIs and encoding for Google Maps and Waze, fallback order (preferred, other app, web, failed), throwing launches, desktop web link, installed apps | `test/features/navigation/maps_launcher_test.dart` |
 | Routing | `test/app/router/app_router_test.dart` |
 | Settings shell: wide two-pane vs portrait push, URL follows the group, moving banner, every screen × Midnight/Graphite/Daylight, 1.3× text | `test/features/settings/settings_page_test.dart` |
 | Appearance pane: day/night (honest Follow car / clock notes), night style, Match my car (neutral paint → Ion), full screen; locked while moving; fit matrix | `test/features/settings/appearance_pane_test.dart` |
-| Driving pane: units, speed source (Car computer disabled: needs OBD-II), density, motion (Reduced/Off disable animations); persistence; locked while moving; fit matrix | `test/features/settings/driving_pane_test.dart` |
+| Driving pane: units, speed source (Car computer disabled: needs OBD-II), density, motion (Reduced/Off disable animations); persistence; locked while moving; Default maps app picker (installed apps only, never locked); fit matrix | `test/features/settings/driving_pane_test.dart` |
 | Settings row widgets: switch row, segment (sublabels, disabled reason, locked dimming), status pill tones | `test/features/settings/settings_rows_test.dart` |
 | Theme configuration | `test/app/theme/app_theme_test.dart` |
 | Day/night (solar calculator, polar day/night, location loss, clock fallback, Follow car) and the Match-my-car accent | `test/features/settings/day_night_test.dart`; app-level theme wiring in `test/app/app_test.dart` |

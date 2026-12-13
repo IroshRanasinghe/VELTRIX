@@ -1164,7 +1164,8 @@ as List<String>,
 mixin _$GeneralSettings {
 
 @JsonKey(unknownEnumValue: UnitSystem.metric) UnitSystem get units; bool get keepScreenOn; int get screenSaverTimeoutSeconds;@JsonKey(unknownEnumValue: SpeedSource.auto) SpeedSource get speedSource;/// BCP-47 tag, `null` follows the system locale.
- String? get localeTag;
+ String? get localeTag;/// The maps app addresses and searches are handed to.
+@JsonKey(unknownEnumValue: MapsApp.googleMaps) MapsApp get mapsApp;
 /// Create a copy of GeneralSettings
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1177,16 +1178,16 @@ $GeneralSettingsCopyWith<GeneralSettings> get copyWith => _$GeneralSettingsCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GeneralSettings&&(identical(other.units, units) || other.units == units)&&(identical(other.keepScreenOn, keepScreenOn) || other.keepScreenOn == keepScreenOn)&&(identical(other.screenSaverTimeoutSeconds, screenSaverTimeoutSeconds) || other.screenSaverTimeoutSeconds == screenSaverTimeoutSeconds)&&(identical(other.speedSource, speedSource) || other.speedSource == speedSource)&&(identical(other.localeTag, localeTag) || other.localeTag == localeTag));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GeneralSettings&&(identical(other.units, units) || other.units == units)&&(identical(other.keepScreenOn, keepScreenOn) || other.keepScreenOn == keepScreenOn)&&(identical(other.screenSaverTimeoutSeconds, screenSaverTimeoutSeconds) || other.screenSaverTimeoutSeconds == screenSaverTimeoutSeconds)&&(identical(other.speedSource, speedSource) || other.speedSource == speedSource)&&(identical(other.localeTag, localeTag) || other.localeTag == localeTag)&&(identical(other.mapsApp, mapsApp) || other.mapsApp == mapsApp));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,units,keepScreenOn,screenSaverTimeoutSeconds,speedSource,localeTag);
+int get hashCode => Object.hash(runtimeType,units,keepScreenOn,screenSaverTimeoutSeconds,speedSource,localeTag,mapsApp);
 
 @override
 String toString() {
-  return 'GeneralSettings(units: $units, keepScreenOn: $keepScreenOn, screenSaverTimeoutSeconds: $screenSaverTimeoutSeconds, speedSource: $speedSource, localeTag: $localeTag)';
+  return 'GeneralSettings(units: $units, keepScreenOn: $keepScreenOn, screenSaverTimeoutSeconds: $screenSaverTimeoutSeconds, speedSource: $speedSource, localeTag: $localeTag, mapsApp: $mapsApp)';
 }
 
 
@@ -1197,7 +1198,7 @@ abstract mixin class $GeneralSettingsCopyWith<$Res>  {
   factory $GeneralSettingsCopyWith(GeneralSettings value, $Res Function(GeneralSettings) _then) = _$GeneralSettingsCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(unknownEnumValue: UnitSystem.metric) UnitSystem units, bool keepScreenOn, int screenSaverTimeoutSeconds,@JsonKey(unknownEnumValue: SpeedSource.auto) SpeedSource speedSource, String? localeTag
+@JsonKey(unknownEnumValue: UnitSystem.metric) UnitSystem units, bool keepScreenOn, int screenSaverTimeoutSeconds,@JsonKey(unknownEnumValue: SpeedSource.auto) SpeedSource speedSource, String? localeTag,@JsonKey(unknownEnumValue: MapsApp.googleMaps) MapsApp mapsApp
 });
 
 
@@ -1214,14 +1215,15 @@ class _$GeneralSettingsCopyWithImpl<$Res>
 
 /// Create a copy of GeneralSettings
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? units = null,Object? keepScreenOn = null,Object? screenSaverTimeoutSeconds = null,Object? speedSource = null,Object? localeTag = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? units = null,Object? keepScreenOn = null,Object? screenSaverTimeoutSeconds = null,Object? speedSource = null,Object? localeTag = freezed,Object? mapsApp = null,}) {
   return _then(_self.copyWith(
 units: null == units ? _self.units : units // ignore: cast_nullable_to_non_nullable
 as UnitSystem,keepScreenOn: null == keepScreenOn ? _self.keepScreenOn : keepScreenOn // ignore: cast_nullable_to_non_nullable
 as bool,screenSaverTimeoutSeconds: null == screenSaverTimeoutSeconds ? _self.screenSaverTimeoutSeconds : screenSaverTimeoutSeconds // ignore: cast_nullable_to_non_nullable
 as int,speedSource: null == speedSource ? _self.speedSource : speedSource // ignore: cast_nullable_to_non_nullable
 as SpeedSource,localeTag: freezed == localeTag ? _self.localeTag : localeTag // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,mapsApp: null == mapsApp ? _self.mapsApp : mapsApp // ignore: cast_nullable_to_non_nullable
+as MapsApp,
   ));
 }
 
@@ -1306,10 +1308,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: UnitSystem.metric)  UnitSystem units,  bool keepScreenOn,  int screenSaverTimeoutSeconds, @JsonKey(unknownEnumValue: SpeedSource.auto)  SpeedSource speedSource,  String? localeTag)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: UnitSystem.metric)  UnitSystem units,  bool keepScreenOn,  int screenSaverTimeoutSeconds, @JsonKey(unknownEnumValue: SpeedSource.auto)  SpeedSource speedSource,  String? localeTag, @JsonKey(unknownEnumValue: MapsApp.googleMaps)  MapsApp mapsApp)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _GeneralSettings() when $default != null:
-return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_that.speedSource,_that.localeTag);case _:
+return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_that.speedSource,_that.localeTag,_that.mapsApp);case _:
   return orElse();
 
 }
@@ -1327,10 +1329,10 @@ return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: UnitSystem.metric)  UnitSystem units,  bool keepScreenOn,  int screenSaverTimeoutSeconds, @JsonKey(unknownEnumValue: SpeedSource.auto)  SpeedSource speedSource,  String? localeTag)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: UnitSystem.metric)  UnitSystem units,  bool keepScreenOn,  int screenSaverTimeoutSeconds, @JsonKey(unknownEnumValue: SpeedSource.auto)  SpeedSource speedSource,  String? localeTag, @JsonKey(unknownEnumValue: MapsApp.googleMaps)  MapsApp mapsApp)  $default,) {final _that = this;
 switch (_that) {
 case _GeneralSettings():
-return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_that.speedSource,_that.localeTag);case _:
+return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_that.speedSource,_that.localeTag,_that.mapsApp);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1347,10 +1349,10 @@ return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: UnitSystem.metric)  UnitSystem units,  bool keepScreenOn,  int screenSaverTimeoutSeconds, @JsonKey(unknownEnumValue: SpeedSource.auto)  SpeedSource speedSource,  String? localeTag)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: UnitSystem.metric)  UnitSystem units,  bool keepScreenOn,  int screenSaverTimeoutSeconds, @JsonKey(unknownEnumValue: SpeedSource.auto)  SpeedSource speedSource,  String? localeTag, @JsonKey(unknownEnumValue: MapsApp.googleMaps)  MapsApp mapsApp)?  $default,) {final _that = this;
 switch (_that) {
 case _GeneralSettings() when $default != null:
-return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_that.speedSource,_that.localeTag);case _:
+return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_that.speedSource,_that.localeTag,_that.mapsApp);case _:
   return null;
 
 }
@@ -1362,7 +1364,7 @@ return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_
 @JsonSerializable()
 
 class _GeneralSettings implements GeneralSettings {
-  const _GeneralSettings({@JsonKey(unknownEnumValue: UnitSystem.metric) this.units = UnitSystem.metric, this.keepScreenOn = true, this.screenSaverTimeoutSeconds = 300, @JsonKey(unknownEnumValue: SpeedSource.auto) this.speedSource = SpeedSource.auto, this.localeTag});
+  const _GeneralSettings({@JsonKey(unknownEnumValue: UnitSystem.metric) this.units = UnitSystem.metric, this.keepScreenOn = true, this.screenSaverTimeoutSeconds = 300, @JsonKey(unknownEnumValue: SpeedSource.auto) this.speedSource = SpeedSource.auto, this.localeTag, @JsonKey(unknownEnumValue: MapsApp.googleMaps) this.mapsApp = MapsApp.googleMaps});
   factory _GeneralSettings.fromJson(Map<String, dynamic> json) => _$GeneralSettingsFromJson(json);
 
 @override@JsonKey(unknownEnumValue: UnitSystem.metric) final  UnitSystem units;
@@ -1371,6 +1373,8 @@ class _GeneralSettings implements GeneralSettings {
 @override@JsonKey(unknownEnumValue: SpeedSource.auto) final  SpeedSource speedSource;
 /// BCP-47 tag, `null` follows the system locale.
 @override final  String? localeTag;
+/// The maps app addresses and searches are handed to.
+@override@JsonKey(unknownEnumValue: MapsApp.googleMaps) final  MapsApp mapsApp;
 
 /// Create a copy of GeneralSettings
 /// with the given fields replaced by the non-null parameter values.
@@ -1385,16 +1389,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _GeneralSettings&&(identical(other.units, units) || other.units == units)&&(identical(other.keepScreenOn, keepScreenOn) || other.keepScreenOn == keepScreenOn)&&(identical(other.screenSaverTimeoutSeconds, screenSaverTimeoutSeconds) || other.screenSaverTimeoutSeconds == screenSaverTimeoutSeconds)&&(identical(other.speedSource, speedSource) || other.speedSource == speedSource)&&(identical(other.localeTag, localeTag) || other.localeTag == localeTag));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _GeneralSettings&&(identical(other.units, units) || other.units == units)&&(identical(other.keepScreenOn, keepScreenOn) || other.keepScreenOn == keepScreenOn)&&(identical(other.screenSaverTimeoutSeconds, screenSaverTimeoutSeconds) || other.screenSaverTimeoutSeconds == screenSaverTimeoutSeconds)&&(identical(other.speedSource, speedSource) || other.speedSource == speedSource)&&(identical(other.localeTag, localeTag) || other.localeTag == localeTag)&&(identical(other.mapsApp, mapsApp) || other.mapsApp == mapsApp));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,units,keepScreenOn,screenSaverTimeoutSeconds,speedSource,localeTag);
+int get hashCode => Object.hash(runtimeType,units,keepScreenOn,screenSaverTimeoutSeconds,speedSource,localeTag,mapsApp);
 
 @override
 String toString() {
-  return 'GeneralSettings(units: $units, keepScreenOn: $keepScreenOn, screenSaverTimeoutSeconds: $screenSaverTimeoutSeconds, speedSource: $speedSource, localeTag: $localeTag)';
+  return 'GeneralSettings(units: $units, keepScreenOn: $keepScreenOn, screenSaverTimeoutSeconds: $screenSaverTimeoutSeconds, speedSource: $speedSource, localeTag: $localeTag, mapsApp: $mapsApp)';
 }
 
 
@@ -1405,7 +1409,7 @@ abstract mixin class _$GeneralSettingsCopyWith<$Res> implements $GeneralSettings
   factory _$GeneralSettingsCopyWith(_GeneralSettings value, $Res Function(_GeneralSettings) _then) = __$GeneralSettingsCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(unknownEnumValue: UnitSystem.metric) UnitSystem units, bool keepScreenOn, int screenSaverTimeoutSeconds,@JsonKey(unknownEnumValue: SpeedSource.auto) SpeedSource speedSource, String? localeTag
+@JsonKey(unknownEnumValue: UnitSystem.metric) UnitSystem units, bool keepScreenOn, int screenSaverTimeoutSeconds,@JsonKey(unknownEnumValue: SpeedSource.auto) SpeedSource speedSource, String? localeTag,@JsonKey(unknownEnumValue: MapsApp.googleMaps) MapsApp mapsApp
 });
 
 
@@ -1422,14 +1426,15 @@ class __$GeneralSettingsCopyWithImpl<$Res>
 
 /// Create a copy of GeneralSettings
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? units = null,Object? keepScreenOn = null,Object? screenSaverTimeoutSeconds = null,Object? speedSource = null,Object? localeTag = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? units = null,Object? keepScreenOn = null,Object? screenSaverTimeoutSeconds = null,Object? speedSource = null,Object? localeTag = freezed,Object? mapsApp = null,}) {
   return _then(_GeneralSettings(
 units: null == units ? _self.units : units // ignore: cast_nullable_to_non_nullable
 as UnitSystem,keepScreenOn: null == keepScreenOn ? _self.keepScreenOn : keepScreenOn // ignore: cast_nullable_to_non_nullable
 as bool,screenSaverTimeoutSeconds: null == screenSaverTimeoutSeconds ? _self.screenSaverTimeoutSeconds : screenSaverTimeoutSeconds // ignore: cast_nullable_to_non_nullable
 as int,speedSource: null == speedSource ? _self.speedSource : speedSource // ignore: cast_nullable_to_non_nullable
 as SpeedSource,localeTag: freezed == localeTag ? _self.localeTag : localeTag // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,mapsApp: null == mapsApp ? _self.mapsApp : mapsApp // ignore: cast_nullable_to_non_nullable
+as MapsApp,
   ));
 }
 

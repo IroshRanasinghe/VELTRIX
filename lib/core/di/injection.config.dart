@@ -84,6 +84,9 @@ import 'package:veltrix/features/media/presentation/bloc/media_player_cubit.dart
     as _i237;
 import 'package:veltrix/features/media/presentation/bloc/volume_cubit.dart'
     as _i147;
+import 'package:veltrix/features/navigation/data/url_maps_launcher.dart'
+    as _i163;
+import 'package:veltrix/features/navigation/domain/maps_launcher.dart' as _i414;
 import 'package:veltrix/features/places/data/local_places_repository.dart'
     as _i63;
 import 'package:veltrix/features/places/domain/repositories/places_repository.dart'
@@ -181,6 +184,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i754.AppRouter>(
       () => _i754.AppRouter(gh<_i762.AppLogger>()),
       dispose: (i) => i.dispose(),
+    );
+    gh.lazySingleton<_i414.MapsLauncher>(
+      () => _i163.UrlMapsLauncher.system(gh<_i488.PlatformCapabilities>()),
     );
     gh.factory<_i141.PowerCubit>(
       () => _i141.PowerCubit(gh<_i862.PowerRepository>()),

@@ -3,10 +3,11 @@ import 'package:injectable/injectable.dart';
 
 import '../../../../core/utils/result.dart';
 import '../../../../shared/models/theme_options.dart';
+import '../../../navigation/domain/maps_app.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/repositories/settings_repository.dart';
 
-/// App-wide general settings: units and the speedometer source. Startup
+/// App-wide general settings: units, the speedometer source and the maps app. Startup
 /// [apply]s the stored values.
 @lazySingleton
 class GeneralSettingsCubit extends Cubit<GeneralSettings> {
@@ -21,6 +22,8 @@ class GeneralSettingsCubit extends Cubit<GeneralSettings> {
 
   Future<Result<void>> setSpeedSource(SpeedSource source) =>
       _update(state.copyWith(speedSource: source));
+
+  Future<Result<void>> setMapsApp(MapsApp app) => _update(state.copyWith(mapsApp: app));
 
   /// Applies immediately, then persists (as `ThemeCubit` does).
   Future<Result<void>> _update(GeneralSettings next) async {

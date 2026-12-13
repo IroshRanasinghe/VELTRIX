@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:veltrix/core/di/injection.dart';
+import 'package:veltrix/features/navigation/domain/maps_app.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/settings_routes.dart';
 import 'package:veltrix/features/settings/presentation/widgets/panes/driving_pane.dart';
@@ -17,9 +18,10 @@ Future<TestApp> _pumpDriving(
   WidgetTester tester, {
   AppSettings stored = const AppSettings(),
   Size size = const Size(1280, 720),
+  Set<MapsApp> installed = const {MapsApp.googleMaps, MapsApp.waze},
 }) async {
   setMediaScreen(tester, size);
-  final app = TestApp(stored: stored);
+  final app = TestApp(stored: stored, installedMapsApps: installed);
   await app.pump(tester, initialLocation: SettingsGroup.driving.path);
   return app;
 }
@@ -123,6 +125,53 @@ void main() {
       find.descendant(of: find.byType(DrivingPane), matching: find.byIcon(Icons.lock_rounded)),
       findsNWidgets(4),
     );
+  });
+
+  group('default maps app', () {
+    testWidgets('shows the current app and is not locked while moving', (tester) async {
+      final app = await _pumpDriving(
+        tester,
+        stored: const AppSettings(general: GeneralSettings(mapsApp: MapsApp.waze)),
+      );
+      expect(find.text('Default maps app'), findsOneWidget);
+      expect(find.text('Waze'), findsOneWidget);
+
+      await startMoving(tester, app);
+      await _tapText(tester, 'Default maps app');
+      expect(find.byType(SimpleDialog), findsOneWidget);
+    });
+
+    testWidgets('driving pane lists only installed maps apps', (tester) async {
+      await _pumpDriving(tester, installed: {MapsApp.waze});
+
+      await _tapText(tester, 'Default maps app');
+
+      final dialog = find.byType(SimpleDialog);
+      expect(find.descendant(of: dialog, matching: find.text('Waze')), findsOneWidget);
+      expect(find.descendant(of: dialog, matching: find.text('Google Maps')), findsNothing);
+    });
+
+    testWidgets('picking an app saves it', (tester) async {
+      final app = await _pumpDriving(tester);
+
+      await _tapText(tester, 'Default maps app');
+      await tester.tap(find.descendant(of: find.byType(SimpleDialog), matching: find.text('Waze')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SimpleDialog), findsNothing);
+      expect(app.generalSettingsCubit.state.mapsApp, MapsApp.waze);
+      verify(
+        () => app.repository.saveGeneral(const GeneralSettings(mapsApp: MapsApp.waze)),
+      ).called(1);
+    });
+
+    testWidgets('with no maps app installed it says so', (tester) async {
+      await _pumpDriving(tester, installed: const {});
+
+      await _tapText(tester, 'Default maps app');
+
+      expect(find.textContaining('No maps app found'), findsOneWidget);
+    });
   });
 
   group('fits every screen', () {

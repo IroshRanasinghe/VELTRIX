@@ -2,6 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../../shared/models/dashboard_layout.dart';
 import '../../../../shared/models/theme_options.dart';
+import '../../../navigation/domain/maps_app.dart';
 
 part 'app_settings.freezed.dart';
 part 'app_settings.g.dart';
@@ -122,6 +123,9 @@ abstract class GeneralSettings with _$GeneralSettings {
 
     /// BCP-47 tag, `null` follows the system locale.
     String? localeTag,
+
+    /// The maps app addresses and searches are handed to.
+    @JsonKey(unknownEnumValue: MapsApp.googleMaps) @Default(MapsApp.googleMaps) MapsApp mapsApp,
   }) = _GeneralSettings;
 
   factory GeneralSettings.fromJson(Map<String, Object?> json) => _$GeneralSettingsFromJson(json);

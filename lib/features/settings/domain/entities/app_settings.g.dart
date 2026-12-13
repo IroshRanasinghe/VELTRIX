@@ -160,6 +160,9 @@ _GeneralSettings _$GeneralSettingsFromJson(Map<String, dynamic> json) => _Genera
       ) ??
       SpeedSource.auto,
   localeTag: json['localeTag'] as String?,
+  mapsApp:
+      $enumDecodeNullable(_$MapsAppEnumMap, json['mapsApp'], unknownValue: MapsApp.googleMaps) ??
+      MapsApp.googleMaps,
 );
 
 Map<String, dynamic> _$GeneralSettingsToJson(_GeneralSettings instance) => <String, dynamic>{
@@ -168,6 +171,7 @@ Map<String, dynamic> _$GeneralSettingsToJson(_GeneralSettings instance) => <Stri
   'screenSaverTimeoutSeconds': instance.screenSaverTimeoutSeconds,
   'speedSource': _$SpeedSourceEnumMap[instance.speedSource]!,
   'localeTag': ?instance.localeTag,
+  'mapsApp': _$MapsAppEnumMap[instance.mapsApp]!,
 };
 
 const _$UnitSystemEnumMap = {UnitSystem.metric: 'metric', UnitSystem.imperial: 'imperial'};
@@ -177,3 +181,5 @@ const _$SpeedSourceEnumMap = {
   SpeedSource.gps: 'gps',
   SpeedSource.carComputer: 'carComputer',
 };
+
+const _$MapsAppEnumMap = {MapsApp.googleMaps: 'googleMaps', MapsApp.waze: 'waze'};

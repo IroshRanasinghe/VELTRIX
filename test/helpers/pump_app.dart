@@ -20,6 +20,8 @@ import 'package:veltrix/features/dashboard/presentation/bloc/weather_cubit.dart'
 import 'package:veltrix/features/media/presentation/bloc/media_library_cubit.dart';
 import 'package:veltrix/features/media/presentation/bloc/media_player_cubit.dart';
 import 'package:veltrix/features/media/presentation/bloc/volume_cubit.dart';
+import 'package:veltrix/features/navigation/domain/maps_app.dart';
+import 'package:veltrix/features/navigation/domain/maps_launcher.dart';
 import 'package:veltrix/features/places/presentation/bloc/places_cubit.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/bloc/day_night_cubit.dart';
@@ -33,6 +35,7 @@ import 'package:veltrix/features/vehicle/presentation/bloc/my_vehicle_cubit.dart
 import 'dashboard_fakes.dart';
 import 'media_fakes.dart';
 import 'mocks.dart';
+import 'navigation_fakes.dart';
 import 'places_fakes.dart';
 import 'vehicle_fakes.dart';
 
@@ -54,6 +57,9 @@ class TestApp {
     FakeVehicleProfileRepository? vehicleProfiles,
     FakeVehiclePhotoRepository? vehiclePhotos,
     FakePlacesRepository? places,
+
+    /// Which maps apps are installed. Both, by default.
+    Set<MapsApp> installedMapsApps = const {MapsApp.googleMaps, MapsApp.waze},
 
     /// The day/night clock. The default is late evening in UTC: night by
     /// the clock fallback and at the default test fix (Colombo), so page
@@ -102,6 +108,7 @@ class TestApp {
     placesCubit = PlacesCubit(placesRepository);
     myVehicleCubit = MyVehicleCubit(vehicleCatalogueRepository, vehicleProfileRepository);
     getIt
+      ..registerSingleton<MapsLauncher>(FakeMapsLauncher(installedMapsApps))
       ..registerFactory<StartupCubit>(
         () => StartupCubit(repository, minimumDuration: Duration.zero),
       )
