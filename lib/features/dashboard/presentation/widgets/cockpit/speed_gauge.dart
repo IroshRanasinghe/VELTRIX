@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -120,12 +121,12 @@ class SpeedGauge extends StatelessWidget {
                           shown == null ? '—' : '${shown.round()}',
                           maxLines: 1,
                           style: AppTypography.numeral(
-                            fontSize: side * 0.4,
-                            fontWeight: FontWeight.w600,
+                            fontSize: side * 0.43,
+                            fontWeight: FontWeight.w500,
                             color: shown == null
                                 ? colors.onSurfaceVariant.withValues(alpha: 0.6)
                                 : colors.onSurface,
-                          ),
+                          ).copyWith(letterSpacing: side * -0.03),
                         ),
                         SizedBox(height: side * 0.03),
                         Text(
@@ -163,7 +164,7 @@ class _HeadingPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final text = '${DashboardFormat.cardinal(degrees)} ${(degrees % 360).round()}°';
+    final text = '${DashboardFormat.cardinal(degrees)} ${degrees.round() % 360}°';
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceContainerHighest.withValues(alpha: 0.6),
@@ -260,10 +261,10 @@ class SpeedGaugePainter extends CustomPainter {
       canvas.drawCircle(cap, stroke / 2, Paint()..color = fillColor);
     }
 
-    final ringRadius = radius - stroke / 2 - side * 0.07;
+    final ringRadius = radius - stroke / 2 - side * 0.025;
     final dot = Paint()..color = dotColor;
-    // Fine dots every eighth of a label step; the minor ticks are larger.
-    final dotStep = labelStep / 8;
+    // Fine dots every sixteenth of a label step; the minor ticks are larger.
+    final dotStep = labelStep / 16;
     for (var v = 0.0; v <= scaleMax + 0.001; v += dotStep) {
       final isLabel = (v % labelStep).abs() < 0.001 && v > 0;
       final isMinor = (v % minorStep).abs() < 0.001;
@@ -277,7 +278,7 @@ class SpeedGaugePainter extends CustomPainter {
         painter.paint(canvas, at - Offset(painter.width / 2, painter.height / 2));
         painter.dispose();
       } else if (v > 0) {
-        canvas.drawCircle(at, side * (isMinor ? 0.004 : 0.0025), dot);
+        canvas.drawCircle(at, side * (isMinor ? 0.003 : 0.002), dot);
       }
     }
   }
@@ -293,9 +294,9 @@ class SpeedGaugePainter extends CustomPainter {
       labelStyle != old.labelStyle;
 }
 
-/// The [SpeedGauge] wired to [TelemetryCubit]. A narrow selector rebuilds only
-/// this widget on a new speed or heading, and the acceleration tone is
-/// calculated from the real readings.
+/// The [SpeedGauge] wired to [TelemetryCubit]. Only a NEW speed reading feeds
+/// the acceleration tone, and the tone falls back to steady when readings stop
+/// for longer than the window (a stalled GPS never leaves the gauge amber).
 class TelemetrySpeedGauge extends StatefulWidget {
   const TelemetrySpeedGauge({
     required this.units,
@@ -309,39 +310,78 @@ class TelemetrySpeedGauge extends StatefulWidget {
   final bool coloured;
   final double maxKmh;
 
-  /// The clock the tone's readings are stamped with; a seam for tests.
+  /// The clock readings are stamped with; a seam for tests.
   final DateTime Function() now;
 
   @override
   State<TelemetrySpeedGauge> createState() => _TelemetrySpeedGaugeState();
 }
 
+typedef _Reading = ({double? speedMps, double? heading});
+
 class _TelemetrySpeedGaugeState extends State<TelemetrySpeedGauge> {
   final _tone = AccelerationTone();
   GaugeTone _current = GaugeTone.steady;
+  late _Reading _reading;
+  Timer? _stale;
 
-  static ({double? speedMps, double? heading}) _select(TelemetryState state) {
+  static _Reading _select(TelemetryState state) {
     final live = state.isAvailable && state.fix != null;
     return (speedMps: live ? state.speedMps : null, heading: live ? state.headingDegrees : null);
   }
 
   @override
+  void initState() {
+    super.initState();
+    _reading = _select(context.read<TelemetryCubit>().state);
+    _current = _tone.update(_reading.speedMps, widget.now());
+    _armStale();
+  }
+
+  void _onReading(_Reading reading) {
+    setState(() {
+      _reading = reading;
+      _current = _tone.update(reading.speedMps, widget.now());
+    });
+    _armStale();
+  }
+
+  void _armStale() {
+    _stale?.cancel();
+    _stale = _isLive ? Timer(_tone.window, _onStale) : null;
+  }
+
+  bool get _isLive => _reading.speedMps != null;
+
+  void _onStale() {
+    if (!mounted) return;
+    setState(() => _current = GaugeTone.steady);
+  }
+
+  @override
+  void dispose() {
+    _stale?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return BlocSelector<TelemetryCubit, TelemetryState, ({double? speedMps, double? heading})>(
-      selector: _select,
-      builder: (context, value) {
-        // A repeat of the same speed adds no acceleration, so rebuilds are safe.
-        _current = _tone.update(value.speedMps, widget.now());
-        final mps = value.speedMps;
-        return SpeedGauge(
-          speedKmh: mps == null ? null : mps * 3.6,
-          units: widget.units,
-          coloured: widget.coloured,
-          tone: _current,
-          maxKmh: widget.maxKmh,
-          headingDegrees: value.heading,
-        );
-      },
+    return BlocListener<TelemetryCubit, TelemetryState>(
+      listenWhen: (a, b) => _select(a) != _select(b),
+      listener: (context, state) => _onReading(_select(state)),
+      child: Builder(
+        builder: (context) {
+          final mps = _reading.speedMps;
+          return SpeedGauge(
+            speedKmh: mps == null ? null : mps * 3.6,
+            units: widget.units,
+            coloured: widget.coloured,
+            tone: _current,
+            maxKmh: widget.maxKmh,
+            headingDegrees: _reading.heading,
+          );
+        },
+      ),
     );
   }
 }

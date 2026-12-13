@@ -190,64 +190,94 @@ void main() {
   });
 
   group('TelemetrySpeedGauge', () {
-    testWidgets('shows the cubit speed and heading, and goes amber after 2 s of acceleration', (
-      tester,
-    ) async {
-      final cubit = _MockTelemetry();
-      final fix = fixAt(t0, speedMps: 0);
-      TelemetryState at(double mps) => TelemetryState(
-        availability: LocationAvailability.available,
-        fix: fix,
-        speedMps: mps,
-        headingDegrees: 90,
-      );
-      final states = StreamController<TelemetryState>.broadcast();
-      addTearDown(states.close);
-      whenListen(cubit, states.stream, initialState: at(0));
-      var clock = t0;
-      Widget app() => _host(
-        BlocProvider<TelemetryCubit>.value(
-          value: cubit,
-          child: TelemetrySpeedGauge(units: UnitSystem.metric, coloured: true, now: () => clock),
-        ),
-      );
-      await tester.pumpWidget(app());
-      expect(find.text('0'), findsOneWidget);
-      expect(find.text('E 90°'), findsOneWidget);
+    late _MockTelemetry cubit;
+    late StreamController<TelemetryState> states;
+    late DateTime clock;
 
-      final warning = Theme.of(
-        tester.element(find.byType(SpeedGauge)),
-      ).extension<AppSemanticColors>()!.warning;
+    TelemetryState at(double mps) => TelemetryState(
+      availability: LocationAvailability.available,
+      fix: fixAt(t0, speedMps: 0),
+      speedMps: mps,
+      headingDegrees: 90,
+    );
+
+    Widget app({bool coloured = true}) => _host(
+      BlocProvider<TelemetryCubit>.value(
+        value: cubit,
+        child: TelemetrySpeedGauge(units: UnitSystem.metric, coloured: coloured, now: () => clock),
+      ),
+    );
+
+    Color warning(WidgetTester tester) =>
+        Theme.of(tester.element(find.byType(SpeedGauge))).extension<AppSemanticColors>()!.warning;
+
+    Future<void> accelerate(WidgetTester tester) async {
       for (var i = 1; i <= 4; i++) {
         clock = t0.add(Duration(milliseconds: 500 * i));
         states.add(at(i * 1.0));
         await tester.pump();
         await tester.pump();
       }
+    }
+
+    setUp(() {
+      cubit = _MockTelemetry();
+      states = StreamController<TelemetryState>.broadcast();
+      clock = t0;
+      whenListen(cubit, states.stream, initialState: at(0));
+    });
+    tearDown(() => states.close());
+
+    testWidgets('shows the cubit speed and heading, and goes amber after 2 s of acceleration', (
+      tester,
+    ) async {
+      await tester.pumpWidget(app());
+      expect(find.text('0'), findsOneWidget);
+      expect(find.text('E 90°'), findsOneWidget);
+      await accelerate(tester);
       expect(find.text('14'), findsOneWidget); // 4 m/s = 14.4 km/h
-      expect(_painter(tester).fillColor, warning);
+      expect(_painter(tester).fillColor, warning(tester));
+    });
+
+    testWidgets('rebuilding the parent without a new reading does not change the tone', (
+      tester,
+    ) async {
+      await tester.pumpWidget(app());
+      await accelerate(tester);
+      expect(_painter(tester).fillColor, warning(tester));
+      // Setting changes rebuild the wrapper; later clock times must not matter.
+      clock = t0.add(const Duration(milliseconds: 2900));
+      await tester.pumpWidget(app(coloured: false));
+      await tester.pumpWidget(app());
+      expect(_painter(tester).fillColor, warning(tester));
+    });
+
+    testWidgets('readings stopping returns the tone to steady', (tester) async {
+      await tester.pumpWidget(app());
+      await accelerate(tester);
+      expect(_painter(tester).fillColor, warning(tester));
+      await tester.pump(const Duration(seconds: 3));
+      final scheme = Theme.of(tester.element(find.byType(SpeedGauge))).colorScheme;
+      expect(_painter(tester).fillColor, scheme.primary);
     });
 
     testWidgets('no fix shows the dash and no heading pill', (tester) async {
-      final cubit = _MockTelemetry();
       whenListen(
         cubit,
-        const Stream<TelemetryState>.empty(),
+        states.stream,
         initialState: const TelemetryState(
           availability: LocationAvailability.denied,
           headingDegrees: 90,
         ),
       );
-      await tester.pumpWidget(
-        _host(
-          BlocProvider<TelemetryCubit>.value(
-            value: cubit,
-            child: const TelemetrySpeedGauge(units: UnitSystem.metric, coloured: true),
-          ),
-        ),
-      );
+      await tester.pumpWidget(app());
       expect(find.text('—'), findsOneWidget);
       expect(find.textContaining('°'), findsNothing);
     });
+  });
+
+  testWidgets('heading just under 360 never prints N 360', (tester) async {
+    await tester.pumpWidget(_host(_gauge(heading: 359.6)));
+    expect(find.text('N 0°'), findsOneWidget);
   });
 }
