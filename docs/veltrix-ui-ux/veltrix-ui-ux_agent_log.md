@@ -6256,3 +6256,340 @@ _Agent ID: a25d3286be181f4df_
 > **Reasoning:** The compositions are functionally correct and honest, and the fit testing is strong. But the Cockpit stats placement (the composition's own layout) and the volume slot visibly break the binding "exact" mockup standard, and the strip's empty state duplicates media_panel's logic verbatim.
 
 _Agent ID: a599cee1fe25a86b4_
+
+## Session 50 — 2026-12-13 — Phase 2 MERGE-1: merge dev (phase 1 2b–7b) into phase-2
+
+**You (dispatching `flutter-feature-developer-agent`):**
+
+> You are merging the latest phase 1 work (branch `dev`, at b264645) into the phase 2 branch `phase-2` of the VELTRIX Flutter car launcher, and resolving the conflicts.
+>
+> Work ONLY in the git worktree /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX-phase-2 (branch phase-2, clean, HEAD 1e3627e). Never touch /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX (another session works there on `dev`). Never kill processes you didn't start. Do not dispatch subagents.
+>
+> ## What each side did
+> - dev (phase 1, another session): 2b real car photos (dev-only assets/cars; release exclusion in android/app/build.gradle.kts); 6 + fixes "match mockups 17 and 18 literally" (Appearance and Driving panes rewritten); 6b removed ALL moving locks (MovingLock/PopWhenMoving/MovingBanner deleted — owner decision); 7 My vehicle and About panes (+ settings groups, version in header); 7b Midnight/Daylight palettes and Settings polish.
+> - phase-2 (this branch): T1 `HomeStyle` + `DashboardPreferences.homeStyle` + `UiPreferences.speedColouredGauge` + `LayoutStyleCard` "Home layout" picker in Appearance + DashboardCubit merge-on-save; T2 places feature + `SettingsGroup.places` + Places pane; T3 navigation/maps hand-off + `GeneralSettings.mapsApp` + "Default maps app" row in Driving; T4 map card/quick places (flutter_map, latlong2); T5 speed gauge; T6a Atlas/Cockpit content.
+> - Expected conflicts (from a dry run): README.md, docs/veltrix-ui-ux/veltrix-ui-ux_agent_log.md, settings_page.dart, appearance_pane.dart, driving_pane.dart, test/features/settings/appearance_pane_test.dart.
+>
+> ## Rules for resolving
+> 1. `git merge dev` (a real merge commit, no rebase/squash).
+> 2. Take dev's version of the Appearance and Driving panes as the base (they now match mockups 17/18), then re-add phase 2's pieces in exactly the places the mockups show:
+>    - Appearance (mockup /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/mockup-shots/17-settings-appearance.jpg): "HOME LAYOUT" with the three `LayoutStyleCard`s directly after Day/Night; the "Speed-coloured gauge" switch as the first row of the switch grid (left column, beside "Live car motion" if dev has it). NO MovingLock anywhere (it no longer exists).
+>    - Driving (mockup .../mockup-shots/18-settings-driving.jpg): the "Default maps app" row in the RIGHT column of the third grid row, beside "Driving mode turns on automatically" (if dev doesn't have that toggle, keep the slot so the maps row still lands in the right column where the mockup puts it). This also closes Task 3's open review finding.
+>    - settings_page.dart / settings groups: keep dev's groups and order, plus phase 2's `places` group (after My vehicle, as in mockup 21's sidebar order: Appearance, Driving, Media & start-up, My vehicle, Places, Status & permissions, About — include whichever exist).
+>    - Tests: keep both sides' tests; drop any test asserting locks while moving (owner removed locks); phase 2's "works while moving" tests stay.
+>    - agent log: keep BOTH sides' sessions (it is append-only); renumbering is not needed — order dev's block first, then phase 2's.
+>    - README: keep both sides' additions.
+> 3. Regenerate code: `dart run build_runner build --delete-conflicting-outputs`.
+> 4. `flutter analyze` → clean; `flutter test` → all pass. Fix any breakage caused by the merge (e.g. phase 2 code that referenced MovingLock, TestApp changes on both sides, places in preferenceKeys, renamed theme tokens from 7b). Keep fixes minimal and inside the merge commit or a follow-up commit `fix: reconcile phase 2 with phase 1 tasks 2b–7b`.
+> 5. Render and compare by eye: in the worktree the untracked harness `tool/render_screens/render_screens_test.dart` (do not commit it; if the merge brings a tracked version from dev, use dev's version and keep its output dir pointed at /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/renders — make that change uncommitted or via an env var, not committed). Render 17-settings-appearance, 18-settings-driving and 21-settings-places and compare with the mockup shots of the same names in .../mockup-shots/. Fix placement differences of phase 2 rows.
+> 6. Commit message for the merge: `merge: phase 1 tasks 2b–7b into phase 2` + `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+>
+> ## Report
+> Write the full report to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/merge-1-report.md (conflicts and how each was resolved, other breakage fixed, commands + output for build_runner/analyze/test, render comparison notes). Then reply with ONLY (under 15 lines): Status (DONE | DONE_WITH_CONCERNS | BLOCKED), commits, one-line test summary, concerns, report path. Append that reply under `## Final reply` in the report.
+
+**`flutter-feature-developer-agent`:**
+
+> ## Final reply
+>
+> Status: DONE
+> Commits: 63e8697 merge: phase 1 tasks 2b–7b into phase 2 (all fixes inside the merge; no follow-up commit)
+> Tests: flutter test → +1155 ~1 all passed (1 skip = dev's asset-gated car photo test); flutter analyze lib test → no issues
+> Concerns: duplicate `AppConstants.appVersion` from both sides fixed by keeping dev's; Full screen sits in row 1 right (Live car motion and Welcome not built); Places pane still lacks weather place and quick-place chips (phase 2 T2 scope, not a merge regression); tracked render harness keeps dev's output dir (phase 2 renders made with a temp ignored copy).
+> Report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/merge-1-report.md
+
+_Agent ID: a0f17dbc5e4a9ab16_
+
+## Session 51 — 2026-12-13 — Phase 2 Task 6a: fix round 1 (implementer)
+
+**You (dispatching `flutter-ui-developer-agent`):**
+
+> Fix round 1 for Task 6a: findings log/t6a-r1-findings.md (after MERGE-1). Commit `fix(home): Atlas and Cockpit match mockups 03 and 04`.
+
+**`flutter-ui-developer-agent`:**
+
+> # Task 6a report: Atlas and Cockpit content compositions
+>
+> ## Implemented
+> - `lib/features/dashboard/presentation/widgets/atlas/atlas_content.dart`: `AtlasContent({units, onOpenMedia, onOpenNavigation, onOpenGarage, compact, onOpenMaps?, tileProvider?, launcher?})`. It fills the content area. The caller (6b) adds the page padding.
+>   - **Wide (mockup 03):** three columns with a 14 dp gap. Each side column is 0.276 of the width (330/1196 in the mockup). The left column is clamped to 260–330 dp and the right to 260–400 dp.
+>     - **Left `DashboardPanel`:** `DestinationBar` ("Where to?"; under 300 dp it shows the search alone), then `QuickPlaces(columns: 2)`, then a spacer, then `_SpeedCard` ("SPEED · GPS", a 64 px numeral, "km/h · NE", and "0.7 km · 9 min" from the trip).
+>     - **Centre:** `MapCard(bottomInset: card + gap)` with the floating `_CarCard` (76 dp). The card shows a `VehiclePreview` without the platform (up to 170 dp, dropped when narrow), the name and paint (tap opens the Garage), and an "Open in Maps" pill with a 56 dp target.
+>     - **Right:** `HomeMediaPanel` over `_WeatherStrip` (72 dp: icon, "26°C", condition).
+>   - **Compact:** map | quick places | `HomeMediaPanel` at `HomeMetrics.compactMediaWidth`.
+>     - The quick places column is clamped to 200–296 dp. It uses 2×2 where it is at least 290 dp wide, otherwise one column.
+>     - "Where to?" sits above the places when the height allows.
+>     - The speed is not shown here: it moves to the status bar centre in 6b.
+> - `lib/features/dashboard/presentation/widgets/cockpit/cockpit_content.dart`: `CockpitContent({units, onOpenMedia, onOpenGarage, compact})` plus the public `CockpitNowPlayingStrip` (96 dp, or 80 dp compact; `progressKey`).
+>   - **Wide:** `TelemetrySpeedGauge` at min(420, the top height, 0.4 × width) beside `_CarStage`. The car stage is a `VehiclePreview` with its turntable platform (tap opens the Garage) and the TRIP / DRIVING / WEATHER stats under it. The full-width strip sits below.
+>   - **Compact:** the gauge at min(300, height, 0.38 × width), with the car stage stacked over the 80 dp strip on the right.
+>   - There is no tile area. The gauge colour comes from `UiPreferencesCubit.speedColouredGauge`.
+>   - **Strip:** 66 dp art, then "NOW PLAYING" with the DEMO badge, the title and "artist · app". The controls are `TransportControls` (Play 74 dp, or 72 dp compact, sized so only prev, play and next show). The slot after them is described under the slider ruling.
+>
+> ## Controller rulings, how applied
+> - **Slider slot:** the media layer has real volume control (`VolumeCubit`/`AudioStatus.adjustable`). Where it is adjustable the slot is the Media Center's `VolumeBar`: speaker − / slider / speaker + / a "Media volume N%" mute chip. Otherwise the slot shows the real playback progress: read-only, ticking through `PlaybackTicker`, and hidden for live streams or when there is no position. The strip keys this as `progressKey`.
+> - **Honest values:**
+>   - No fix: the speed is `—`, there is no heading, and the location reason is a chip (tappable when the driver can fix it).
+>   - No weather: `—` with the reason (strip) or `—` (cockpit stat).
+>   - Nothing playing: the same messages and action as `HomeMediaPanel` ("Nothing playing / Open Media", "Connect your music / Allow access", and so on), with no controls.
+>   - No car photo: the existing `VehiclePreview` artwork fallback. No vehicle: the generic hatchback illustration, labelled "Not set up / Open Garage".
+> - **Open in Maps:** `handOffToMaps` → `showLocation(fix)` with the default maps app. If it fails, the SnackBar says "Couldn't open a maps app". It is disabled (dimmed, semantics "No location yet") without a fix.
+> - **Driving time:** the trip's real `movingTime` as h:mm (mockup 04 "0:42"). It shows `—` when there is no fix and nothing has been recorded.
+>
+> ## Tests (`test/features/dashboard/atlas_cockpit_content_test.dart`, 179 tests)
+> - **Atlas:**
+>   - wide shows quick places, map, media, car card ("Toyota Aqua" / "Gray Metallic"), speed 68 and "km/h · NE", and weather "29°C Partly cloudy";
+>   - with no fix: dashes, no heading, and a disabled Open in Maps (no launcher call);
+>   - Open in Maps calls `showLocation 6.9271 79.8612 googleMaps`, and a failed hand-off shows the snackbar;
+>   - short landscape shows map, places and media.
+> - **Cockpit:**
+>   - wide shows gauge, car, strip, title, "NOW PLAYING", TRIP/DRIVING/WEATHER and "29°";
+>   - no tile area (no `TileArea` or `TileChipStrip`);
+>   - the volume bar shows when volume is adjustable, otherwise the progress bar;
+>   - nothing playing shows the honest empty state with no Play;
+>   - no fix gives three dashes;
+>   - the driving time reads 0:03 after 3 minutes of moving fixes.
+> - **Fit matrix:** every `mediaScreens` size that uses the rail (12 screens), × Atlas and Cockpit, × 3 theme modes, × 1.0 and 1.3 text scale, with live data. Each screen also gets a no-data case at 1.3×.
+>   - The content size is approximated as the screen minus the rail and status bar: wide is (w − 84 − 28, h − 64 − 28) and compact is (w − 72 − 20, h − 44 − 20). This is because phase 1's Home is still being rewritten. 6b should re-check against the real one.
+>
+> ### TDD
+> - **RED:** I wrote the test file before the widgets. `flutter test test/features/dashboard/atlas_cockpit_content_test.dart` failed to compile with "Error: Undefined name 'CockpitNowPlayingStrip'" (also: atlas_content.dart / cockpit_content.dart not found). Result: `00:00 +0 -1: Some tests failed.`
+> - **Intermediate RED:**
+>   - Pending-timer failures from WeatherCubit's refresh timer. Fixed in the test by closing the cubits when the tree is disposed (as TestApp does).
+>   - The fit matrix found real overflows: the car card at iPad 1180×820 at 1.3× text (113 dp of room, a 119 dp car), and the speed row. Both are fixed in the widgets.
+> - **GREEN:**
+>   - `flutter test --no-pub test/features/dashboard/atlas_cockpit_content_test.dart`: `+179: All tests passed!`
+>   - Full suite `flutter test --no-pub`: `+960: All tests passed!`
+>   - `flutter analyze lib test`: `No issues found!`
+>
+> ## Visual check
+> These renders come from the untracked harness `tool/render_screens/content_render_test.dart` (not committed). They draw the content at its real content size inside a frame with a mock rail and status-bar area, and are saved to `renders/`:
+> - `03-atlas-content.png`: 1280×720, Daylight. It was compared with mockup 03.
+>   - The three-column structure, the 2×2 places, the speed card, the map with the car card and the Open in Maps pill, the media column and the weather strip all match.
+>   - I fixed one difference: "km/h · NE" was truncated.
+> - `04-cockpit-content.png`: 1280×720, Midnight. It was compared with mockup 04.
+>   - The gauge, the large car on the ring, the stats under it, and the strip (art, NOW PLAYING, prev / big play / next, speaker / slider / speaker) all match.
+> - `25-atlas-short.png` and `25-cockpit-short.png` (1280×480). I fixed one difference: "Where to?" repeated the Home and Work buttons when the column was wider than 300 dp, so the column is now capped at 296 dp.
+> - Not checked on a device or with `flutter run -d macos`.
+>
+> ## Files changed (commit c9d17a5)
+> - lib/features/dashboard/presentation/widgets/atlas/atlas_content.dart (new)
+> - lib/features/dashboard/presentation/widgets/cockpit/cockpit_content.dart (new)
+> - test/features/dashboard/atlas_cockpit_content_test.dart (new)
+>
+> ## Self-review / concerns
+> - **Mockup differences that come from the reused widgets:**
+>   - The Atlas media panel is `HomeMediaPanel`. Its stacked art is taller than the mockup's 150 px art, and its controls are the panel's IconButtons, not the mockup's rounded squares. Phase 1 owns that widget.
+>   - "Where to?" is the phase 1 `DestinationBar`, which has a navigation icon where the mockup has a mic. VELTRIX has no voice input to put behind a mic button.
+> - **Cockpit volume:** the Media Center's `VolumeBar` adds a "Media volume N%" mute chip, and its slider is capped at 340 dp, so the mockup's slider is shorter and the chip is extra.
+> - **Cockpit gauge:** no chamfered panel. The brief mentions one but mockup 04 shows none, and the mockup wins, as in Task 5.
+> - **Cockpit empty state:** the strip's empty-state messages duplicate the private `_EmptyState` in `media_panel.dart`. I did not refactor that file because phase 1 is rewriting it. It is worth sharing once that merges.
+> - **Atlas compact on narrow units:** on 800×480 and 844×390 the quick places are one column (4×1), not 2×2, because a 2×2 grid does not fit beside the map and media. The brief asks for 2×2. The mockups are silent for short Atlas.
+> - **Weather icon:** the strip uses the existing `weatherIcon` mapping, so the mockup's 🌧 shows as Material icons (rain is a water drop).
+> - **Not mine (Task 4):** in the renders, `QuickPlaces`' Home subtitle "Dehiattakandiya" wraps onto 2 lines ("Dehiattakandi / ya") even though it has maxLines 1. This could be the harness font. Worth a look in the Task 4 review.
+> - **Car images:** the car is the code-drawn `VehicleArtwork`. No `assets/cars` image is used.
+>
+> ## Final reply
+> Status: DONE_WITH_CONCERNS
+> Commit: c9d17a5 feat(home): Atlas and Cockpit content compositions
+> Tests: atlas_cockpit_content_test 179/179 (fit matrix 12 rail screens x 2 styles x 3 modes x 1.0/1.3 + no-data), full suite 960 pass, analyze clean
+> Concerns: Atlas media panel/"Where to?" are phase-1 widgets (art taller, no mic); cockpit uses real VolumeBar (adds % chip, slider capped 340); compact Atlas is 1 column of places on 800/844-wide units; strip empty state duplicates media_panel's private one; QuickPlaces subtitle wraps in renders (Task 4)
+> Report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-6a-report.md
+>
+> ## Fix round 1 (after the phase 1 merge, HEAD 63e8697 → e368d1e)
+> Changes, by finding:
+> 1. **Cockpit stats on the ring.** `_CarStage` is now a centred Stack: a 3:1 car box (`VehiclePreview` with `showPlatform: false`) with the stats directly under it, and mockup 04's ring drawn behind both.
+>    - The ring is an `OvalBorder` in Ion at 16 %, 86 % of the car width, 70 dp tall (52 dp compact), 4 dp above the bottom, so it crosses the car's foot and the stats.
+>    - The car box is sized from the width and the height left after the stats (which are measured at the user's text size).
+>    - At 1280×720 the car is now at about y 210–420, the stats at 438–480 and the ring at 415–485 (mockup: 195–390, 435–475, 411–481).
+>    - The same layout is used in Cockpit short.
+> 2. **Strip volume.** The new `_StripVolume` (`CockpitNowPlayingStrip.volumeKey`) is speaker − / a full-width 5 dp slider with no thumb (a 56 dp drag overlay) / speaker +.
+>    - It has no chip and no 340 dp cap.
+>    - It is a real control: the speaker buttons step `VolumeCubit`, and the slider sets it while dragging.
+>    - `VolumeBar` is unchanged. Playback progress is still the fallback when volume can't be changed.
+> 3. **Atlas fills (Daylight).** The new `_AtlasPanel` copies mockup 03's `.panel`: an s2 surface (`surfaceContainer`, white by day), an `outlineVariant` hairline, and the day panel shadow (`semanticColors.panelShadow`).
+>    - It is used for the left card and the weather strip.
+>    - Inner tiles and the search stay s3. The speed card is s1 (`surfaceContainerLow`, light grey on white).
+>    - The car card is s2 at 80 % (mockup `--glass`) with the panel shadow.
+> 4. **Atlas short.** The empty band under the places now holds the speed card (as in Atlas wide). It is bottom-aligned and scaled down to fit, and left out below 90 dp.
+>    - 6b may drop it if the status bar carries the speed.
+> 5. **Quick places** (`quick_places.dart`). Columns are content-sized: each column's flex is the width its widest tile needs (icon + padding + the larger of the title and the longest subtitle word, measured at the user's text size). Spare width is shared in the same proportion.
+>    - "Dehiattakandiya" now shows on one line (the render has Home at about 155 dp and Work at about 122 dp).
+>    - With one column nothing changes.
+> 6. **Gauge.** It is now 378 dp: mockup 04's 360 dp arc plus its 18 dp stroke. It is centred in a 440 dp column (capped at 0.42 of the width), so at 1280×720 the arc spans about y 150–470.
+> 7. **Rain icon.** In `weatherIcon`, rain is now `Icons.cloudy_snowing`. That is Material's cloud with falling drops: the icon font has no separate "rainy" glyph. Only the mapping changed.
+> 8. **Minor fixes:**
+>    - One trip rule, `DashboardFormat.tripTime`: the real distance always, and `—` for time until the trip has moved. Atlas shows "0.0 km · —"; Cockpit DRIVING shows `—`, or "0:42" in h:mm.
+>    - The Atlas speed semantics are built from parts, so there is no ". .".
+>    - The Cockpit top height has a max(0, …) guard.
+>    - `compactMediaWidth` is now given the screen width (`MediaQuery.sizeOf`).
+>
+> **Tests:**
+> - New: the volume test now checks the strip slot (no `VolumeBar`), the steps (`[10, 9]`), a slider wider than 340 dp, and that dragging the slider sets the volume.
+> - Changed: the no-fix tests now check "0.0 km · —" (Atlas) and "0.0 km" (Cockpit).
+> - New: `a one-word address is never broken mid-word`, plus a `tripTime` unit test.
+> - RED for the mid-word test, with `quick_places.dart` stashed: `Expected: <15.0> Actual: <30.0>`. GREEN once restored.
+>
+> **Commands:**
+> - `flutter test --no-pub test/features/dashboard/atlas_cockpit_content_test.dart`: +180 All tests passed!
+> - atlas_widgets, dashboard_format, weather and home_dashboard_page tests: +126 All tests passed!
+> - Full `flutter test --no-pub`: +1157 All tests passed!
+> - `flutter analyze lib test`: No issues found!
+>
+> **Renders:**
+> - I re-rendered 03-atlas-content, 04-cockpit-content, 25-atlas-short and 25-cockpit-short. They now show the real Aqua photo.
+>   - The photos are copied from the main checkout into the git-ignored `assets/cars/` of the worktree. They are not committed.
+>   - The renders come from the git-excluded harness `tool/render_screens/p2_content_render_test.dart`. I moved my earlier untracked harness there, and did not touch the tracked harness.
+> - I compared them with mockups 03, 04 and 25.
+> - **Remaining differences:** the mockup car photo sits about 15 dp higher. The Atlas media panel and "Where to?" (no mic) are on the 6b deferred list.
+>
+> ## Final reply
+> Status: DONE_WITH_CONCERNS
+> Commit: e368d1e fix(home): Atlas and Cockpit match mockups 03 and 04
+> Tests: atlas_cockpit_content_test 180/180; atlas_widgets + format + weather + home page tests 126 pass; full suite 1157 pass; analyze clean
+> Concerns:
+> - Material Icons has no plain "rainy" glyph, so rain uses `cloudy_snowing` (cloud with falling drops).
+> - Atlas short now shows the speed card under the places; 6b may drop it once the status bar shows speed.
+> - Car is about 15 dp lower than in mockup 04.
+> Report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-6a-report.md
+
+_Agent ID: a25d3286be181f4df_
+
+## Session 52 — 2026-12-13 — Phase 2 Task 6a: re-review fix round 1
+
+**You (dispatching `general-purpose`):**
+
+> You are re-reviewing one task's fix round. A previous review produced
+> findings; an implementer has attempted to fix them. Your job is to
+> verdict each finding and inspect the fix diff — nothing else.
+>
+> ## The Task
+>
+> Read the task brief: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-6a-brief.md
+>
+> ## The Findings Under Verification
+>
+> (Fix round 1 for Task 6a — runs AFTER the phase 1 merge, so palette/photos are current. Re-render and compare everything again.)
+> 1. [Important] cockpit_content.dart ~728-752: TRIP / DRIVING / WEATHER stats sit ~50 dp below the turntable (y≈555-600 at 1280×720) instead of on the ring under the car (mockup 04 y≈435-475); the car is also too low (body y 240-450 vs mockup 195-390). Overlay the stats in a Stack aligned to the platform band; raise the car to the mockup position. Same in Cockpit short.
+> 2. [Important] cockpit_content.dart ~940: `VolumeBar` adds a "Media volume 60%" chip ("60%" compact), a thumb and a 340 dp cap. Mockup 04: speaker icon / full-width thin slider with no thumb chip / speaker icon. Build a strip variant (no chip, no cap; keep it a real control backed by VolumeCubit) — don't change VolumeBar's existing behaviour elsewhere.
+> 3. [Visual] Atlas (Daylight): the speed card uses surfaceContainerLow (white) and the panels are grey — mockup 03 has white panels with grey inner tiles/speed card; the car card should be near-white, not translucent grey. Match after the merge's palette.
+> 4. [Visual] Atlas short: an empty ~220 dp band under the quick places (atlas_content.dart ~167-179) — fill/distribute as the mockup's density suggests (e.g. the speed block under the places, as in Atlas wide).
+> 5. [Visual] Quick places: "Dehiattakandiya" wraps mid-word ("Dehiattakandi / ya"). Mockup 03 tiles are content-sized (Home ≈170, Work ≈128 dp). Give the Home/Fuel column more width or size tiles to content so a single-word address never breaks mid-word (ellipsis is acceptable only for long multi-word addresses). You may edit quick_places.dart for this.
+> 6. [Visual] Cockpit gauge: ~415 dp from y≈130 vs mockup ~375 dp from y≈150 — match the mockup size/position at 1280×720.
+> 7. [Visual] Weather icon for showers/rain: mockup shows a cloud-with-rain icon; the render shows a water drop (weatherIcon mapping) — use a cloud-rain glyph for rain/showers codes if weatherIcon is shared, change only the mapping, not callers.
+> 8. [Minor, fold in] trip with no fix — use one rule in both layouts (Atlas "0.0 km · 0 min" vs Cockpit "0.0 km" + `—`): show the real trip distance and `—` for time when there is no moving time; stray ". ." in the Atlas speed semantics label; `top` max(0, …) guard in cockpit; `compactMediaWidth` should be given the screen width, not the content width (atlas_content.dart:182).
+> Deferred to 6b (do NOT do now): shared empty-state resolver with media_panel.dart; HomeMediaPanel look in Atlas (eyebrow, banner art, rounded-square controls); DestinationBar mic; VehiclePreview turntable rings.
+>
+> ## The Fix
+>
+> Read the implementer's report (fix reports are appended at the end):
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-6a-report.md
+>
+> **Fix base:** 63e8697 (the head the previous review saw)
+> **Head:** e368d1e
+> **Diff file:** /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/review-63e8697..e368d1e.diff
+>
+> Read the diff file once — it contains the fix commits, a stat summary,
+> and the fix diff with surrounding context. Do not re-run git commands.
+> If the diff file is missing, fetch the diff yourself:
+> `git diff --stat 63e8697..e368d1e` and
+> `git diff 63e8697..e368d1e`.
+>
+> Your review is read-only on this checkout. Do not mutate the working
+> tree, the index, HEAD, or branch state in any way.
+>
+> ## You Do Not Dispatch Subagents
+>
+> Do all of this review yourself. Never spawn a subagent to review part
+> of the diff, and never spawn another reviewer for a second opinion.
+> This process already provides every review seat the work gets; a
+> reviewer you spawn duplicates one of them at full cost, and its
+> verdict counts for nothing. If the diff feels too large for one
+> pass, review it in passes yourself and say so in your report.
+>
+> ## Scope
+>
+> Your scope is the findings list and the fix diff. Verdict every finding.
+> Inspect the fix diff for new problems the fix itself introduced. Do NOT
+> re-review code the fix did not touch: if you notice an issue entirely
+> outside the fix diff, report it under Out-of-Scope Observations — it
+> does not block this task and does not extend the loop. A broad
+> whole-branch review happens after all tasks are complete.
+>
+> ## Tests
+>
+> The implementer re-ran the tests covering the amended code and appended
+> the results to the report file. Treat the report as unverified claims:
+> confirm the fix report names the covering tests and shows their output,
+> and verify the claims against the diff. Do not re-run the suite to
+> confirm their report. Run a test only when reading the code raises a
+> specific doubt that no existing run answers — and then a focused test,
+> never a package-wide suite.
+>
+> ## Output Format
+>
+> Your final message is the report itself: begin directly with the first
+> finding's verdict. Every line is a verdict, a finding with file:line,
+> or a check you ran — no preamble, no process narration.
+>
+> ### Finding Verdicts
+>
+> For each finding in The Findings Under Verification, in order:
+> - **[finding one-liner]** — ADDRESSED | NOT ADDRESSED, with file:line
+>   evidence. "Attempted" is not addressed: the specific defect must no
+>   longer exist.
+>
+> ### New Breakage in the Fix Diff
+>
+> Anything the fix itself broke or introduced, with severity
+> (Critical/Important/Minor) and file:line. "None" if clean.
+>
+> ### Out-of-Scope Observations
+>
+> Issues you noticed entirely outside the fix diff. Non-blocking; the
+> controller ledgers these for the final review. "None" if none.
+>
+> ### Verdict
+>
+> **Fix round:** [All findings addressed, no new Critical/Important
+> breakage | Findings remain open] — list the open ones.
+>
+> ## Report file
+> Also write your complete final report, verbatim, to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-6a-rereview-1.md before replying with it.
+>
+> Visual: compare /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/renders/03-atlas-content.png, 04-cockpit-content.png, 25-atlas-short.png, 25-cockpit-short.png with /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/mockup-shots/03-home-atlas.jpg, 04-home-cockpit.jpg, 25-home-short.jpg. Code in worktree /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX-phase-2. Write your complete report to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-2/task-6a-rereview-1.md before replying (if you cannot write, say so and return it in full).
+
+**`general-purpose`:**
+
+> ### Finding Verdicts
+>
+> 1. **Cockpit stats on the ring, car raised** — ADDRESSED. cockpit_content.dart `_CarStage` is now a Stack: ring (OvalBorder, 86% width, 70 dp) behind a 3:1 car box with the stats directly under it. Render 04: car y~215-420, stats y~438-480, ring y~415-485 (mockup 195-390, 435-475, 411-481). Car is ~15-25 dp lower than the mockup (implementer disclosed). Cockpit short (25-cockpit-short.png) uses the same layout; stats sit on the ring above the strip with no overlap.
+> 2. **Strip volume without chip/cap** — ADDRESSED. New `_StripVolume` (cockpit_content.dart ~886-958): speaker / full-width 5 dp slider, thumb radius 0 / speaker; no chip, no 340 cap. Still a real control (VolumeCubit.step / setVolume). VolumeBar untouched. Test covers steps [10, 9], slider width > 340, drag sets volume. Render 04 matches mockup.
+> 3. **Atlas Daylight fills** — ADDRESSED. `_AtlasPanel` uses surfaceContainer (white) with hairline and panel shadow; the speed card stays surfaceContainerLow (light grey); the car card is s2 at 80% with shadow. Render 03: white panels, grey inner tiles and speed card, near-white car card, as in mockup 03.
+> 4. **Atlas short empty band** — ADDRESSED. atlas_content.dart ~91-109: Expanded + FittedBox puts the speed card under the places (hidden below 90 dp). Render 25-atlas-short: band filled.
+> 5. **"Dehiattakandiya" mid-word wrap** — ADDRESSED. quick_places.dart `_columnFlex` sizes columns from measured text (`neededWidth`). Render shows it on one line in 03 and 25-atlas-short. Test added (RED/GREEN reported). Work "Tap to set" stays one line.
+> 6. **Cockpit gauge size/position** — ADDRESSED. gaugeSize 378 in a 440 dp column; render arc spans y~150-470 and x~130-500, matching mockup 04 (~150-470).
+> 7. **Rain icon** — ADDRESSED. weather_presentation.dart:34 maps rain to Icons.cloudy_snowing; renders show a cloud with drops in both Atlas and Cockpit. Only the mapping changed.
+> 8. **Minors** — ADDRESSED.
+>    - `DashboardFormat.tripTime` is used in both layouts: Atlas "0.0 km · —", Cockpit "0.0 km" and "—" (tests added).
+>    - Atlas speed semantics are built from parts joined with '. ', so no ". .".
+>    - `top` has a max(0, ...) guard.
+>    - `compactMediaWidth` now receives `MediaQuery.sizeOf(context).width`.
+>
+> ### New Breakage in the Fix Diff
+>
+> None Critical or Important.
+>
+> - Minor: `Icons.cloudy_snowing` is semantically a snow glyph. It renders as a cloud with drops in this font, so acceptable. Documented in a comment.
+> - Minor: `_StripVolume` fires `unawaited(cubit.setVolume)` on every drag step (divisions = one per volume step). Real calls are bounded by the step count, so acceptable.
+> - Minor: `_PlaceTile.neededWidth` runs a TextPainter per tile on every build. Cheap with 4 tiles.
+>
+> ### Out-of-Scope Observations
+>
+> - Atlas media panel and Where-to bar (no mic) differ from the mockup. These are already deferred to 6b.
+> - The Atlas speed card in short layout is a stopgap until 6b decides the status bar carries speed.
+>
+> ### Verdict
+>
+> **Fix round:** All findings addressed, no new Critical/Important breakage.
+
+_Agent ID: aec84343a006bfdc2_
