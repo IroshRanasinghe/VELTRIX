@@ -26,6 +26,7 @@ class AppConfig {
     this.sendTimeout = const Duration(seconds: 15),
     this.receiveTimeout = const Duration(seconds: 30),
     this.enableNetworkLogging = kDebugMode,
+    this.mapTileUrl = defaultMapTileUrl,
     bool demoData = false,
   }) : _demoData = demoData;
 
@@ -34,8 +35,14 @@ class AppConfig {
       const String.fromEnvironment('APP_ENV', defaultValue: 'development'),
     ),
     apiBaseUrl: const String.fromEnvironment('API_BASE_URL'),
+    mapTileUrl: const String.fromEnvironment('MAP_TILE_URL', defaultValue: defaultMapTileUrl),
     demoData: const bool.fromEnvironment('VELTRIX_DEMO_DATA'),
   );
+
+  /// OpenStreetMap's public tile server: for development only. Its usage
+  /// policy does not allow a distributed app to depend on it, so a release
+  /// build must set `MAP_TILE_URL` to a provider whose terms allow that.
+  static const defaultMapTileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
   final AppEnvironment environment;
 
@@ -47,6 +54,10 @@ class AppConfig {
 
   /// Request/response logging. Defaults to debug builds only.
   final bool enableNetworkLogging;
+
+  /// Raster tile URL template (`{z}`, `{x}`, `{y}`) for the Home map card,
+  /// from `--dart-define=MAP_TILE_URL=…`.
+  final String mapTileUrl;
 
   final bool _demoData;
 

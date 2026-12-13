@@ -245,6 +245,8 @@ flutter run --dart-define-from-file=config/env.json
 flutter run --dart-define=APP_ENV=staging --dart-define=API_BASE_URL=https://api.example.com
 ```
 
+`MAP_TILE_URL` (a `{z}/{x}/{y}` raster tile template) sets where the Home map card loads tiles. It defaults to the public OpenStreetMap server, **for development only**: before a public release set it to a provider whose terms allow an app. Tile requests send `User-Agent: VELTRIX/<version> (car launcher)` and nothing personal; the map shows "© OpenStreetMap contributors" whenever it is on screen. With no GPS fix the card says "No location yet"; if tiles cannot load it says "Map needs internet" (tap to retry).
+
 ## Code generation
 
 ```bash

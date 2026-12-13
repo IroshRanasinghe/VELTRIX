@@ -1,0 +1,35 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_map/flutter_map.dart';
+
+/// Tiles that always fail to load, so no test touches the network.
+class ThrowingTileProvider extends TileProvider {
+  @override
+  ImageProvider getImage(TileCoordinates coordinates, TileLayer options) =>
+      MemoryImage(Uint8List(0));
+}
+
+/// Tiles that load at once with a fixed [image].
+class LoadedTileProvider extends TileProvider {
+  LoadedTileProvider(this.image);
+
+  final ui.Image image;
+
+  @override
+  ImageProvider getImage(TileCoordinates coordinates, TileLayer options) => _Loaded(image);
+}
+
+class _Loaded extends ImageProvider<_Loaded> {
+  const _Loaded(this.image);
+
+  final ui.Image image;
+
+  @override
+  Future<_Loaded> obtainKey(ImageConfiguration configuration) => Future.value(this);
+
+  @override
+  ImageStreamCompleter loadImage(_Loaded key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(Future.value(ImageInfo(image: image.clone())));
+}
