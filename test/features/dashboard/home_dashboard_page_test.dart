@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,6 +40,7 @@ import 'package:veltrix/features/media/domain/entities/media_app.dart';
 import 'package:veltrix/features/media/domain/entities/media_session.dart';
 import 'package:veltrix/features/media/domain/media_catalog.dart';
 import 'package:veltrix/features/navigation/domain/maps_launcher.dart';
+import 'package:veltrix/features/places/domain/entities/saved_place.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/settings_routes.dart';
 import 'package:veltrix/features/settings/presentation/widgets/layout_style_card.dart';
@@ -50,6 +53,7 @@ import 'package:veltrix/shared/models/theme_options.dart';
 import '../../helpers/dashboard_fakes.dart';
 import '../../helpers/media_fakes.dart';
 import '../../helpers/navigation_fakes.dart';
+import '../../helpers/places_fakes.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/screens.dart';
 import '../../helpers/vehicle_fakes.dart';
@@ -310,6 +314,28 @@ void main() {
         find.descendant(of: find.byType(DestinationBar), matching: find.textContaining('min')),
         findsNothing,
       );
+    });
+    testWidgets('a saved Home is a real chip: a tap hands the address to the maps app', (
+      tester,
+    ) async {
+      setScreen(tester, const Size(1280, 720));
+      final router = await TestApp(
+        places: FakePlacesRepository({
+          PlaceSlot.home: const SavedPlace(PlaceSlot.home, 'Galle Face Green, Colombo'),
+        }),
+      ).pump(tester);
+      final bar = find.byType(DestinationBar);
+      // Mockup 02: "Home" alone once set; Work still says it is not set.
+      expect(find.descendant(of: bar, matching: find.text('Not set')), findsOneWidget);
+      await tester.tap(find.descendant(of: bar, matching: find.text('Home')));
+      await tester.pumpAndSettle();
+      final launcher = getIt<MapsLauncher>() as FakeMapsLauncher;
+      expect(launcher.calls, ['navigateTo Galle Face Green, Colombo googleMaps']);
+      // A place not set opens Settings › Places, never a blank route.
+      await tester.tap(find.descendant(of: bar, matching: find.text('Work')));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, SettingsGroup.places.path);
+      expect(launcher.calls, hasLength(1));
     });
   });
 
@@ -1081,6 +1107,62 @@ void main() {
       await tester.tap(find.text('90'));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, FeatureDestination.drivingMode.path);
+    });
+
+    testWidgets('atlas wide columns and banner match mockup 03 at 1280x720', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final app = liveDataApp(stored: styled(HomeStyle.atlas));
+      await app.pump(tester);
+      // Mockup 03: left card x 100–428, map 444–920, right column 936–1264.
+      final map = tester.getRect(find.byType(MapCard));
+      final media = tester.getRect(find.byType(HomeMediaPanel));
+      final content = tester.getRect(find.byType(AtlasContent));
+      expect(map.left - content.left - AtlasContent.gap, closeTo(328, 3));
+      expect(map.width, closeTo(476, 4));
+      expect(media.width, closeTo(328, 3));
+      // The banner art is about 296 × 150.
+      final art = tester.getRect(find.byKey(HomeMediaPanel.bannerArtKey));
+      expect(art.width, closeTo(296, 3));
+      expect(art.height, closeTo(150, 2));
+    });
+
+    testWidgets('atlas short landscape places stretch at most 1.5x and sit centred', (
+      tester,
+    ) async {
+      setScreen(tester, const Size(1280, 480));
+      await liveDataApp(stored: styled(HomeStyle.atlas)).pump(tester);
+      final places = find.byType(QuickPlaces);
+      final tiles = find.descendant(of: places, matching: find.byType(InkWell));
+      expect(tiles, findsNWidgets(4));
+      final rects = [for (var i = 0; i < 4; i++) tester.getRect(tiles.at(i))];
+      for (final r in rects) {
+        expect(r.height, lessThanOrEqualTo(64 * 1.5 + 0.5));
+        expect(r.height, greaterThanOrEqualTo(AppSpacing.minTouchTarget));
+      }
+      final box = tester.getRect(places);
+      final top = rects.map((r) => r.top).reduce(math.min);
+      final bottom = rects.map((r) => r.bottom).reduce(math.max);
+      expect(top - box.top, closeTo(box.bottom - bottom, 1), reason: 'the grid is centred');
+    });
+
+    testWidgets('atlas short landscape status bar speed in imperial units', (tester) async {
+      setScreen(tester, const Size(1280, 480));
+      final app = liveDataApp(
+        stored: const AppSettings(
+          dashboard: DashboardPreferences(homeStyle: HomeStyle.atlas),
+          general: GeneralSettings(units: UnitSystem.imperial),
+        ),
+      );
+      await app.pump(tester);
+      await drive(tester, app);
+      final bar = find.byType(LauncherStatusBar);
+      expect(find.descendant(of: bar, matching: find.text('56')), findsOneWidget); // 25 m/s
+      expect(find.descendant(of: bar, matching: find.text('mph')), findsOneWidget);
+      expect(find.descendant(of: bar, matching: find.text('km/h')), findsNothing);
+      expect(
+        find.descendant(of: bar, matching: find.bySemanticsLabel(RegExp('^Speed 56 mph'))),
+        findsOneWidget,
+      );
     });
 
     testWidgets('atlas short landscape: map, places filling the column, media', (tester) async {

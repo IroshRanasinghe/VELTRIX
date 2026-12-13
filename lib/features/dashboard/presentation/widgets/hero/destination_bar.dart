@@ -1,16 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../../app/theme/app_tokens.dart';
 import '../../../../../core/extensions/context_extensions.dart';
+import '../../../../places/domain/entities/saved_place.dart';
+import '../../../../places/presentation/bloc/places_cubit.dart';
+import '../../../../settings/presentation/settings_routes.dart';
+import '../atlas/atlas_handoff.dart';
 
 /// "Where to?" search and saved destinations (Home, Work), styled as
 /// mockup 02's `.search` field and `.chip` place buttons.
 ///
 /// The dashboard never takes typing: the search opens the Navigation
 /// module, which hands the route to a maps app, and the mic (when
-/// [onVoice] is set) opens the voice assistant. Saved places are not
-/// stored yet, so they say "Not set" and show no ETA; ETAs need a routing
-/// source and will appear only when one is connected.
+/// [onVoice] is set) opens the voice assistant. Home and Work come from
+/// Places (the app-wide `PlacesCubit`): a saved one hands its address to
+/// the default maps app on tap (only then, as with the quick places); one
+/// not set says "Not set" and opens Settings › Places. No ETA: that needs a
+/// routing source and will appear only when one is connected.
 class DestinationBar extends StatelessWidget {
   const DestinationBar({required this.onOpenNavigation, this.onVoice, this.height = 56, super.key});
 
@@ -36,17 +44,17 @@ class DestinationBar extends StatelessWidget {
             if (showPlaces) ...[
               const SizedBox(width: AppSpacing.sm + AppSpacing.xxs),
               _PlaceButton(
+                slot: PlaceSlot.home,
                 icon: Icons.home_rounded,
                 label: 'Home',
                 labelled: labelled,
-                onTap: onOpenNavigation,
               ),
               const SizedBox(width: AppSpacing.sm + AppSpacing.xxs),
               _PlaceButton(
+                slot: PlaceSlot.work,
                 icon: Icons.work_rounded,
                 label: 'Work',
                 labelled: labelled,
-                onTap: onOpenNavigation,
               ),
             ],
           ],
@@ -142,25 +150,32 @@ class _SearchButton extends StatelessWidget {
 
 class _PlaceButton extends StatelessWidget {
   const _PlaceButton({
+    required this.slot,
     required this.icon,
     required this.label,
     required this.labelled,
-    required this.onTap,
   });
 
+  final PlaceSlot slot;
   final IconData icon;
   final String label;
   final bool labelled;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final place = context.select<PlacesCubit, SavedPlace?>((c) => c.state[slot]);
+    final address = place?.address.split(RegExp(r'\s*[\r\n]+\s*')).join(', ');
+    final VoidCallback onTap = place == null
+        ? () => context.push(SettingsGroup.places.path)
+        : () => handOffToMaps(context, (l, app) => l.navigateTo(place.address, preferred: app));
     return Tooltip(
-      message: '$label · not set',
+      message: address == null ? '$label · not set' : '$label · $address',
       child: Semantics(
         button: true,
-        label: '$label destination not set. Open navigation',
+        label: address == null
+            ? '$label not set. Set the address in Places'
+            : '$label, $address. Open in maps',
         excludeSemantics: true,
         child: Material(
           color: colors.surfaceContainerHigh,
@@ -189,7 +204,9 @@ class _PlaceButton extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(label, style: context.textStyles.bodyLarge),
-                            Text('Not set', style: context.textStyles.labelSmall),
+                            // Mockup 02: the label alone once the place is set.
+                            if (place == null)
+                              Text('Not set', style: context.textStyles.labelSmall),
                           ],
                         ),
                       ),

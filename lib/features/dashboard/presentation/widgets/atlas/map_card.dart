@@ -35,7 +35,7 @@ import 'atlas_handoff.dart';
 /// Reads [TelemetryCubit] and `GeneralSettingsCubit` from the tree.
 class MapCard extends StatefulWidget {
   const MapCard({
-    required this.onOpenMaps,
+    this.onOpenMaps,
     this.tileProvider,
     this.tileUrl,
     this.launcher,
@@ -45,8 +45,9 @@ class MapCard extends StatefulWidget {
     super.key,
   });
 
-  /// Called after the maps app (or its web fallback) opened.
-  final VoidCallback onOpenMaps;
+  /// Called after the maps app (or its web fallback) opened; optional
+  /// (Hero has nothing to do after the hand-off).
+  final VoidCallback? onOpenMaps;
 
   /// Where tiles come from. `null` uses a `TileProvider` registered in
   /// `getIt` if there is one (page tests and the render harness register a
@@ -78,6 +79,38 @@ class MapCard extends StatefulWidget {
 
   @override
   State<MapCard> createState() => _MapCardState();
+
+  /// Tile styling, first pass (mockups 02 and 03 draw the map as plain
+  /// street lines on the card's surface). A light OSM tile's land is red
+  /// 242, its streets white and its main roads warm (red 247–255), while
+  /// water, parks, buildings and labels are darker in red. So the red
+  /// channel alone gives a grey "street" mask: black at red 242 and below,
+  /// white at 255. Opaque, so no tile underneath shows through.
+  static const List<double> streetMask = [
+    _gain, 0, 0, 0, -_gain * _landRed, //
+    _gain, 0, 0, 0, -_gain * _landRed, //
+    _gain, 0, 0, 0, -_gain * _landRed, //
+    0, 0, 0, 1, 0, //
+  ];
+
+  /// Tile styling, second pass: paints [streetMask] from [ground] (black)
+  /// to [road] (white), channel by channel.
+  static List<double> streetColours({required Color ground, required Color road}) {
+    final g = [ground.r, ground.g, ground.b];
+    final r = [road.r, road.g, road.b];
+    return [
+      for (var row = 0; row < 3; row++) ...[
+        for (var col = 0; col < 3; col++) col == row ? r[row] - g[row] : 0,
+        0,
+        g[row] * 255,
+      ],
+      0, 0, 0, 1, 0, //
+    ];
+  }
+
+  /// OSM's land red: the mask is black up to here and white at 255.
+  static const double _landRed = 242;
+  static const double _gain = 255 / (255 - _landRed);
 }
 
 class _MapCardState extends State<MapCard> {
@@ -101,7 +134,9 @@ class _MapCardState extends State<MapCard> {
     final given =
         widget.tileProvider ?? (getIt.isRegistered<TileProvider>() ? getIt<TileProvider>() : null);
     _ownsProvider = given == null;
-    _provider = given ?? NetworkTileProvider(headers: const {'User-Agent': AppConstants.userAgent});
+    // A mutable map: flutter_map's TileLayer writes its own User-Agent into
+    // it with putIfAbsent, which throws on a const map.
+    _provider = given ?? NetworkTileProvider(headers: {'User-Agent': AppConstants.userAgent});
     _lastRecentre = widget.now();
   }
 
@@ -186,7 +221,7 @@ class _MapCardState extends State<MapCard> {
       (l, app) => l.showLocation(fix.latitude, fix.longitude, preferred: app),
       launcher: widget.launcher,
     );
-    if (opened && mounted) widget.onOpenMaps();
+    if (opened && mounted) widget.onOpenMaps?.call();
   }
 
   @override
@@ -231,6 +266,9 @@ class _MapCardState extends State<MapCard> {
   }
 
   Widget _map(BuildContext context, {required bool light}) {
+    // Mockup 03's map sits a shade off the white card by day; mockup 02's
+    // is the card's own midnight.
+    final ground = light ? context.colors.surfaceContainerLow : context.colors.surfaceContainer;
     final fix = context.read<TelemetryCubit>().state.fix!;
     final center = LatLng(fix.latitude, fix.longitude);
     final tiles = TileLayer(
@@ -260,10 +298,20 @@ class _MapCardState extends State<MapCard> {
               // Tapping opens the maps app, so the map itself never moves.
               interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
               onMapReady: () => _mapReady = true,
+              // While tiles load: the plain ground, not flutter_map's grey
+              // with its placeholder grid (it reads as a fake street map).
+              backgroundColor: ground,
+              backgroundGridOptions: null,
             ),
             children: [
-              // Night: darken the tiles only, not the dot, chip or attribution.
-              if (light) tiles else ColorFiltered(colorFilter: _nightTiles, child: tiles),
+              // Street lines on the card's surface (mockups 02 and 03); the
+              // dot, chip and attribution stay unfiltered.
+              ColorFiltered(
+                colorFilter: ColorFilter.matrix(
+                  MapCard.streetColours(ground: ground, road: context.semanticColors.mapRoad),
+                ),
+                child: ColorFiltered(colorFilter: _streetMask, child: tiles),
+              ),
               BlocSelector<TelemetryCubit, TelemetryState, LocationFix?>(
                 selector: (state) => state.fix,
                 builder: (context, latest) => MarkerLayer(
@@ -332,18 +380,12 @@ class _MapCardState extends State<MapCard> {
     );
   }
 
+  static const ColorFilter _streetMask = ColorFilter.matrix(MapCard.streetMask);
+
   /// The mockup's panel radius (20), between `AppRadius.lg` and `xl`.
   static const BorderRadius _radius = BorderRadius.all(Radius.circular(20));
 
   static const double _dotBox = 22;
-
-  /// Darkens map tiles for night driving, with a slight blue cast.
-  static const ColorFilter _nightTiles = ColorFilter.matrix([
-    0.32, 0, 0, 0, 0, //
-    0, 0.36, 0, 0, 0, //
-    0, 0, 0.46, 0, 0, //
-    0, 0, 0, 1, 0, //
-  ]);
 }
 
 /// The "you are here" dot: Ion with a soft two-step halo (mockup 03).

@@ -26,15 +26,20 @@ class QuickPlaces extends StatelessWidget {
   /// Tiles per row: 2 in the Atlas side panel (a 2×2 grid).
   final int columns;
 
-  /// Stretch the rows to fill a bounded height (Atlas on short screens,
-  /// where the column has nothing else), once the tiles fit at their
-  /// natural height. Otherwise the grid keeps its natural height.
+  /// Stretch the rows into a bounded height (Atlas on short screens, where
+  /// the column has nothing else), once the tiles fit at their natural
+  /// height: up to 1.5 × that height, with the grid centred in any space
+  /// left. A column too short for the natural height scrolls instead.
+  /// Otherwise the grid keeps its natural height.
   final bool fill;
 
   /// Maps hand-off, injectable for tests; defaults to the DI-registered one.
   final MapsLauncher? launcher;
 
   static const double _tileHeight = 64;
+
+  /// How far [fill] stretches a tile: 1.5 × its natural height.
+  static const double _maxStretch = 1.5;
 
   @override
   Widget build(BuildContext context) {
@@ -69,10 +74,9 @@ class QuickPlaces extends StatelessWidget {
       builder: (context, constraints) {
         final flex = _columnFlex(context, tiles, constraints.maxWidth);
         final rows = (tiles.length / columns).ceil();
-        final stretch =
-            fill &&
-            constraints.maxHeight.isFinite &&
-            constraints.maxHeight >= rows * _tileHeight + (rows - 1) * _gap;
+        final gaps = (rows - 1) * _gap;
+        final bounded = constraints.maxHeight.isFinite;
+        final stretch = fill && bounded && constraints.maxHeight >= rows * _tileHeight + gaps;
         Widget row(int start) => Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -86,15 +90,37 @@ class QuickPlaces extends StatelessWidget {
             ],
           ],
         );
-        return Column(
-          mainAxisSize: stretch ? MainAxisSize.max : MainAxisSize.min,
+        if (stretch) {
+          // Taller tiles up to [_maxStretch], then the grid sits centred
+          // (mockup 25's density without over-tall tiles).
+          final rowHeight = math.min(
+            (constraints.maxHeight - gaps) / rows,
+            _tileHeight * _maxStretch,
+          );
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var start = 0; start < tiles.length; start += columns) ...[
+                  if (start > 0) const SizedBox(height: _gap),
+                  SizedBox(height: rowHeight, child: row(start)),
+                ],
+              ],
+            ),
+          );
+        }
+        final grid = Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             for (var start = 0; start < tiles.length; start += columns) ...[
               if (start > 0) const SizedBox(height: _gap),
-              if (stretch) Expanded(child: row(start)) else IntrinsicHeight(child: row(start)),
+              IntrinsicHeight(child: row(start)),
             ],
           ],
         );
+        // Asked to fill a column shorter than the tiles: they keep their
+        // natural height and the column scrolls, rather than overflowing.
+        return fill && bounded ? SingleChildScrollView(child: grid) : grid;
       },
     );
   }

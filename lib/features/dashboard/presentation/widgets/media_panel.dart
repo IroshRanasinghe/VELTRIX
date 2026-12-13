@@ -55,20 +55,35 @@ class HomeMediaPanel extends StatelessWidget {
           : 'Now playing ${session.title ?? session.appName}'
                 '${session.artist == null ? '' : ' by ${session.artist}'}. Open Media',
       child: LayoutBuilder(
-        builder: (context, constraints) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Header(session: empty ? null : session, sourceLabel: banner),
-            const SizedBox(height: AppSpacing.md),
-            Expanded(
-              child: empty
-                  ? _EmptyState(access: state.access, onOpenMedia: onOpenMedia)
-                  : banner
-                  ? _BannerNowPlaying(session: session)
-                  : _NowPlaying(session: session, height: constraints.maxHeight),
-            ),
-          ],
-        ),
+        builder: (context, constraints) {
+          // Decided here, so the eyebrow matches what is drawn: the source
+          // alone over the banner, "NOW PLAYING · app" in the row fallback.
+          final showBanner =
+              banner &&
+              !empty &&
+              _BannerNowPlaying.fits(
+                context,
+                session,
+                Size(
+                  constraints.maxWidth,
+                  constraints.maxHeight - _Header.maxHeight(context) - AppSpacing.md,
+                ),
+              );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Header(session: empty ? null : session, sourceLabel: showBanner),
+              const SizedBox(height: AppSpacing.md),
+              Expanded(
+                child: empty
+                    ? _EmptyState(access: state.access, onOpenMedia: onOpenMedia)
+                    : showBanner
+                    ? _BannerNowPlaying(session: session)
+                    : _NowPlaying(session: session, height: constraints.maxHeight),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -82,6 +97,16 @@ class _Header extends StatelessWidget {
 
   final MediaSession? session;
   final bool sourceLabel;
+
+  /// The most the header can take: its label line, or the playing glyph or
+  /// the DEMO DATA badge where those are taller. Generous on purpose, so a
+  /// banner chosen with it always has its room.
+  static double maxHeight(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final line = scaler.scale(context.textStyles.labelSmall?.fontSize ?? 12) * 1.5;
+    final badge = scaler.scale(10) * 1.5 + AppSpacing.xs + 2;
+    return math.max(math.max(line, badge), 18);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -239,38 +264,50 @@ class _NowPlaying extends StatelessWidget {
 /// Mockup 03's tall Atlas column: banner art (about 296 × 150) above a
 /// left-aligned title and artist, a progress bar without times, then
 /// previous / play / next. Top-aligned; the rest of the panel stays empty.
-/// Too short for a useful banner: the standard row layout instead.
+/// [HomeMediaPanel] uses it only where it [fits]; otherwise the standard
+/// row layout (kept here too as a guard).
 class _BannerNowPlaying extends StatelessWidget {
   const _BannerNowPlaying({required this.session});
 
   final MediaSession session;
 
-  /// Mockup 03's art height, and the least worth drawing.
+  /// Mockup 03's art: at most 150 dp tall, 296 × 150 in proportion; and the
+  /// least worth drawing.
   static const double _artHeight = 150;
+  static const double _artAspect = 296 / 150;
   static const double _minArtHeight = 90;
 
   /// Progress bar height (mockup 03: a 4 px bar, no times).
   static const double _barHeight = 4;
 
+  /// Whether the banner has room for useful art in [size].
+  static bool fits(BuildContext context, MediaSession session, Size size) =>
+      _art(context, session, size) >= _minArtHeight;
+
+  /// The art height in [size]: what is left under it, capped by the
+  /// mockup's height and proportion.
+  static double _art(BuildContext context, MediaSession session, Size size) {
+    final text = context.textStyles;
+    final scaler = MediaQuery.textScalerOf(context);
+    final titleLine = scaler.scale(text.titleLarge?.fontSize ?? 22) * 1.35;
+    final artistLine = scaler.scale(text.bodyMedium?.fontSize ?? 16) * 1.5;
+    final showProgress = !session.isLive && session.position != null;
+    final below =
+        AppSpacing.lg +
+        titleLine +
+        (session.artist == null ? 0 : artistLine) +
+        (showProgress ? AppSpacing.md + _barHeight : 0) +
+        AppSpacing.lg +
+        _Controls.playLarge;
+    return math.min(math.min(_artHeight, size.width / _artAspect), size.height - below);
+  }
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final text = context.textStyles;
-      final scaler = MediaQuery.textScalerOf(context);
-      final titleLine = scaler.scale(text.titleLarge?.fontSize ?? 22) * 1.35;
-      final artistLine = scaler.scale(text.bodyMedium?.fontSize ?? 16) * 1.5;
       final showProgress = !session.isLive && session.position != null;
-      final below =
-          AppSpacing.lg +
-          titleLine +
-          (session.artist == null ? 0 : artistLine) +
-          (showProgress ? AppSpacing.md + _barHeight : 0) +
-          AppSpacing.lg +
-          _Controls.playLarge;
-      final art = math.min(
-        math.min(_artHeight, constraints.maxWidth / 2),
-        constraints.maxHeight - below,
-      );
+      final art = _art(context, session, constraints.biggest);
       if (art < _minArtHeight) {
         return _NowPlaying(session: session, height: constraints.maxHeight);
       }

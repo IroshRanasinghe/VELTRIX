@@ -302,6 +302,42 @@ void main() {
     });
   });
 
+  group('Atlas media banner', () {
+    Widget panel(double height) => Align(
+      alignment: Alignment.topLeft,
+      child: SizedBox(
+        width: 328,
+        height: height,
+        child: HomeMediaPanel(onOpenMedia: () {}, banner: true),
+      ),
+    );
+
+    String eyebrow(WidgetTester tester) => tester
+        .widgetList<RichText>(
+          find.descendant(of: find.byType(HomeMediaPanel), matching: find.byType(RichText)),
+        )
+        .first
+        .text
+        .toPlainText();
+
+    testWidgets('tall: the source alone over the banner art', (tester) async {
+      final rig = _Rig();
+      await rig.pump(tester, panel(560));
+      expect(find.byKey(HomeMediaPanel.bannerArtKey), findsOneWidget);
+      expect(eyebrow(tester), 'SPOTIFY');
+    });
+
+    testWidgets('too short for the banner: the row layout says NOW PLAYING · source', (
+      tester,
+    ) async {
+      final rig = _Rig();
+      await rig.pump(tester, panel(260));
+      expect(find.byKey(HomeMediaPanel.bannerArtKey), findsNothing);
+      expect(eyebrow(tester), 'NOW PLAYING  ·  Spotify');
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('Cockpit', () {
     testWidgets('cockpit wide shows gauge, car and now-playing strip', (tester) async {
       final rig = _Rig();

@@ -7,7 +7,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:veltrix/app/theme/app_semantic_colors.dart';
 import 'package:veltrix/app/theme/app_theme.dart';
+import 'package:veltrix/app/theme/app_tokens.dart';
 import 'package:veltrix/core/constants/app_constants.dart';
 import 'package:veltrix/core/di/injection.dart';
 import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
@@ -228,6 +230,17 @@ void main() {
       expect(opened, 1);
     });
 
+    testWidgets('the hand-off works without an onOpenMaps callback (Hero)', (tester) async {
+      final h = Harness();
+      final provider = LoadedTileProvider(await _tileImage(tester));
+      await h.pump(tester, (l) => MapCard(tileProvider: provider, launcher: l));
+      await h.giveFix(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: find.byType(MapCard), matching: find.byType(InkWell)));
+      await tester.pump();
+      expect(h.launcher.calls, ['showLocation 6.9271 79.8612 googleMaps']);
+    });
+
     testWidgets('a tap after the car moved opens maps at the live fix', (tester) async {
       final h = Harness();
       final provider = LoadedTileProvider(await _tileImage(tester));
@@ -303,38 +316,90 @@ void main() {
       expect(opened, 0);
     });
 
-    testWidgets('night darkens the tiles only', (tester) async {
-      final provider = LoadedTileProvider(await _tileImage(tester));
-      final h = Harness();
-      await h.pump(tester, (l) => MapCard(onOpenMaps: () {}, tileProvider: provider));
-      await h.giveFix(tester);
-      final filter = find.descendant(
-        of: find.byType(FlutterMap),
-        matching: find.byType(ColorFiltered),
-      );
-      expect(filter, findsOneWidget);
-      expect(
-        find.descendant(of: filter, matching: find.byType(TileLayer)),
-        findsOneWidget,
-        reason: 'the filter wraps the tile layer, not the dot',
-      );
-      expect(find.descendant(of: filter, matching: find.byType(MarkerLayer)), findsNothing);
-    });
+    for (final mode in [AppThemeMode.automotive, AppThemeMode.light]) {
+      testWidgets('${mode.name}: the tiles are styled, the dot is not', (tester) async {
+        final provider = LoadedTileProvider(await _tileImage(tester));
+        final h = Harness();
+        await h.pump(
+          tester,
+          (l) => MapCard(onOpenMaps: () {}, tileProvider: provider),
+          mode: mode,
+        );
+        await h.giveFix(tester);
+        final filter = find.descendant(
+          of: find.byType(FlutterMap),
+          matching: find.byType(ColorFiltered),
+        );
+        // Two passes: the street mask, then the theme's ground and roads.
+        expect(filter, findsNWidgets(2));
+        expect(
+          find.descendant(of: filter.first, matching: find.byType(TileLayer)),
+          findsOneWidget,
+          reason: 'the filter wraps the tile layer, not the dot',
+        );
+        expect(find.descendant(of: filter.first, matching: find.byType(MarkerLayer)), findsNothing);
+      });
+    }
 
-    testWidgets('day leaves the tiles alone', (tester) async {
-      final provider = LoadedTileProvider(await _tileImage(tester));
-      final h = Harness();
-      await h.pump(
-        tester,
-        (l) => MapCard(onOpenMaps: () {}, tileProvider: provider),
-        mode: AppThemeMode.light,
+    group('street styling', () {
+      // Applies a colour matrix to a pixel, clamping as the engine does.
+      List<int> pass(List<double> m, List<int> rgba) => [
+        for (var row = 0; row < 4; row++)
+          (m[row * 5] * rgba[0] +
+                  m[row * 5 + 1] * rgba[1] +
+                  m[row * 5 + 2] * rgba[2] +
+                  m[row * 5 + 3] * rgba[3] +
+                  m[row * 5 + 4])
+              .clamp(0, 255)
+              .round(),
+      ];
+      List<int> style(List<int> rgb, {required Color ground, required Color road}) => pass(
+        MapCard.streetColours(ground: ground, road: road),
+        pass(MapCard.streetMask, [...rgb, 255]),
       );
-      await h.giveFix(tester);
-      expect(find.byType(FlutterMap), findsOneWidget);
-      expect(
-        find.descendant(of: find.byType(FlutterMap), matching: find.byType(ColorFiltered)),
-        findsNothing,
-      );
+      List<int> argb(Color c) => [
+        for (final v in [c.r, c.g, c.b, c.a]) (v * 255).round(),
+      ];
+
+      for (final mode in [AppThemeMode.automotive, AppThemeMode.dark, AppThemeMode.light]) {
+        test('${mode.name}: OSM land is the ground, streets the theme road colour', () {
+          final theme = AppTheme.build(mode: mode);
+          final light = theme.brightness == Brightness.light;
+          final ground = light
+              ? theme.colorScheme.surfaceContainerLow
+              : theme.colorScheme.surfaceContainer;
+          final road = theme.extension<AppSemanticColors>()!.mapRoad;
+          List<int> apply(List<int> rgb) => style(rgb, ground: ground, road: road);
+
+          // OSM's land colour (#F2EFE9) becomes the plain ground, and so do
+          // water, buildings, labels: one even surface, as in the mockups.
+          for (final flat in const [
+            [242, 239, 233],
+            [170, 211, 223],
+            [217, 208, 201],
+            [0, 0, 0],
+          ]) {
+            expect(apply(flat), argb(ground), reason: '$flat');
+          }
+          // A white street is the road colour, opaque.
+          expect(apply(const [255, 255, 255]), argb(road));
+          // Main roads (OSM primary #FCD6A4) still read as roads: most of
+          // the way from the ground to the road colour.
+          final primary = apply(const [252, 214, 164]);
+          final g = argb(ground);
+          final r = argb(road);
+          expect((primary[2] - g[2]) / (r[2] - g[2]), greaterThan(0.6));
+        });
+      }
+
+      test('night roads are mid-blue on midnight (mockup 02)', () {
+        final scheme = AppTheme.build(mode: AppThemeMode.automotive);
+        final road = argb(scheme.extension<AppSemanticColors>()!.mapRoad);
+        final ground = argb(scheme.colorScheme.surfaceContainer);
+        expect(road[2], greaterThan(road[0] + 80), reason: 'blue, not grey');
+        expect(road[2], inInclusiveRange(140, 200), reason: 'mid-blue, not Ion bright');
+        expect(ground.sublist(0, 3), everyElement(lessThan(48)), reason: 'midnight ground');
+      });
     });
 
     testWidgets('the camera follows the fix at most every 5 seconds', (tester) async {
@@ -394,6 +459,28 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('the default network tiles build with a fix (VELTRIX User-Agent)', (tester) async {
+      // No provider passed and none in getIt: the card makes its own
+      // NetworkTileProvider. flutter_map adds its own User-Agent unless one
+      // is set, writing into the headers map, so that map must be mutable.
+      final h = Harness();
+      await h.pump(tester, (l) => const MapCard());
+      await h.giveFix(tester);
+      expect(tester.takeException(), isNull);
+      final layer = tester.widget<TileLayer>(find.byType(TileLayer));
+      expect(layer.tileProvider, isA<NetworkTileProvider>());
+      expect(layer.tileProvider.headers['User-Agent'], AppConstants.userAgent);
+    });
+
+    testWidgets('loading tiles show the plain ground, never a placeholder grid', (tester) async {
+      final h = Harness();
+      // Tiles that never arrive: the map is up, nothing drawn yet.
+      await h.pump(tester, (l) => MapCard(tileProvider: PendingTileProvider()));
+      await h.giveFix(tester);
+      expect(find.byType(FlutterMap), findsOneWidget);
+      expect(find.byType(PlaceholderGridLayer), findsNothing);
+    });
 
     test('tile requests carry only the app name and version', () {
       expect(AppConstants.userAgent, 'VELTRIX/${AppConstants.appVersion} (car launcher)');
@@ -464,6 +551,66 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.text("Couldn't open a maps app"), findsOneWidget);
+    });
+
+    testWidgets('fill stretches the rows at most 1.5x and centres the grid', (tester) async {
+      final h = Harness();
+      await h.pump(
+        tester,
+        (l) => SizedBox(
+          width: 320,
+          height: 500,
+          child: QuickPlaces(columns: 2, launcher: l, fill: true),
+        ),
+      );
+      final box = tester.getRect(find.byType(QuickPlaces));
+      final tiles = [
+        for (final t in ['Home', 'Work', 'Fuel', 'Parking'])
+          tester.getRect(find.ancestor(of: find.text(t), matching: find.byType(InkWell)).first),
+      ];
+      for (final r in tiles) {
+        expect(r.height, closeTo(96, 0.5));
+      }
+      expect(tiles[0].top - box.top, closeTo(box.bottom - tiles[3].bottom, 1));
+    });
+
+    testWidgets('fill in an unbounded column keeps the natural tile height', (tester) async {
+      final h = Harness();
+      await h.pump(
+        tester,
+        (l) => SizedBox(
+          width: 320,
+          height: 100,
+          child: SingleChildScrollView(child: QuickPlaces(columns: 2, launcher: l, fill: true)),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final home = find.ancestor(of: find.text('Home'), matching: find.byType(InkWell)).first;
+      expect(tester.getSize(home).height, closeTo(64, 0.5));
+    });
+
+    testWidgets('fill in a column shorter than the grid keeps the natural tile height', (
+      tester,
+    ) async {
+      final h = Harness();
+      // 2×2 needs 2 × 64 + 10 = 138 dp; the column has 120.
+      await h.pump(
+        tester,
+        (l) => SizedBox(
+          width: 320,
+          height: 120,
+          child: QuickPlaces(columns: 2, launcher: l, fill: true),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final home = find.ancestor(of: find.text('Home'), matching: find.byType(InkWell)).first;
+      expect(tester.getSize(home).height, greaterThanOrEqualTo(AppSpacing.minTouchTarget));
+      // Still reachable: the last row scrolls into view, never overflows.
+      await tester.ensureVisible(find.text('Parking'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Parking'));
+      await tester.pump();
+      expect(h.launcher.calls, ['searchNearby parking googleMaps']);
     });
 
     for (final mode in [AppThemeMode.automotive, AppThemeMode.light]) {

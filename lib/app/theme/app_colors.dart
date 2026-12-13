@@ -109,4 +109,10 @@ abstract final class AppColors {
   /// Daylight panels' soft shadow (mockup `.day .panel`:
   /// `box-shadow: 0 6px 20px #1a2a4012`). Night panels have none.
   static const panelShadowDay = Color(0x121A2A40);
+
+  /// Home map streets at night (mockup 02: mid-blue lines on midnight).
+  static const mapRoad = Color(0xFF2C6298);
+
+  /// Home map streets by day (mockup 03: #9DB9D8 lines on near-white).
+  static const mapRoadDay = Color(0xFF9DB9D8);
 }

@@ -74,8 +74,10 @@ class AtlasContent extends StatelessWidget {
   /// Mockup 03's 14 px gap between the columns.
   static const double gap = AppSpacing.md + AppSpacing.xxs;
 
-  /// Share of the width each side column takes in mockup 03 (330 of 1196).
-  static const double _sideShare = 0.276;
+  /// Share of the width each side column takes in mockup 03: 328 of the
+  /// 1164 dp beside the rail at 1280×720 (left card x 100–428, map 444–920,
+  /// right column 936–1264).
+  static const double _sideShare = 328 / 1164;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -84,7 +86,7 @@ class AtlasContent extends StatelessWidget {
   );
 
   MapCard _map({double bottomInset = 0}) => MapCard(
-    onOpenMaps: onOpenMaps ?? () {},
+    onOpenMaps: onOpenMaps,
     tileProvider: tileProvider,
     launcher: launcher,
     bottomInset: bottomInset,

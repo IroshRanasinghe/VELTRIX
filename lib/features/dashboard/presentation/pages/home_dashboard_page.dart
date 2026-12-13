@@ -369,10 +369,10 @@ class _WideLayout extends StatelessWidget {
                       SizedBox(height: gap),
                       HomeWeatherCard(units: units),
                       SizedBox(height: gap),
-                      Expanded(
+                      const Expanded(
                         // The real map; a tap hands the position to the maps
                         // app (mockup 02's "Your area · tap for Maps").
-                        child: MapCard(onOpenMaps: () {}),
+                        child: MapCard(),
                       ),
                     ],
                   ),

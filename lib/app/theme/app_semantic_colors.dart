@@ -12,6 +12,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     required this.accentGlow,
     this.brandMark = const Color(0xFF00D1FF),
     this.panelShadow = const Color(0x00000000),
+    this.mapRoad = const Color(0xFF2C6298),
   });
 
   final Color success;
@@ -28,6 +29,10 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
   /// Shadow under raised panels; transparent where panels are flat (night).
   final Color panelShadow;
 
+  /// Street lines on the Home map, drawn on the card's surface (mockup 02's
+  /// mid-blue at night, mockup 03's pale blue by day).
+  final Color mapRoad;
+
   @override
   AppSemanticColors copyWith({
     Color? success,
@@ -37,6 +42,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     Color? accentGlow,
     Color? brandMark,
     Color? panelShadow,
+    Color? mapRoad,
   }) => AppSemanticColors(
     success: success ?? this.success,
     warning: warning ?? this.warning,
@@ -45,6 +51,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
     accentGlow: accentGlow ?? this.accentGlow,
     brandMark: brandMark ?? this.brandMark,
     panelShadow: panelShadow ?? this.panelShadow,
+    mapRoad: mapRoad ?? this.mapRoad,
   );
 
   @override
@@ -58,6 +65,7 @@ class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
       accentGlow: Color.lerp(accentGlow, other.accentGlow, t)!,
       brandMark: Color.lerp(brandMark, other.brandMark, t)!,
       panelShadow: Color.lerp(panelShadow, other.panelShadow, t)!,
+      mapRoad: Color.lerp(mapRoad, other.mapRoad, t)!,
     );
   }
 }
