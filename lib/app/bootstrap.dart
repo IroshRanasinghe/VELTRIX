@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../core/di/injection.dart';
 import '../core/driving/driving_state_cubit.dart';
 import '../core/utils/app_logger.dart';
+import '../features/connectivity/presentation/bloc/device_status_cubit.dart';
 import '../features/media/domain/services/listening_history_recorder.dart';
 import '../features/settings/presentation/bloc/day_night_cubit.dart';
 import '../features/settings/presentation/bloc/general_settings_cubit.dart';
@@ -65,6 +66,8 @@ Future<void> bootstrap() async {
   unawaited(myVehicleCubit.start());
   final drivingStateCubit = getIt<DrivingStateCubit>();
   unawaited(drivingStateCubit.start());
+  final deviceStatusCubit = getIt<DeviceStatusCubit>();
+  unawaited(deviceStatusCubit.start());
 
   runApp(
     DemoDataScope(
@@ -77,6 +80,7 @@ Future<void> bootstrap() async {
         dayNightCubit: dayNightCubit,
         myVehicleCubit: myVehicleCubit,
         drivingStateCubit: drivingStateCubit,
+        deviceStatusCubit: deviceStatusCubit,
         lifecycleObserver: getIt<AppLifecycleObserver>(),
       ),
     ),

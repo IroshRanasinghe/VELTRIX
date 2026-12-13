@@ -1,6 +1,6 @@
 # VELTRIX — Automotive Car Launcher
 
-A premium automotive launcher built with Flutter. The repository contains the foundation (architecture, theme system, responsive system, networking, storage, DI, routing and tests), the **Home Dashboard** and the **Media Center**. The other launcher modules (navigation, OBD2, voice, …) are not built yet; each has a placeholder route.
+A premium automotive launcher built with Flutter. The repository contains the foundation (architecture, theme system, responsive system, networking, storage, DI, routing and tests), the **Home Dashboard**, the **Media Center** and **Status** (device status and GPS status). The other launcher modules (navigation, OBD2, voice, …) are not built yet; each has a placeholder route.
 
 - **App ID / bundle ID:** `com.iroshana.veltrix` (Android, iOS, macOS, Linux)
 - **Flutter:** 3.41 stable · **Dart:** 3.11
@@ -17,6 +17,7 @@ A premium automotive launcher built with Flutter. The repository contains the fo
 | Sensitive data | `flutter_secure_storage` |
 | Models | `freezed`, `json_serializable` |
 | Logging | `logger` |
+| Network link (Status screen) | `connectivity_plus` |
 | Testing | `flutter_test`, `bloc_test`, `mocktail` |
 
 ## Architecture
@@ -53,6 +54,8 @@ Cross-cutting rules:
 | The dashboard's mini player uses the media feature's `MediaPlayerCubit` | The dashboard composes modules. Its old `MediaSessionRepository`/`NowPlaying` stub was removed instead of being kept as a second copy of the media domain. |
 | Media integration is a platform channel written in the app (`android/.../media/`), not a pub package | No maintained package reads *other* apps' sessions through `MediaSessionManager`. Packages like `audio_service` publish the app's own session, which VELTRIX doesn't have. |
 | `DayNightCubit` takes `ThemeCubit`, and `MyVehicleCubit` is app-wide | The theme must follow the day/night setting and the saved vehicle on every screen, so both live above the router in `VeltrixApp`. `DayNightCubit` reads the day/night setting from `ThemeCubit` (the one source of theme preferences) instead of a second copy. |
+| The Status screen reuses Settings' `StatusPill` and `SettingsPillButton`, and the dashboard's `DemoBadge` and `DashboardFormat.cardinal` | Same mockup `.chip` pills and compass words; a second copy would drift. `DeviceStatusCubit` is app-wide (provided by `VeltrixApp`) because the status bar will read it too. |
+| `GnssRepository` exposes `isSupported`, and the GPS page opens Location settings while location is available | `GpsStatusCubit` takes no `PlatformCapabilities` (brief), so the repository says whether satellites exist; `LocationRepository.openSettings(available)` now opens the system location screen instead of returning `false`. |
 | Weather uses its own Dio (`createPublicApiDio`), not `ApiClient` | `ApiClient` targets the app's backend and adds the auth token. A third-party API must never receive that token. |
 
 ## Folder structure
@@ -89,7 +92,8 @@ lib/
                                   (`/settings/<group>`: appearance, driving, my-vehicle, about)
     ├── dashboard/                Home Dashboard (see below)
     ├── media/                    Media Center (see below)
-    └── navigation, connectivity, vehicle, apps,
+    ├── connectivity/             Status and GPS status (see below)
+    └── navigation, vehicle, apps,
         voice_assistant, driving_mode, screen_saver   (empty, to be built)
 assets/  images/ icons/ fonts/ wallpapers/
 config/  env.example.json
@@ -140,6 +144,7 @@ The layout is saved in `DashboardPreferences.layout` (`null` = default). Every c
 | Platform | Added |
 |---|---|
 | Android | `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`. Media Center: a notification-listener service (the user grants access in Settings) and package-visibility `<queries>`; no new runtime permission |
+| Android (Status) | `BLUETOOTH` with `maxSdkVersion="30"`: reading whether the adapter is on (Android 12+ needs no permission for it; nothing is scanned and no device names are read). `ACCESS_NETWORK_STATE` is merged from `connectivity_plus`. GNSS status uses the existing location permission |
 | iOS | `NSLocationWhenInUseUsageDescription` |
 | macOS | `NSLocationUsageDescription` and `NSLocationWhenInUseUsageDescription`, plus the `com.apple.security.personal-information.location` entitlement (Debug and Release) |
 
@@ -196,6 +201,25 @@ Follows the Media screen of the UI/UX spec (`docs/superpowers/specs/2026-12-12-v
 The Dart side shares one native subscription per event channel (`SharedLatestStream`) between the dashboard, the Media Center and the history recorder. The manifest adds the listener service and `<queries>` for launcher activities, media browser services, play-from-search and `market://` (package visibility, Android 11+).
 
 On iOS, macOS, Windows and Linux the Media Center says that media control needs Android: those platforms don't let an app read or control other apps' playback (`PlatformCapabilities.canControlMediaSessions`).
+
+## Status
+
+Route `/connectivity` (the Status screen, mockup 11) and `/connectivity/gps` (GPS status, mockup 12). Every card is real data or says why it isn't (spec §7). The app-wide `DeviceStatusCubit` (started in bootstrap, provided by `VeltrixApp`) derives one `SourceStatus` per source; the header counts the **live** ones ("4 of 6 sources available").
+
+| Card | Source | Without it |
+|---|---|---|
+| GPS / Location | Fixes from `LocationRepository` (the shared geolocator stream) and satellites used from `GnssRepository`. Live while a fix is ≤ 10 s old: satellites used, accuracy, "Fix n s ago". | WAITING (searching / no fix), DENIED or OFFLINE with **Location settings**, NOT AVAILABLE |
+| Compass | GPS course while moving (the repository drops headings below 1.5 m/s) | "—" and "Drive to show heading" |
+| Bluetooth | Adapter on/off (`BluetoothStatePlugin`, `ACTION_STATE_CHANGED`). **Bluetooth settings** opens the system screen. | OFFLINE when off; NOT AVAILABLE with no adapter and off Android |
+| Wi-Fi / internet | `connectivity_plus` link: Wi-Fi/wired or mobile data. It reports the link, not whether the internet answers. **Wi-Fi settings** (Android). | OFFLINE: "No internet. Weather and radio are paused." |
+| OBD-II | Always NOT SET UP in phase 1 | — |
+| Power | Car voltage once a vehicle link exists, else the device battery | NOT AVAILABLE ("No battery data") |
+
+The GPS page shows accuracy, last fix, satellites used / heard, best signal (dB-Hz), speed, a plain-words health note and one bar per satellite heard (used in the Ion gradient, heard-only muted; satellites with no signal are left out). Off Android the chart says "Not available on this device".
+
+Honest departures from the mockups: no **Restart GPS** (an app can't restart the receiver) and no time-to-first-fix or restart counts (not reported to apps); Bluetooth shows only the adapter state, not a connected phone's name; Power shows the device battery or car voltage, not "Car power · head unit on ignition" (no API says so); OBD-II has no **Set up adapter** button until the OBD module exists. Below a card height that fits (head units under ~600 px tall, phones, 1.3× text) the grid scrolls instead of filling the screen.
+
+Native side (`android/.../connectivity/`): `GnssStatusPlugin.kt` (`com.iroshana.veltrix/gnss`, `registerGnssStatusCallback`, payload `[{svid, constellation, cn0, used}]`; without the location permission it ends the stream and Dart listens again once granted), `BluetoothStatePlugin.kt` (`com.iroshana.veltrix/bluetooth`: `true`/`false`/`null`) and `ConnectivitySettingsPlugin.kt` (`com.iroshana.veltrix/connectivity`: `openSettings({panel: bluetooth|wifi})`). Each event channel has one native listener shared through `SharedLatestStream`. `PlatformCapabilities.canReadGnssStatus`, `canReadBluetoothState` and `canOpenConnectivitySettings` are Android-only.
 
 ## Responsive system
 
@@ -290,6 +314,10 @@ flutter test tool/render_screens/render_screens_test.dart
 | Media platform channel: payload parsing, method contract, error handling, artwork cache, one shared native listener, non-Android behaviour | `test/features/media/media_platform_test.dart` |
 | Listening history (10 s rule, skips, several apps), history storage, player/volume/library cubits | `test/features/media/media_state_test.dart` |
 | Routing | `test/app/router/app_router_test.dart` |
+| Device status rules (OBD not set up, offline with reason, denied, live count, desktop Bluetooth, stale fix, compass, power) and formatting | `test/features/connectivity/device_status_test.dart` |
+| GPS status cubit and page: tiles, chart, legend, health note, unavailable chart off Android, Location settings; fit matrix | `test/features/connectivity/gps_status_test.dart` |
+| Connectivity channels: GNSS payload parsing, adapter state, network kind, method contract, errors, one shared native listener, non-Android behaviour | `test/features/connectivity/connectivity_platform_test.dart` |
+| Status page: six cards with honest pills, actions, denied and desktop states; fit matrix in Midnight/Graphite/Daylight at 1.3× text | `test/features/connectivity/status_page_test.dart` |
 | Settings shell: wide two-pane vs portrait push, URL follows the group, never locked while moving, every screen × Midnight/Graphite/Daylight, 1.3× text | `test/features/settings/settings_page_test.dart` |
 | Appearance pane: day/night (honest Follow car / clock notes), night style, Match my car (neutral paint → Ion), full screen; fit matrix | `test/features/settings/appearance_pane_test.dart` |
 | Driving pane: units, speed source (Car computer disabled: needs OBD-II), density, motion (Reduced/Off disable animations); persistence; fit matrix | `test/features/settings/driving_pane_test.dart` |
@@ -302,7 +330,7 @@ flutter test tool/render_screens/render_screens_test.dart
 | Storage services | `test/core/storage/storage_test.dart`, `test/features/settings/settings_test.dart` |
 | Network layer | `test/core/network/network_test.dart` |
 | Release builds leave out the supplied car images (Android exclusion present, none tracked by git) | `test/app/release_assets_test.dart` |
-| Mockup screenshots (run on its own): real fonts, icons and car photos; Toyota Aqua in Gray Metallic with a live fix and music playing; Home at 1280×720, 1280×480 and 390×844, Garage, Settings › Appearance and › Driving, written as `<mockup-number>-<screen>.png` to `.superpowers/sdd/2026-12-12-veltrix-phase-1/renders/` | `tool/render_screens/render_screens_test.dart` |
+| Mockup screenshots (run on its own): real fonts, icons and car photos; Toyota Aqua in Gray Metallic with a live fix and music playing; Home at 1280×720, 1280×480 and 390×844, Garage, Settings › Appearance and › Driving, Status and GPS status (15 of 27 satellites, network offline), written as `<mockup-number>-<screen>.png` to `.superpowers/sdd/2026-12-12-veltrix-phase-1/renders/` | `tool/render_screens/render_screens_test.dart` |
 
 External dependencies are mocked with `mocktail`. SharedPreferences uses the official in-memory platform fake, and HTTP uses an in-process Dio adapter.
 

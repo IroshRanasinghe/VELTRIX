@@ -12,6 +12,8 @@ import 'package:veltrix/core/di/injection.dart';
 import 'package:veltrix/core/driving/driving_state_cubit.dart';
 import 'package:veltrix/core/platform/platform_capabilities.dart';
 import 'package:veltrix/core/utils/result.dart';
+import 'package:veltrix/features/connectivity/presentation/bloc/device_status_cubit.dart';
+import 'package:veltrix/features/connectivity/presentation/bloc/gps_status_cubit.dart';
 import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
 import 'package:veltrix/features/dashboard/presentation/bloc/dashboard_cubit.dart';
 import 'package:veltrix/features/dashboard/presentation/bloc/power_cubit.dart';
@@ -30,6 +32,7 @@ import 'package:veltrix/features/startup/presentation/bloc/startup_cubit.dart';
 import 'package:veltrix/features/vehicle/presentation/bloc/garage_cubit.dart';
 import 'package:veltrix/features/vehicle/presentation/bloc/my_vehicle_cubit.dart';
 
+import 'connectivity_fakes.dart';
 import 'dashboard_fakes.dart';
 import 'media_fakes.dart';
 import 'mocks.dart';
@@ -52,6 +55,9 @@ class TestApp {
     FakeVehicleCatalogueRepository? vehicleCatalogue,
     FakeVehicleProfileRepository? vehicleProfiles,
     FakeVehiclePhotoRepository? vehiclePhotos,
+    FakeNetworkRepository? network,
+    FakeBluetoothRepository? bluetooth,
+    FakeGnssRepository? gnss,
 
     /// The day/night clock. The default is late evening in UTC: night by
     /// the clock fallback and at the default test fix (Colombo), so page
@@ -71,7 +77,10 @@ class TestApp {
        mediaPreferencesRepository = mediaPreferences ?? FakeMediaPreferencesRepository(),
        vehicleCatalogueRepository = vehicleCatalogue ?? FakeVehicleCatalogueRepository(),
        vehicleProfileRepository = vehicleProfiles ?? FakeVehicleProfileRepository(),
-       vehiclePhotoRepository = vehiclePhotos ?? FakeVehiclePhotoRepository() {
+       vehiclePhotoRepository = vehiclePhotos ?? FakeVehiclePhotoRepository(),
+       networkRepository = network ?? FakeNetworkRepository(),
+       bluetoothRepository = bluetooth ?? FakeBluetoothRepository(),
+       gnssRepository = gnss ?? FakeGnssRepository(isSupported: platform.canReadGnssStatus) {
     registerTestFallbacks();
     when(repository.load).thenAnswer((_) async => Success(stored));
     when(() => repository.saveTheme(any())).thenAnswer((_) async => const Success(null));
@@ -91,6 +100,14 @@ class TestApp {
     );
     drivingStateCubit = DrivingStateCubit(locationRepository);
     myVehicleCubit = MyVehicleCubit(vehicleCatalogueRepository, vehicleProfileRepository);
+    deviceStatusCubit = DeviceStatusCubit(
+      locationRepository,
+      powerRepository,
+      networkRepository,
+      bluetoothRepository,
+      gnssRepository,
+      platform,
+    );
     getIt
       ..registerFactory<StartupCubit>(
         () => StartupCubit(repository, minimumDuration: Duration.zero),
@@ -99,6 +116,7 @@ class TestApp {
       ..registerFactory<TelemetryCubit>(() => TelemetryCubit(locationRepository, MockAppLogger()))
       ..registerFactory<WeatherCubit>(() => WeatherCubit(weatherRepository))
       ..registerFactory<PowerCubit>(() => PowerCubit(powerRepository))
+      ..registerFactory<GpsStatusCubit>(() => GpsStatusCubit(gnssRepository, locationRepository))
       ..registerFactory<MediaPlayerCubit>(() => MediaPlayerCubit(mediaRepository))
       ..registerFactory<VolumeCubit>(() => VolumeCubit(audioRepository))
       ..registerFactory<MediaLibraryCubit>(
@@ -135,6 +153,9 @@ class TestApp {
   final FakeVehicleCatalogueRepository vehicleCatalogueRepository;
   final FakeVehicleProfileRepository vehicleProfileRepository;
   final FakeVehiclePhotoRepository vehiclePhotoRepository;
+  final FakeNetworkRepository networkRepository;
+  final FakeBluetoothRepository bluetoothRepository;
+  final FakeGnssRepository gnssRepository;
   late final ThemeCubit themeCubit;
   late final UiPreferencesCubit uiPreferencesCubit;
   late final GeneralSettingsCubit generalSettingsCubit;
@@ -145,6 +166,9 @@ class TestApp {
 
   /// App-wide; fed by [locationRepository] speeds.
   late final DrivingStateCubit drivingStateCubit;
+
+  /// App-wide, as in bootstrap: the Status screen reads this instance.
+  late final DeviceStatusCubit deviceStatusCubit;
 
   Future<GoRouter> pump(WidgetTester tester, {String? initialLocation}) async {
     final router = initialLocation == null
@@ -162,6 +186,7 @@ class TestApp {
     unawaited(dayNightCubit.start());
     unawaited(myVehicleCubit.start());
     unawaited(drivingStateCubit.start());
+    unawaited(deviceStatusCubit.start());
     await tester.pumpWidget(
       _ClosesOnDispose(
         // Keyed per TestApp: re-pumping another TestApp in the same test
@@ -171,6 +196,7 @@ class TestApp {
           dayNightCubit,
           myVehicleCubit,
           drivingStateCubit,
+          deviceStatusCubit,
           uiPreferencesCubit,
           generalSettingsCubit,
         ],
@@ -182,6 +208,7 @@ class TestApp {
           dayNightCubit: dayNightCubit,
           myVehicleCubit: myVehicleCubit,
           drivingStateCubit: drivingStateCubit,
+          deviceStatusCubit: deviceStatusCubit,
         ),
       ),
     );

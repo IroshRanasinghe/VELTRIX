@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:injectable/injectable.dart';
 
 import '../../core/utils/app_logger.dart';
+import '../../features/connectivity/presentation/connectivity_routes.dart';
 import '../../features/dashboard/presentation/pages/home_dashboard_page.dart';
 import '../../features/media/presentation/media_routes.dart';
 import '../../features/settings/presentation/settings_routes.dart';
@@ -24,7 +25,11 @@ class AppRouter {
 }
 
 /// Modules that contribute their own routes instead of a placeholder.
-const implementedModules = {FeatureDestination.media, FeatureDestination.vehicle};
+const implementedModules = {
+  FeatureDestination.media,
+  FeatureDestination.vehicle,
+  FeatureDestination.connectivity,
+};
 
 /// Route table. Exposed as a function so tests can build isolated routers.
 ///
@@ -45,6 +50,7 @@ GoRouter createAppRouter({
     ...settingsRoutes,
     ...mediaRoutes,
     ...vehicleRoutes,
+    ...connectivityRoutes,
     for (final destination in FeatureDestination.values)
       if (!implementedModules.contains(destination))
         GoRoute(

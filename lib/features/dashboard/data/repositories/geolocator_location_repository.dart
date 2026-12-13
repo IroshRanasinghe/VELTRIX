@@ -91,10 +91,12 @@ class GeolocatorLocationRepository implements LocationRepository {
   Future<bool> openSettings(LocationAvailability availability) async {
     try {
       return switch (availability) {
-        LocationAvailability.serviceDisabled => await Geolocator.openLocationSettings(),
+        // Available: the GPS page's "Location settings" (accuracy, mode).
+        LocationAvailability.serviceDisabled ||
+        LocationAvailability.available => await Geolocator.openLocationSettings(),
         LocationAvailability.denied ||
         LocationAvailability.deniedForever => await Geolocator.openAppSettings(),
-        _ => false,
+        LocationAvailability.unsupported => false,
       };
     } on Object catch (e, s) {
       _logger.warning('Could not open location settings', e, s);

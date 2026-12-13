@@ -7,6 +7,9 @@ abstract final class AppRoutes {
   /// Application entry route: the Home Dashboard.
   static const home = '/';
   static const settings = '/settings';
+
+  /// The GPS page, opened from the Status screen's GPS card.
+  static const gpsStatus = '/connectivity/gps';
 }
 
 /// Every planned launcher module and its route.
