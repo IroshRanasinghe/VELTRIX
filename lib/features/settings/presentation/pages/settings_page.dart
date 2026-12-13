@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/extensions/context_extensions.dart';
 import '../settings_routes.dart';
+import '../widgets/panes/about_pane.dart';
 import '../widgets/panes/appearance_pane.dart';
 import '../widgets/panes/driving_pane.dart';
+import '../widgets/panes/my_vehicle_pane.dart';
 import '../widgets/settings_shell.dart';
 
 /// Settings (spec §5.4). [group] comes from the route: `null` on
@@ -22,28 +23,9 @@ class SettingsPage extends StatelessWidget {
       child: switch (group) {
         SettingsGroup.appearance => const AppearancePane(),
         SettingsGroup.driving => const DrivingPane(),
-        SettingsGroup.myVehicle => const _ComingPane(
-          'Your car, connected adapters and reminders arrive here.',
-        ),
-        SettingsGroup.about => const _ComingPane(
-          'Version, updates, licences and reset arrive here.',
-        ),
+        SettingsGroup.myVehicle => const MyVehiclePane(),
+        SettingsGroup.about => const AboutPane(),
       },
     ),
-  );
-}
-
-/// Honest empty pane for a group whose settings are not built yet.
-class _ComingPane extends StatelessWidget {
-  const _ComingPane(this.message);
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    message,
-    maxLines: 4,
-    overflow: TextOverflow.ellipsis,
-    style: context.textStyles.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant),
   );
 }

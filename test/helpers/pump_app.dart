@@ -21,6 +21,7 @@ import 'package:veltrix/features/media/presentation/bloc/media_library_cubit.dar
 import 'package:veltrix/features/media/presentation/bloc/media_player_cubit.dart';
 import 'package:veltrix/features/media/presentation/bloc/volume_cubit.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
+import 'package:veltrix/features/settings/presentation/bloc/about_cubit.dart';
 import 'package:veltrix/features/settings/presentation/bloc/day_night_cubit.dart';
 import 'package:veltrix/features/settings/presentation/bloc/general_settings_cubit.dart';
 import 'package:veltrix/features/settings/presentation/bloc/theme_cubit.dart';
@@ -78,6 +79,7 @@ class TestApp {
     when(() => repository.saveFavoriteApps(any())).thenAnswer((_) async => const Success(null));
     when(() => repository.saveUi(any())).thenAnswer((_) async => const Success(null));
     when(() => repository.saveGeneral(any())).thenAnswer((_) async => const Success(null));
+    when(repository.reset).thenAnswer((_) async => const Success(null));
     themeCubit = ThemeCubit(repository);
     uiPreferencesCubit = UiPreferencesCubit(repository, platform);
     generalSettingsCubit = GeneralSettingsCubit(repository);
@@ -106,6 +108,9 @@ class TestApp {
           recentsRepository,
           mediaPreferencesRepository,
         ),
+      )
+      ..registerFactory<AboutCubit>(
+        () => AboutCubit(repository, vehicleProfileRepository, vehiclePhotoRepository, platform),
       )
       ..registerFactory<GarageCubit>(
         () => GarageCubit(

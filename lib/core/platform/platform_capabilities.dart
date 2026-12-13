@@ -25,6 +25,19 @@ class PlatformCapabilities {
           platform == TargetPlatform.windows ||
           platform == TargetPlatform.linux);
 
+  /// The platform's name for people ("Android", "macOS"…), as on About.
+  String get displayName {
+    if (isWeb) return 'Web';
+    return switch (platform) {
+      TargetPlatform.android => 'Android',
+      TargetPlatform.iOS => 'iOS',
+      TargetPlatform.macOS => 'macOS',
+      TargetPlatform.windows => 'Windows',
+      TargetPlatform.linux => 'Linux',
+      TargetPlatform.fuchsia => 'Fuchsia',
+    };
+  }
+
   /// Only Android can register as the system home/launcher app.
   bool get canBeSystemLauncher => isAndroid;
 

@@ -401,3 +401,61 @@ class StatusPill extends StatelessWidget {
     );
   }
 }
+
+/// A pill-shaped action (mockups 20 and 23: "Open Garage", "Reset…"): the
+/// `.chip` look on a 56 dp target. [foreground] tints the label (for
+/// example `danger` for a destructive action); [leading] sits before it.
+class SettingsPillButton extends StatelessWidget {
+  const SettingsPillButton({
+    required this.label,
+    required this.onPressed,
+    this.leading,
+    this.foreground,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final Widget? leading;
+  final Color? foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Material(
+      color: colors.surfaceContainerHighest,
+      shape: StadiumBorder(side: BorderSide(color: colors.outlineVariant)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onPressed,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: AppSpacing.minTouchTarget,
+            minWidth: AppSpacing.minTouchTarget,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg + AppSpacing.xxs),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (leading case final leading?) ...[leading, const SizedBox(width: AppSpacing.sm)],
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    // Mockup `.chip` labels are regular weight.
+                    style: context.textStyles.labelLarge?.copyWith(
+                      color: foreground ?? colors.onSurface,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

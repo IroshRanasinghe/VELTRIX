@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/app_tokens.dart';
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/extensions/context_extensions.dart';
 import '../../../../core/responsive/breakpoints.dart';
 import '../../../../core/responsive/screen_info.dart';
@@ -115,7 +116,7 @@ class _Pane extends StatelessWidget {
   );
 }
 
-/// Back, "Settings" and the group name.
+/// Back, "Settings", the group name and the app version.
 class SettingsHeader extends StatelessWidget {
   const SettingsHeader({required this.onBack, this.group, super.key});
 
@@ -148,24 +149,40 @@ class SettingsHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.xs),
-          Flexible(
-            child: Text(
-              'Settings',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w600),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
+          // One flexible group, so the version below stays at the far right.
           Expanded(
-            child: group == null
-                ? const SizedBox.shrink()
-                : Text(
-                    group.label,
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    'Settings',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: text.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+                    style: text.titleLarge?.copyWith(fontWeight: FontWeight.w600),
                   ),
+                ),
+                if (group != null) ...[
+                  const SizedBox(width: AppSpacing.md),
+                  Flexible(
+                    child: Text(
+                      group.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          // Mockups 17–24: "VELTRIX 1.0" on the right.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            child: Text(
+              '${AppConstants.appName} ${AppConstants.shortVersion}',
+              maxLines: 1,
+              style: text.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+            ),
           ),
         ],
       ),

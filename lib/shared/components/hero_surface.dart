@@ -13,6 +13,7 @@ class HeroSurface extends StatelessWidget {
     this.padding = const EdgeInsets.all(AppSpacing.lg),
     this.chamfer = defaultChamfer,
     this.glowAlignment = const Alignment(-0.45, 0.35),
+    this.showGlow = true,
     super.key,
   });
 
@@ -22,6 +23,10 @@ class HeroSurface extends StatelessWidget {
 
   /// Where the accent glow is centred, e.g. behind the vehicle.
   final Alignment glowAlignment;
+
+  /// Off for flat hero cards with no stage behind them (Settings' car and
+  /// version cards, mockups 20 and 23).
+  final bool showGlow;
 
   static const double radius = AppRadius.xl;
   static const double defaultChamfer = 28;
@@ -48,19 +53,20 @@ class HeroSurface extends StatelessWidget {
         child: Stack(
           fit: StackFit.passthrough,
           children: [
-            Positioned.fill(
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      center: glowAlignment,
-                      radius: 0.9,
-                      colors: [scheme.primary.withValues(alpha: 0.12), Colors.transparent],
+            if (showGlow)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: glowAlignment,
+                        radius: 0.9,
+                        colors: [scheme.primary.withValues(alpha: 0.12), Colors.transparent],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
             Padding(padding: padding, child: child),
           ],
         ),

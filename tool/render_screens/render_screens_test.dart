@@ -22,9 +22,11 @@ import 'package:veltrix/app/router/app_routes.dart';
 import 'package:veltrix/core/di/injection.dart';
 import 'package:veltrix/core/utils/result.dart';
 import 'package:veltrix/features/dashboard/domain/entities/power_status.dart';
+import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/settings_routes.dart';
 import 'package:veltrix/features/vehicle/domain/entities/vehicle_profile.dart';
 import 'package:veltrix/features/vehicle/presentation/widgets/vehicle_artwork.dart';
+import 'package:veltrix/shared/models/theme_options.dart';
 
 import '../../test/helpers/dashboard_fakes.dart';
 import '../../test/helpers/media_fakes.dart';
@@ -55,9 +57,19 @@ void main() {
   _render('06-garage', _hd, FeatureDestination.vehicle.path);
   _render('17-settings-appearance', _hd, SettingsGroup.appearance.path);
   _render('18-settings-driving', _hd, SettingsGroup.driving.path);
+  // Mockups 20 and 23 are drawn in daylight.
+  _render('20-settings-my-vehicle', _hd, SettingsGroup.myVehicle.path, stored: _daylight);
+  _render('23-settings-about', _hd, SettingsGroup.about.path, stored: _daylight);
 }
 
-void _render(String name, Size size, String location) {
+const _daylight = AppSettings(theme: ThemePreferences(dayNight: DayNightMode.alwaysDay));
+
+void _render(
+  String name,
+  Size size,
+  String location, {
+  AppSettings stored = const AppSettings(),
+}) {
   testWidgets('render $name', (tester) async {
     debugDisableShadows = false;
     tester.view
@@ -67,6 +79,7 @@ void _render(String name, Size size, String location) {
 
     await _precacheCarPhotos(tester);
     final app = TestApp(
+      stored: stored,
       weather: FakeWeatherRepository(result: Success(sampleWeather)),
       power: FakePowerRepository(device: const DeviceBattery(levelPercent: 82, charging: false)),
       media: FakeMediaSessionRepository(samplePlaying),

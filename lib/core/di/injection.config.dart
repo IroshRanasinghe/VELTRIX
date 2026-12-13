@@ -90,6 +90,8 @@ import 'package:veltrix/features/settings/data/repositories/settings_repository_
     as _i329;
 import 'package:veltrix/features/settings/domain/repositories/settings_repository.dart'
     as _i939;
+import 'package:veltrix/features/settings/presentation/bloc/about_cubit.dart'
+    as _i293;
 import 'package:veltrix/features/settings/presentation/bloc/day_night_cubit.dart'
     as _i358;
 import 'package:veltrix/features/settings/presentation/bloc/general_settings_cubit.dart'
@@ -289,6 +291,14 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i66.ThemeCubit>(
       () => _i66.ThemeCubit(gh<_i939.SettingsRepository>()),
+    );
+    gh.factory<_i293.AboutCubit>(
+      () => _i293.AboutCubit(
+        gh<_i939.SettingsRepository>(),
+        gh<_i173.VehicleProfileRepository>(),
+        gh<_i173.VehiclePhotoRepository>(),
+        gh<_i488.PlatformCapabilities>(),
+      ),
     );
     gh.lazySingleton<_i324.UiPreferencesCubit>(
       () => _i324.UiPreferencesCubit(
