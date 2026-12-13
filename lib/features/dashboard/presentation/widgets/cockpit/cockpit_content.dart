@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -52,8 +53,10 @@ class CockpitContent extends StatelessWidget {
   /// Short landscape (`HomeLayout.compactLandscape`).
   final bool compact;
 
-  /// Mockup 04's gauge diameter, and the brief's short-landscape size.
-  static const double gaugeSize = 420;
+  /// Mockup 04's gauge: a 360 dp arc with an 18 dp stroke, in a 440 dp
+  /// column; and the brief's short-landscape size.
+  static const double gaugeSize = 378;
+  static const double gaugeColumn = 440;
   static const double compactGaugeSize = 300;
 
   @override
@@ -66,7 +69,7 @@ class CockpitContent extends StatelessWidget {
         final height = constraints.maxHeight;
         if (compact) {
           const gap = AppSpacing.sm + AppSpacing.xxs;
-          final side = math.min(compactGaugeSize, math.min(height, width * 0.38));
+          final side = math.max(0.0, math.min(compactGaugeSize, math.min(height, width * 0.38)));
           return Row(
             children: [
               SizedBox.square(dimension: side, child: gauge),
@@ -90,16 +93,22 @@ class CockpitContent extends StatelessWidget {
           );
         }
         const gap = AppSpacing.md;
-        final top = height - CockpitNowPlayingStrip.height - gap;
-        final side = math.min(gaugeSize, math.min(top, width * 0.4));
+        final top = math.max(0.0, height - CockpitNowPlayingStrip.height - gap);
+        final column = math.min(gaugeColumn, width * 0.42);
+        final side = math.min(gaugeSize, math.min(top, column));
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
               child: Row(
                 children: [
-                  SizedBox.square(dimension: side, child: gauge),
-                  const SizedBox(width: gap),
+                  SizedBox(
+                    width: column,
+                    child: Center(
+                      child: SizedBox.square(dimension: side, child: gauge),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm + AppSpacing.xxs),
                   Expanded(
                     child: _CarStage(units: units, onOpenGarage: onOpenGarage),
                   ),
@@ -118,8 +127,10 @@ class CockpitContent extends StatelessWidget {
   }
 }
 
-/// The car on the turntable ring with TRIP / DRIVING / WEATHER under it.
-/// Tapping the car opens the Garage.
+/// The car standing on the turntable ring, with TRIP / DRIVING / WEATHER on
+/// the ring under it (mockup 04: a 3:1 car box, the ring 86 % of its width
+/// and 70 dp tall across the car's foot and the stats). Tapping the car
+/// opens the Garage.
 class _CarStage extends StatelessWidget {
   const _CarStage({required this.units, required this.onOpenGarage, this.compact = false});
 
@@ -131,31 +142,81 @@ class _CarStage extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<MyVehicleCubit>().state;
     final vehicle = state.vehicle;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: Semantics(
-            button: true,
-            label: vehicle == null
-                ? 'Vehicle not set up. Generic illustration. Open Garage'
-                : '${vehicle.title}, ${vehicle.year}. Open Garage',
-            excludeSemantics: true,
-            child: InkWell(
-              onTap: onOpenGarage,
-              borderRadius: AppRadius.lgAll,
-              child: !state.loaded
-                  ? const SizedBox.expand()
-                  : VehiclePreview(
-                      vehicle: vehicle,
-                      placeholder: const VehicleArtwork(bodyStyle: VehicleBodyStyle.hatchback),
-                    ),
-            ),
+    final scaler = MediaQuery.textScalerOf(context);
+    final valueSize = _Stats.valueSize(compact: compact);
+    // Label line plus numeral line, at the user's text size.
+    final statsHeight =
+        scaler.scale(context.textStyles.labelSmall?.fontSize ?? 12) * 1.5 +
+        scaler.scale(valueSize) * 1.25;
+    const statsGap = AppSpacing.xs + AppSpacing.xxs;
+    final ringHeight = compact ? 52.0 : 70.0;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final carHeight = math.max(
+          0.0,
+          math.min(
+            constraints.maxWidth / 3,
+            constraints.maxHeight - statsHeight - statsGap - AppSpacing.xs,
           ),
-        ),
-        const SizedBox(height: AppSpacing.xs + AppSpacing.xxs),
-        _Stats(units: units, compact: compact),
-      ],
+        );
+        final carWidth = carHeight * 3;
+        final car = Semantics(
+          button: true,
+          label: vehicle == null
+              ? 'Vehicle not set up. Generic illustration. Open Garage'
+              : '${vehicle.title}, ${vehicle.year}. Open Garage',
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: onOpenGarage,
+            borderRadius: AppRadius.lgAll,
+            child: !state.loaded
+                ? const SizedBox.expand()
+                : VehiclePreview(
+                    vehicle: vehicle,
+                    showPlatform: false,
+                    placeholder: const VehicleArtwork(
+                      bodyStyle: VehicleBodyStyle.hatchback,
+                      showPlatform: false,
+                    ),
+                  ),
+          ),
+        );
+        return Center(
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: carWidth * 0.07,
+                right: carWidth * 0.07,
+                bottom: AppSpacing.xs,
+                height: ringHeight,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      shape: OvalBorder(
+                        side: BorderSide(color: context.colors.primary.withValues(alpha: 0.16)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(width: carWidth, height: carHeight, child: car),
+                  const SizedBox(height: statsGap),
+                  SizedBox(
+                    width: carWidth,
+                    height: statsHeight,
+                    child: _Stats(units: units, compact: compact),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -166,18 +227,18 @@ class _Stats extends StatelessWidget {
   final UnitSystem units;
   final bool compact;
 
+  /// Mockup 04's 28 px stat numerals; smaller on short screens.
+  static double valueSize({required bool compact}) => compact ? 22 : 28;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final trip = context.select((TelemetryCubit c) => c.state.trip);
-    final hasFix = context.select((TelemetryCubit c) => c.state.fix != null);
     final report = context.select((WeatherCubit c) => c.state.report);
-    // Driving time is the trip computer's real moving time; with no fix and
-    // nothing recorded there is no trip to time.
-    final driving = !hasFix && trip.movingTime == Duration.zero
-        ? '—'
-        : _hoursMinutes(trip.movingTime);
-    final valueSize = compact ? 22.0 : 28.0;
+    // The trip computer's real figures: the distance always, the driving
+    // time once there is some (one rule with Atlas, see DashboardFormat.tripTime).
+    final driving = DashboardFormat.tripTime(trip.movingTime, hoursMinutes: true);
+    final valueSize = _Stats.valueSize(compact: compact);
     TextStyle value([Color? color]) => AppTypography.numeral(
       fontSize: valueSize,
       fontWeight: FontWeight.w600,
@@ -227,10 +288,6 @@ class _Stats extends StatelessWidget {
       ),
     );
   }
-
-  /// `0:42`, as mockup 04 shows driving time.
-  static String _hoursMinutes(Duration d) =>
-      '${d.inHours}:${(d.inMinutes % 60).toString().padLeft(2, '0')}';
 }
 
 class _Stat extends StatelessWidget {
@@ -265,6 +322,9 @@ class CockpitNowPlayingStrip extends StatelessWidget {
   /// Mockup 04's strip height; the short-landscape strip fits a 72 dp Play.
   static const double height = 96;
   static const double compactHeight = 80;
+
+  /// The strip's media volume slider (real, backed by `VolumeCubit`).
+  static const Key volumeKey = Key('cockpit-volume');
 
   /// The read-only progress bar shown when volume can't be controlled.
   static const Key progressKey = Key('cockpit-progress');
@@ -343,7 +403,7 @@ class _StripPlaying extends StatelessWidget {
         );
         final Widget slot;
         if (volume != null && volume.adjustable) {
-          slot = const VolumeBar();
+          slot = const _StripVolume(key: CockpitNowPlayingStrip.volumeKey);
         } else if (!session.isLive && session.position != null) {
           slot = _Progress(key: CockpitNowPlayingStrip.progressKey, session: session);
         } else {
@@ -374,6 +434,85 @@ class _StripPlaying extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Media volume as mockup 04 draws it: speaker / a full-width thin slider /
+/// speaker. A real control on `VolumeCubit`: the speakers step the volume
+/// down and up, the slider sets it while dragging. The Media Center keeps
+/// its own `VolumeBar` with the level chip.
+class _StripVolume extends StatefulWidget {
+  const _StripVolume({super.key});
+
+  @override
+  State<_StripVolume> createState() => _StripVolumeState();
+}
+
+class _StripVolumeState extends State<_StripVolume> {
+  double? _drag;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = context.select((VolumeCubit c) => c.state.status);
+    if (status == null || !status.adjustable) return const SizedBox.shrink();
+    final cubit = context.read<VolumeCubit>();
+    final colors = context.colors;
+    final value = (_drag ?? (status.muted ? status.minVolume : status.volume).toDouble()).clamp(
+      status.minVolume.toDouble(),
+      status.maxVolume.toDouble(),
+    );
+    final level = ((value - status.minVolume) / (status.maxVolume - status.minVolume) * 100)
+        .round();
+    final speaker = IconButton.styleFrom(
+      foregroundColor: colors.onSurfaceVariant,
+      minimumSize: const Size.square(AppSpacing.minTouchTarget),
+    );
+    return Row(
+      children: [
+        IconButton(
+          tooltip: 'Volume down',
+          style: speaker,
+          icon: Icon(status.isSilent ? Icons.volume_mute_rounded : Icons.volume_down_rounded),
+          onPressed: status.volume > status.minVolume ? () => cubit.step(-1) : null,
+        ),
+        Expanded(
+          child: SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 5,
+              activeTrackColor: colors.primary,
+              inactiveTrackColor: colors.surfaceContainerHighest,
+              // Mockup 04: a bar with no thumb; the whole 56 dp row drags.
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 0, elevation: 0),
+              overlayShape: const RoundSliderOverlayShape(
+                overlayRadius: AppSpacing.minTouchTarget / 2,
+              ),
+              overlayColor: colors.primary.withValues(alpha: 0.12),
+              trackShape: const RoundedRectSliderTrackShape(),
+              tickMarkShape: SliderTickMarkShape.noTickMark,
+              showValueIndicator: ShowValueIndicator.never,
+            ),
+            child: Slider(
+              value: value,
+              min: status.minVolume.toDouble(),
+              max: status.maxVolume.toDouble(),
+              divisions: status.maxVolume - status.minVolume,
+              semanticFormatterCallback: (_) => 'Media volume $level%',
+              onChanged: (v) {
+                setState(() => _drag = v);
+                unawaited(cubit.setVolume(v.round()));
+              },
+              onChangeEnd: (_) => setState(() => _drag = null),
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Volume up',
+          style: speaker,
+          icon: const Icon(Icons.volume_up_rounded),
+          onPressed: status.volume < status.maxVolume ? () => cubit.step(1) : null,
+        ),
+      ],
     );
   }
 }

@@ -47,6 +47,13 @@ void main() {
     expect(DashboardFormat.duration(const Duration(hours: 1, minutes: 5)), '1:05');
   });
 
+  test('trip time is a dash until the trip has moved', () {
+    expect(DashboardFormat.tripTime(Duration.zero), '—');
+    expect(DashboardFormat.tripTime(Duration.zero, hoursMinutes: true), '—');
+    expect(DashboardFormat.tripTime(const Duration(minutes: 9)), '9 min');
+    expect(DashboardFormat.tripTime(const Duration(minutes: 42), hoursMinutes: true), '0:42');
+  });
+
   test('vehicle battery voltage health bands', () {
     expect(VoltageHealth.of(14.1), VoltageHealth.charging);
     expect(VoltageHealth.of(12.6), VoltageHealth.good);

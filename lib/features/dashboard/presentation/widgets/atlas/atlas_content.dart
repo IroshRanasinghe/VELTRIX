@@ -5,6 +5,7 @@ import 'package:flutter_map/flutter_map.dart';
 import '../../../../../app/theme/app_tokens.dart';
 import '../../../../../app/theme/app_typography.dart';
 import '../../../../../core/extensions/context_extensions.dart';
+import '../../../../../shared/components/hero_surface.dart';
 import '../../../../navigation/domain/maps_launcher.dart';
 import '../../../../settings/domain/entities/app_settings.dart';
 import '../../../../vehicle/domain/entities/vehicle_catalogue.dart';
@@ -16,7 +17,6 @@ import '../../bloc/telemetry_cubit.dart';
 import '../../bloc/weather_cubit.dart';
 import '../../formatting/dashboard_format.dart';
 import '../../layout/home_layout.dart';
-import '../dashboard_panel.dart';
 import '../hero/destination_bar.dart';
 import '../home_common.dart';
 import '../location_status.dart';
@@ -156,17 +156,41 @@ class AtlasContent extends StatelessWidget {
                 const SizedBox(height: compactGap),
               ],
               QuickPlaces(columns: columns, launcher: launcher),
+              // The speed card fills the rest of the column where it fits
+              // (as in Atlas wide), scaled down rather than clipped.
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, rest) => rest.maxHeight < _minSpeedHeight
+                      ? const SizedBox.shrink()
+                      : Align(
+                          alignment: Alignment.bottomCenter,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.bottomCenter,
+                            child: SizedBox(
+                              width: placesWidth,
+                              child: _SpeedCard(units: units),
+                            ),
+                          ),
+                        ),
+                ),
+              ),
             ],
           ),
         ),
         const SizedBox(width: compactGap),
         SizedBox(
-          width: HomeMetrics.compactMediaWidth(width),
+          // Sized for the screen, as in the Hero short layout.
+          width: HomeMetrics.compactMediaWidth(MediaQuery.sizeOf(context).width),
           child: HomeMediaPanel(onOpenMedia: onOpenMedia),
         ),
       ],
     );
   }
+
+  /// Below this the short column leaves the speed card out (the status bar
+  /// carries the speed there).
+  static const double _minSpeedHeight = 90;
 }
 
 /// Left card: "Where to?", the quick places and, at its foot, GPS speed with
@@ -178,7 +202,7 @@ class _PlacesCard extends StatelessWidget {
   final VoidCallback onOpenNavigation;
 
   @override
-  Widget build(BuildContext context) => DashboardPanel(
+  Widget build(BuildContext context) => _AtlasPanel(
     padding: const EdgeInsets.all(AppSpacing.lg),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -220,15 +244,16 @@ class _SpeedCard extends StatelessWidget {
         };
         final trip =
             '${DashboardFormat.distance(state.trip.distanceMeters, units)} · '
-            '${DashboardFormat.duration(state.trip.movingTime)}';
+            '${DashboardFormat.tripTime(state.trip.movingTime)}';
         final muted = context.textStyles.bodyMedium?.copyWith(color: colors.onSurfaceVariant);
         return Semantics(
           container: true,
-          label: speed == null
-              ? 'Speed unavailable. ${problem ?? ''}. Trip $trip'
-              : 'Speed $speed $unit'
-                    '${heading == null ? '' : ', heading ${DashboardFormat.cardinal(heading)}'}. '
-                    'Trip $trip',
+          label: [
+            if (speed == null) 'Speed unavailable' else 'Speed $speed $unit',
+            if (heading != null && speed != null) 'heading ${DashboardFormat.cardinal(heading)}',
+            ?problem,
+            'Trip $trip',
+          ].join('. '),
           excludeSemantics: problem == null || !fixable,
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -340,9 +365,17 @@ class _CarCard extends StatelessWidget {
       height: height,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: colors.surfaceContainerHigh.withValues(alpha: 0.85),
+          // Mockup 03's glass card: s2 at 80 % over the map.
+          color: colors.surfaceContainer.withValues(alpha: 0.8),
           borderRadius: AppRadius.xlAll,
           border: Border.all(color: colors.outlineVariant),
+          boxShadow: [
+            BoxShadow(
+              color: context.semanticColors.panelShadow,
+              offset: HeroSurface.panelShadowOffset,
+              blurRadius: HeroSurface.panelShadowBlur,
+            ),
+          ],
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(
@@ -531,7 +564,7 @@ class _WeatherStrip extends StatelessWidget {
           };
     return SizedBox(
       height: height,
-      child: DashboardPanel(
+      child: _AtlasPanel(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
         onTap: switch (state.status) {
           WeatherStatus.failed => context.read<WeatherCubit>().refresh,
@@ -563,6 +596,49 @@ class _WeatherStrip extends StatelessWidget {
             ),
             const DemoBadge(),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Mockup 03's `.panel`: a flat s2 surface (white by day) with a hairline
+/// border and, by day, the soft panel shadow. Inner tiles sit on s3.
+class _AtlasPanel extends StatelessWidget {
+  const _AtlasPanel({required this.child, required this.padding, this.onTap, this.semanticLabel});
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      label: semanticLabel,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Ink(
+          decoration: BoxDecoration(
+            color: colors.surfaceContainer,
+            borderRadius: AppRadius.xlAll,
+            border: Border.all(color: colors.outlineVariant),
+            boxShadow: [
+              BoxShadow(
+                color: context.semanticColors.panelShadow,
+                offset: HeroSurface.panelShadowOffset,
+                blurRadius: HeroSurface.panelShadowBlur,
+              ),
+            ],
+          ),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: AppRadius.xlAll,
+            child: Padding(padding: padding, child: child),
+          ),
         ),
       ),
     );

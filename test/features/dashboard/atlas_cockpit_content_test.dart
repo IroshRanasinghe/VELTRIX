@@ -25,6 +25,7 @@ import 'package:veltrix/features/media/presentation/bloc/volume_cubit.dart';
 import 'package:veltrix/features/media/presentation/widgets/player_controls.dart';
 import 'package:veltrix/features/navigation/domain/maps_app.dart';
 import 'package:veltrix/features/navigation/domain/maps_launcher.dart';
+import 'package:veltrix/features/places/domain/entities/saved_place.dart';
 import 'package:veltrix/features/places/presentation/bloc/places_cubit.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/bloc/general_settings_cubit.dart';
@@ -82,6 +83,7 @@ class _Rig {
     AudioStatus? audio = sampleAudio,
     bool playing = true,
     bool weather = true,
+    Map<PlaceSlot, SavedPlace> savedPlaces = const {},
   }) : locationRepository = FakeLocationRepository(current: location),
        audioRepository = FakeAudioRepository(audio) {
     telemetry = TelemetryCubit(locationRepository, MockAppLogger());
@@ -91,7 +93,7 @@ class _Rig {
     media = MediaPlayerCubit(FakeMediaSessionRepository(playing ? samplePlaying : null));
     volume = VolumeCubit(audioRepository);
     vehicle = MyVehicleCubit(FakeVehicleCatalogueRepository(), FakeVehicleProfileRepository(_aqua));
-    places = PlacesCubit(FakePlacesRepository());
+    places = PlacesCubit(FakePlacesRepository(savedPlaces));
     general = GeneralSettingsCubit(MockSettingsRepository())..apply(const GeneralSettings());
     ui = UiPreferencesCubit(
       MockSettingsRepository(),
@@ -247,6 +249,8 @@ void main() {
       expect(find.text('—'), findsWidgets);
       expect(find.textContaining('NE'), findsNothing);
       expect(find.text('km/h'), findsOneWidget);
+      // One trip rule with Cockpit: the real distance, a dash for no time.
+      expect(find.text('0.0 km · —'), findsOneWidget);
       await tester.tap(find.text('Open in Maps'));
       await tester.pump();
       expect(rig.launcher.calls, isEmpty);
@@ -264,6 +268,19 @@ void main() {
       await tester.tap(find.text('Open in Maps'));
       await tester.pumpAndSettle();
       expect(find.text("Couldn't open a maps app"), findsOneWidget);
+    });
+
+    testWidgets('a one-word address is never broken mid-word', (tester) async {
+      final rig = _Rig(
+        savedPlaces: {PlaceSlot.home: const SavedPlace(PlaceSlot.home, 'Negombo')},
+      );
+      await rig.pump(tester, _atlas());
+      final address = find.text('Negombo');
+      expect(address, findsOneWidget);
+      // One line, like the one-line "Nearby" in the same style. (The test
+      // font is wide: "Negombo" needs more than an equal half of the card,
+      // as "Dehiattakandiya" does on a device.)
+      expect(tester.getSize(address).height, tester.getSize(find.text('Nearby').first).height);
     });
 
     testWidgets('short landscape: map, quick places and the narrow media panel', (tester) async {
@@ -304,14 +321,31 @@ void main() {
     ) async {
       final rig = _Rig();
       await rig.pump(tester, _cockpit());
-      expect(find.byType(VolumeBar), findsOneWidget);
+      expect(find.byKey(CockpitNowPlayingStrip.volumeKey), findsOneWidget);
+      expect(find.byType(VolumeBar), findsNothing); // no level chip, no 340 dp cap
       expect(find.byKey(CockpitNowPlayingStrip.progressKey), findsNothing);
+
+      await tester.tap(find.byTooltip('Volume up'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Volume down'));
+      await tester.pump();
+      expect(rig.audioRepository.volumes, [10, 9]);
+
+      // The slider fills the slot and sets the real volume when dragged.
+      final slider = find.descendant(
+        of: find.byKey(CockpitNowPlayingStrip.volumeKey),
+        matching: find.byType(Slider),
+      );
+      expect(tester.getSize(slider).width, greaterThan(340));
+      await tester.tapAt(tester.getTopLeft(slider) + Offset(tester.getSize(slider).width - 30, 28));
+      await tester.pump();
+      expect(rig.audioRepository.volumes.last, greaterThan(12));
     });
 
     testWidgets('without volume control the slot shows the real playback progress', (tester) async {
       final rig = _Rig(audio: null);
       await rig.pump(tester, _cockpit());
-      expect(find.byType(VolumeBar), findsNothing);
+      expect(find.byKey(CockpitNowPlayingStrip.volumeKey), findsNothing);
       expect(find.byKey(CockpitNowPlayingStrip.progressKey), findsOneWidget);
     });
 
@@ -322,10 +356,11 @@ void main() {
       expect(find.byTooltip('Play'), findsNothing);
     });
 
-    testWidgets('no fix: driving time and weather are dashes', (tester) async {
+    testWidgets('no fix: driving time and weather are dashes, trip is real', (tester) async {
       final rig = _Rig(location: LocationAvailability.denied, weather: false);
       await rig.pump(tester, _cockpit());
       expect(find.text('—'), findsNWidgets(3)); // gauge, driving, weather
+      expect(find.text('0.0 km'), findsOneWidget);
     });
 
     testWidgets('driving time is the trip moving time as h:mm', (tester) async {

@@ -34,7 +34,7 @@ class QuickPlaces extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final places = context.select<PlacesCubit, Map<PlaceSlot, SavedPlace>>((c) => c.state);
-    final tiles = <Widget>[
+    final tiles = <_PlaceTile>[
       _placeTile(context, places, PlaceSlot.home, 'Home', Icons.home_rounded),
       _placeTile(context, places, PlaceSlot.work, 'Work', Icons.work_rounded),
       _PlaceTile(
@@ -60,37 +60,60 @@ class QuickPlaces extends StatelessWidget {
         ),
       ),
     ];
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var start = 0; start < tiles.length; start += columns)
-          Padding(
-            padding: EdgeInsets.only(top: start == 0 ? 0 : _gap),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = start; i < math.min(start + columns, tiles.length); i++) ...[
-                    if (i > start) const SizedBox(width: _gap),
-                    Expanded(child: tiles[i]),
-                  ],
-                  // A short last row keeps the same tile width.
-                  for (var i = tiles.length; i < start + columns; i++) ...[
-                    const SizedBox(width: _gap),
-                    const Expanded(child: SizedBox.shrink()),
-                  ],
-                ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final flex = _columnFlex(context, tiles, constraints.maxWidth);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var start = 0; start < tiles.length; start += columns)
+              Padding(
+                padding: EdgeInsets.only(top: start == 0 ? 0 : _gap),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var c = 0; c < columns; c++) ...[
+                        if (c > 0) const SizedBox(width: _gap),
+                        Expanded(
+                          flex: flex[c],
+                          // A short last row keeps the same tile widths.
+                          child: start + c < tiles.length
+                              ? tiles[start + c]
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
-      ],
+          ],
+        );
+      },
     );
+  }
+
+  /// Column widths sized to their content (mockup 03: Home ≈ 170, Work
+  /// ≈ 128 dp), so a one-word address such as "Dehiattakandiya" is never
+  /// broken mid-word: each column gets what its widest tile needs, and spare
+  /// width is shared in the same proportion.
+  List<int> _columnFlex(BuildContext context, List<_PlaceTile> tiles, double width) {
+    if (columns == 1 || !width.isFinite) return List.filled(columns, 1);
+    final needs = List<double>.filled(columns, 0);
+    for (final (i, tile) in tiles.indexed) {
+      final c = i % columns;
+      needs[c] = math.max(needs[c], _PlaceTile.neededWidth(context, tile));
+    }
+    final total = needs.fold<double>(0, (a, b) => a + b);
+    if (total <= 0) return List.filled(columns, 1);
+    // Proportional to need: exact when there is room, a fair squeeze when not.
+    return [for (final need in needs) math.max(1, (need / total * 1000).round())];
   }
 
   /// The mockup's 10 px gap, on the 4-pt scale.
   static const double _gap = AppSpacing.sm + AppSpacing.xxs;
 
-  Widget _placeTile(
+  _PlaceTile _placeTile(
     BuildContext context,
     Map<PlaceSlot, SavedPlace> places,
     PlaceSlot slot,
@@ -137,6 +160,41 @@ class _PlaceTile extends StatelessWidget {
   final String semanticLabel;
   final VoidCallback onTap;
 
+  static const double _padding = AppSpacing.sm + AppSpacing.xxs;
+  static const double _iconBox = 38;
+
+  static TextStyle? _titleStyle(BuildContext context) => context.textStyles.titleMedium?.copyWith(
+    fontSize: 15,
+    fontWeight: FontWeight.w500,
+    color: context.colors.onSurface,
+  );
+
+  static TextStyle? _subtitleStyle(BuildContext context) =>
+      context.textStyles.bodySmall?.copyWith(fontSize: 11, color: context.colors.onSurfaceVariant);
+
+  /// Width that shows [tile]'s title and its longest subtitle word whole.
+  static double neededWidth(BuildContext context, _PlaceTile tile) {
+    final scaler = MediaQuery.textScalerOf(context);
+    double measure(String text, TextStyle? style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final w = painter.width;
+      painter.dispose();
+      return w;
+    }
+
+    final words = tile.subtitle.split(RegExp(r'\s+'));
+    final text = [
+      measure(tile.title, _titleStyle(context)),
+      for (final word in words) measure(word, _subtitleStyle(context)),
+    ].reduce(math.max);
+    return _padding * 2 + _iconBox + AppSpacing.sm + text + 1;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -156,12 +214,12 @@ class _PlaceTile extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: QuickPlaces._tileHeight),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm + AppSpacing.xxs),
+              padding: const EdgeInsets.symmetric(horizontal: _padding),
               child: Row(
                 children: [
                   Container(
-                    width: 38,
-                    height: 38,
+                    width: _iconBox,
+                    height: _iconBox,
                     decoration: BoxDecoration(
                       color: colors.primary.withValues(alpha: 0.15),
                       borderRadius: AppRadius.mdAll,
@@ -178,20 +236,13 @@ class _PlaceTile extends StatelessWidget {
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: context.textStyles.titleMedium?.copyWith(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w500,
-                            color: colors.onSurface,
-                          ),
+                          style: _titleStyle(context),
                         ),
                         Text(
                           subtitle,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: context.textStyles.bodySmall?.copyWith(
-                            fontSize: 11,
-                            color: colors.onSurfaceVariant,
-                          ),
+                          style: _subtitleStyle(context),
                         ),
                       ],
                     ),
