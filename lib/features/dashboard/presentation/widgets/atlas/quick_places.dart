@@ -20,11 +20,16 @@ import 'atlas_handoff.dart';
 /// Parking open a nearby search. Nothing is typed here: the address lives in
 /// Places, and nothing is sent to a maps app until the driver taps a tile.
 class QuickPlaces extends StatelessWidget {
-  const QuickPlaces({required this.columns, this.launcher, super.key})
+  const QuickPlaces({required this.columns, this.launcher, this.fill = false, super.key})
     : assert(columns > 0, 'columns must be positive');
 
   /// Tiles per row: 2 in the Atlas side panel (a 2×2 grid).
   final int columns;
+
+  /// Stretch the rows to fill a bounded height (Atlas on short screens,
+  /// where the column has nothing else), once the tiles fit at their
+  /// natural height. Otherwise the grid keeps its natural height.
+  final bool fill;
 
   /// Maps hand-off, injectable for tests; defaults to the DI-registered one.
   final MapsLauncher? launcher;
@@ -63,30 +68,31 @@ class QuickPlaces extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final flex = _columnFlex(context, tiles, constraints.maxWidth);
-        return Column(
-          mainAxisSize: MainAxisSize.min,
+        final rows = (tiles.length / columns).ceil();
+        final stretch =
+            fill &&
+            constraints.maxHeight.isFinite &&
+            constraints.maxHeight >= rows * _tileHeight + (rows - 1) * _gap;
+        Widget row(int start) => Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var start = 0; start < tiles.length; start += columns)
-              Padding(
-                padding: EdgeInsets.only(top: start == 0 ? 0 : _gap),
-                child: IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var c = 0; c < columns; c++) ...[
-                        if (c > 0) const SizedBox(width: _gap),
-                        Expanded(
-                          flex: flex[c],
-                          // A short last row keeps the same tile widths.
-                          child: start + c < tiles.length
-                              ? tiles[start + c]
-                              : const SizedBox.shrink(),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+            for (var c = 0; c < columns; c++) ...[
+              if (c > 0) const SizedBox(width: _gap),
+              Expanded(
+                flex: flex[c],
+                // A short last row keeps the same tile widths.
+                child: start + c < tiles.length ? tiles[start + c] : const SizedBox.shrink(),
               ),
+            ],
+          ],
+        );
+        return Column(
+          mainAxisSize: stretch ? MainAxisSize.max : MainAxisSize.min,
+          children: [
+            for (var start = 0; start < tiles.length; start += columns) ...[
+              if (start > 0) const SizedBox(height: _gap),
+              if (stretch) Expanded(child: row(start)) else IntrinsicHeight(child: row(start)),
+            ],
           ],
         );
       },

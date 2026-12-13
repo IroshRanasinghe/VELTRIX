@@ -23,6 +23,7 @@ import '../../bloc/weather_cubit.dart';
 import '../../formatting/dashboard_format.dart';
 import '../dashboard_panel.dart';
 import '../home_common.dart';
+import '../media_panel.dart';
 import '../weather_presentation.dart';
 import 'speed_gauge.dart';
 
@@ -545,8 +546,8 @@ class _Progress extends StatelessWidget {
   );
 }
 
-/// Nothing to control: says why and offers the one action that helps (the
-/// same messages as the Home media panel).
+/// Nothing to control: says why and offers the one action that helps
+/// ([MediaEmptyMessage], shared with the Home media panel).
 class _StripEmpty extends StatelessWidget {
   const _StripEmpty({required this.access, required this.onOpenMedia});
 
@@ -556,30 +557,11 @@ class _StripEmpty extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final (icon, title, body, action, onAction) = switch (access) {
-      null => (Icons.hourglass_empty_rounded, 'Checking media…', null, null, null),
-      MediaAccess.needsPermission => (
-        Icons.notifications_active_rounded,
-        'Connect your music',
-        'Allow notification access so VELTRIX can show and control what is playing.',
-        'Allow access',
-        context.read<MediaPlayerCubit>().openAccessSettings,
-      ),
-      MediaAccess.unsupported => (
-        Icons.music_off_rounded,
-        'Media control unavailable',
-        'This device does not share other apps’ playback.',
-        'Open Media',
-        onOpenMedia,
-      ),
-      MediaAccess.granted => (
-        Icons.music_note_rounded,
-        'Nothing playing',
-        'Start music in your player app.',
-        'Open Media',
-        onOpenMedia,
-      ),
-    };
+    final MediaEmptyMessage(:icon, :title, :body, :action, :onAction) = MediaEmptyMessage.of(
+      context,
+      access: access,
+      onOpenMedia: onOpenMedia,
+    );
     return Row(
       children: [
         Icon(icon, size: 32, color: colors.onSurfaceVariant),

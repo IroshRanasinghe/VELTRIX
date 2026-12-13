@@ -66,6 +66,30 @@ void main() {
     expect(current.dashboard.layout, isNotNull);
   });
 
+  test('reloadPreferences adopts what another instance saved, keeping the layout', () async {
+    final home = await loaded([weather, battery]);
+    final settings = DashboardCubit(repository);
+    await settings.load();
+    await settings.setHomeStyle(HomeStyle.cockpit);
+    await settings.setUse24HourClock(value: false);
+    current = current.copyWith(general: const GeneralSettings(units: UnitSystem.imperial));
+    expect(home.state.homeStyle, HomeStyle.hero);
+
+    await home.reloadPreferences();
+    expect(home.state.homeStyle, HomeStyle.cockpit);
+    expect(home.state.use24HourClock, isFalse);
+    expect(home.state.units, UnitSystem.imperial);
+    expect(home.state.placements, [weather, battery]);
+  });
+
+  test('reloadPreferences before load does nothing', () async {
+    stored(const AppSettings(dashboard: DashboardPreferences(homeStyle: HomeStyle.atlas)));
+    final cubit = DashboardCubit(repository);
+    await cubit.reloadPreferences();
+    expect(cubit.state.loaded, isFalse);
+    expect(cubit.state.homeStyle, HomeStyle.hero);
+  });
+
   test('a home style picked before load completes keeps the stored dock', () async {
     stored(const AppSettings(dashboard: DashboardPreferences(dock: ['media'])));
     final cubit = DashboardCubit(repository);

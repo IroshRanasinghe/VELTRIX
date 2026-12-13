@@ -17,9 +17,13 @@ import 'package:veltrix/features/dashboard/presentation/bloc/telemetry_cubit.dar
 import 'package:veltrix/features/dashboard/presentation/bloc/weather_cubit.dart';
 import 'package:veltrix/features/dashboard/presentation/layout/home_layout.dart';
 import 'package:veltrix/features/dashboard/presentation/pages/home_dashboard_page.dart';
-import 'package:veltrix/features/dashboard/presentation/widgets/cards/home_map_card.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/atlas/atlas_content.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/atlas/map_card.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/atlas/quick_places.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/cards/home_weather_card.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/cards/weather_card.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/cockpit/cockpit_content.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/cockpit/speed_gauge.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/dashboard_tile.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/hero/destination_bar.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/hero/hero_header.dart';
@@ -33,15 +37,21 @@ import 'package:veltrix/features/dashboard/presentation/widgets/tile_area.dart';
 import 'package:veltrix/features/media/domain/entities/media_app.dart';
 import 'package:veltrix/features/media/domain/entities/media_session.dart';
 import 'package:veltrix/features/media/domain/media_catalog.dart';
+import 'package:veltrix/features/navigation/domain/maps_launcher.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
+import 'package:veltrix/features/settings/presentation/settings_routes.dart';
+import 'package:veltrix/features/settings/presentation/widgets/layout_style_card.dart';
 import 'package:veltrix/features/vehicle/domain/entities/vehicle_profile.dart';
+import 'package:veltrix/features/vehicle/presentation/widgets/vehicle_preview.dart';
 import 'package:veltrix/shared/components/launcher_status_bar.dart';
 import 'package:veltrix/shared/models/dashboard_layout.dart';
 import 'package:veltrix/shared/models/theme_options.dart';
 
 import '../../helpers/dashboard_fakes.dart';
 import '../../helpers/media_fakes.dart';
+import '../../helpers/navigation_fakes.dart';
 import '../../helpers/pump_app.dart';
+import '../../helpers/screens.dart';
 import '../../helpers/vehicle_fakes.dart';
 
 const screens = {
@@ -265,9 +275,18 @@ void main() {
       await app.pump(tester);
       final requestsAtStart = app.locationRepository.requestCount;
 
-      expect(find.text('Tap to allow location'), findsOneWidget);
+      // The hero's speed chip and the map both say why and how to fix it.
+      final inHero = find.descendant(
+        of: find.byType(HeroPanel),
+        matching: find.text('Tap to allow location'),
+      );
+      expect(inHero, findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(MapCard), matching: find.text('Tap to allow location')),
+        findsOneWidget,
+      );
       expect(find.text('Weather needs location'), findsOneWidget);
-      await tester.tap(find.text('Tap to allow location'));
+      await tester.tap(inHero);
       await tester.pumpAndSettle();
       expect(app.locationRepository.requestCount, requestsAtStart + 1);
     });
@@ -408,32 +427,41 @@ void main() {
       expect(tester.getRect(find.byType(HomeMediaPanel)).height, closeTo(225, 2));
     });
 
-    testWidgets('right column is media, weather, then the map card', (tester) async {
+    testWidgets('right column is media, weather, then the real map card', (tester) async {
       setScreen(tester, const Size(1280, 720));
       final app = liveDataApp();
       await app.pump(tester);
       expect(find.byType(TileArea), findsNothing);
       final media = tester.getRect(find.byType(HomeMediaPanel));
       final weather = tester.getRect(find.byType(HomeWeatherCard));
-      final map = tester.getRect(find.byType(HomeMapCard));
+      final map = tester.getRect(find.byType(MapCard));
       expect(media.bottom, lessThan(weather.top));
       expect(weather.bottom, lessThan(map.top));
       expect(media.left, weather.left);
       expect(map.left, weather.left);
       // No fix yet: no map, and the reason.
-      expect(find.text('No location yet'), findsOneWidget);
-      expect(find.text('The map appears once GPS has a fix'), findsOneWidget);
+      Finder inMap(String text) =>
+          find.descendant(of: find.byType(MapCard), matching: find.text(text));
+      expect(inMap('No location yet'), findsOneWidget);
+      expect(inMap('Searching for GPS…'), findsOneWidget);
     });
 
-    testWidgets('with a fix the map card opens Maps and draws no streets', (tester) async {
+    testWidgets('with a fix the hero map shows the area and hands off to maps', (tester) async {
       setScreen(tester, const Size(1280, 720));
       final app = liveDataApp();
-      final router = await app.pump(tester);
+      await app.pump(tester);
       await drive(tester, app);
-      expect(find.text('No location yet'), findsNothing);
-      await tester.tap(find.text('Your area · tap for Maps'));
+      // Mockup 02: the map with the chip and the OpenStreetMap credit.
+      Finder inMap(String text) =>
+          find.descendant(of: find.byType(MapCard), matching: find.text(text));
+      expect(inMap('No location yet'), findsNothing);
+      expect(inMap('Your area · tap for Maps'), findsOneWidget);
+      expect(inMap('© OpenStreetMap contributors'), findsOneWidget);
+      await tester.tap(find.byType(MapCard));
       await tester.pumpAndSettle();
-      expect(router.state.uri.path, FeatureDestination.navigation.path);
+      final launcher = getIt<MapsLauncher>() as FakeMapsLauncher;
+      expect(launcher.calls, hasLength(1));
+      expect(launcher.calls.single, startsWith('showLocation'));
     });
 
     testWidgets('weather offline says paused with the last update', (tester) async {
@@ -934,6 +962,210 @@ void main() {
         isNot(contains(DashboardWidgetKind.battery)),
       );
       verify(() => app.repository.saveDashboard(any())).called(1);
+    });
+  });
+
+  group('home styles (mockups 03, 04, 25)', () {
+    AppSettings styled(HomeStyle style, {ThemePreferences theme = const ThemePreferences()}) =>
+        AppSettings(
+          theme: theme,
+          dashboard: DashboardPreferences(homeStyle: style),
+        );
+
+    testWidgets('atlas wide shows quick places, map and media', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final app = liveDataApp(stored: styled(HomeStyle.atlas));
+      await app.pump(tester);
+      await drive(tester, app);
+      expect(find.byType(AtlasContent), findsOneWidget);
+      expect(find.byType(HeroPanel), findsNothing);
+      expect(find.byType(QuickPlaces), findsOneWidget);
+      expect(find.byType(MapCard), findsOneWidget);
+      expect(find.byType(HomeMediaPanel), findsOneWidget);
+      // The shared shell stays: status bar on top, rail on the left.
+      expect(find.byType(LauncherRail), findsOneWidget);
+      final bar = tester.getRect(find.byType(LauncherStatusBar));
+      final content = tester.getRect(find.byType(AtlasContent));
+      expect(content.top, greaterThanOrEqualTo(bar.bottom));
+      expect(content.left, greaterThanOrEqualTo(tester.getRect(find.byType(LauncherRail)).right));
+      // Mockup 03: the map in the middle, media on the right.
+      final map = tester.getRect(find.byType(MapCard));
+      final media = tester.getRect(find.byType(HomeMediaPanel));
+      expect(tester.getRect(find.byType(QuickPlaces)).right, lessThan(map.left));
+      expect(media.left, greaterThan(map.right));
+      // The mic in "Where to?" opens the voice assistant, as in Hero.
+      expect(find.byTooltip('Voice search'), findsOneWidget);
+    });
+
+    testWidgets('atlas media is the tall banner variant', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      await liveDataApp(stored: styled(HomeStyle.atlas)).pump(tester);
+      final panel = find.byType(HomeMediaPanel);
+      expect(tester.widget<HomeMediaPanel>(panel).banner, isTrue);
+      final art = find.descendant(of: panel, matching: find.byKey(HomeMediaPanel.bannerArtKey));
+      expect(art, findsOneWidget);
+      // Mockup 03: wide art (about 296 × 150) above a left-aligned title.
+      final artRect = tester.getRect(art);
+      expect(artRect.width / artRect.height, greaterThan(1.6));
+      final title = tester.getRect(
+        find.descendant(of: panel, matching: find.text('Midnight Drive (Extended Mix)')),
+      );
+      expect(title.top, greaterThan(artRect.bottom));
+      expect(title.left, closeTo(artRect.left, 1));
+      // Progress without time labels.
+      expect(find.descendant(of: panel, matching: find.text('1:20')), findsNothing);
+    });
+
+    testWidgets('cockpit wide shows gauge, car and now-playing strip', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final app = liveDataApp(stored: styled(HomeStyle.cockpit));
+      await app.pump(tester);
+      await drive(tester, app);
+      expect(find.byType(CockpitContent), findsOneWidget);
+      expect(find.byType(HeroPanel), findsNothing);
+      final gauge = tester.getRect(find.byType(TelemetrySpeedGauge));
+      final car = tester.getRect(find.byType(VehiclePreview));
+      final strip = tester.getRect(find.byType(CockpitNowPlayingStrip));
+      expect(gauge.right, lessThan(car.left));
+      expect(strip.top, greaterThan(gauge.bottom));
+      expect(strip.top, greaterThan(car.bottom));
+      expect(find.text('90'), findsOneWidget);
+      expect(find.byType(LauncherRail), findsOneWidget);
+      expect(find.byType(LauncherStatusBar), findsOneWidget);
+    });
+
+    testWidgets('cockpit has no tile area', (tester) async {
+      for (final size in const [Size(1280, 720), Size(1280, 480)]) {
+        await getIt.reset();
+        setScreen(tester, size);
+        await liveDataApp(stored: styled(HomeStyle.cockpit)).pump(tester);
+        expect(find.byType(CockpitContent), findsOneWidget, reason: '$size');
+        expect(find.byType(TileArea), findsNothing, reason: '$size');
+        expect(find.byType(TileChipStrip), findsNothing, reason: '$size');
+      }
+    });
+
+    testWidgets('portrait shows hero even when atlas is stored', (tester) async {
+      for (final size in const [Size(390, 844), Size(820, 1180)]) {
+        await getIt.reset();
+        setScreen(tester, size);
+        await liveDataApp(stored: styled(HomeStyle.atlas)).pump(tester);
+        expect(find.byType(HeroPanel), findsOneWidget, reason: '$size');
+        expect(find.byType(AtlasContent), findsNothing, reason: '$size');
+        // The stored choice is kept for landscape.
+        expect(dashboardCubit(tester).state.homeStyle, HomeStyle.atlas);
+      }
+    });
+
+    testWidgets('atlas short landscape shows speed in the status bar', (tester) async {
+      setScreen(tester, const Size(1280, 480));
+      final app = liveDataApp(stored: styled(HomeStyle.atlas));
+      final router = await app.pump(tester);
+      final bar = find.byType(LauncherStatusBar);
+      // No fix yet: a muted dash, never a number.
+      final waiting = find.descendant(
+        of: bar,
+        matching: find.bySemanticsLabel(RegExp('^Speed unavailable')),
+      );
+      expect(waiting, findsOneWidget);
+      expect(find.descendant(of: waiting, matching: find.text('—')), findsOneWidget);
+      await drive(tester, app);
+      expect(find.byType(AtlasContent), findsOneWidget);
+      expect(find.descendant(of: bar, matching: find.text('90')), findsOneWidget);
+      // The speed takes the clock's place, and only the status bar shows it.
+      expect(find.byKey(LauncherStatusBar.clockKey), findsNothing);
+      expect(find.text('90'), findsOneWidget);
+      final speed = find.descendant(of: bar, matching: find.bySemanticsLabel(RegExp('^Speed 90')));
+      expect(speed, findsOneWidget);
+      expect(tester.getSize(speed).height, greaterThanOrEqualTo(AppSpacing.minTouchTarget));
+      await tester.tap(find.text('90'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, FeatureDestination.drivingMode.path);
+    });
+
+    testWidgets('atlas short landscape: map, places filling the column, media', (tester) async {
+      setScreen(tester, const Size(1280, 480));
+      await liveDataApp(stored: styled(HomeStyle.atlas)).pump(tester);
+      final map = tester.getRect(find.byType(MapCard));
+      final places = tester.getRect(find.byType(QuickPlaces));
+      final media = tester.getRect(find.byType(HomeMediaPanel));
+      expect(map.right, lessThan(places.left));
+      expect(places.right, lessThan(media.left));
+      // No speed card under the places (the status bar has the speed): the
+      // grid runs down to the content's foot, level with the map.
+      expect(places.bottom, closeTo(map.bottom, 1));
+      expect(tester.widget<HomeMediaPanel>(find.byType(HomeMediaPanel)).banner, isFalse);
+    });
+
+    testWidgets('cockpit short landscape keeps the clock', (tester) async {
+      setScreen(tester, const Size(1280, 480));
+      await liveDataApp(stored: styled(HomeStyle.cockpit)).pump(tester);
+      expect(find.byKey(LauncherStatusBar.clockKey), findsOneWidget);
+    });
+
+    testWidgets('changing the style in settings updates home', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final router = await liveDataApp().pump(tester);
+      expect(find.byType(HeroPanel), findsOneWidget);
+      // The day/night pill opens Settings › Appearance over Home.
+      await tester.tap(find.byKey(LauncherStatusBar.keyOf(StatusBarPill.dayNight)));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, SettingsGroup.appearance.path);
+      await tester.tap(find.widgetWithText(LayoutStyleCard, HomeStyle.cockpit.label));
+      await tester.pumpAndSettle();
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, AppRoutes.home);
+      expect(find.byType(CockpitContent), findsOneWidget);
+      expect(find.byType(HeroPanel), findsNothing);
+    });
+
+    group('atlas and cockpit fit every screen', () {
+      const themes = {
+        'midnight': ThemePreferences(dayNight: DayNightMode.alwaysNight),
+        'dark': ThemePreferences(mode: AppThemeMode.dark, dayNight: DayNightMode.alwaysNight),
+        'light': ThemePreferences(dayNight: DayNightMode.alwaysDay),
+      };
+      for (final MapEntry(key: name, value: size) in mediaScreens.entries) {
+        for (final style in const [HomeStyle.atlas, HomeStyle.cockpit]) {
+          for (final MapEntry(key: mode, value: theme) in themes.entries) {
+            testWidgets('$name · ${style.name} · $mode', (tester) async {
+              setScreen(tester, size);
+              final app = liveDataApp(stored: styled(style, theme: theme));
+              await app.pump(tester);
+              await drive(tester, app);
+              final rail = HomeLayout.of(ScreenInfo(size: size)).usesRail;
+              final content = style == HomeStyle.atlas ? AtlasContent : CockpitContent;
+              expect(find.byType(content), rail ? findsOneWidget : findsNothing);
+              expect(find.byType(HeroPanel), rail ? findsNothing : findsOneWidget);
+              expect(tester.takeException(), isNull);
+            });
+          }
+          testWidgets('$name · ${style.name} · nothing available at 1.3x text', (tester) async {
+            setScreen(tester, size);
+            tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+            addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+            final app = TestApp(
+              stored: styled(style, theme: themes['light']!),
+              location: LocationAvailability.denied,
+              weather: FakeWeatherRepository(
+                result: const Failed(NetworkFailure(NetworkFailureReason.noConnection)),
+              ),
+            );
+            await app.pump(tester);
+            expect(tester.takeException(), isNull);
+          });
+          testWidgets('$name · ${style.name} · live data at 1.3x text', (tester) async {
+            setScreen(tester, size);
+            tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+            addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+            final app = liveDataApp(stored: styled(style));
+            await app.pump(tester);
+            await drive(tester, app);
+            expect(tester.takeException(), isNull);
+          });
+        }
+      }
     });
   });
 

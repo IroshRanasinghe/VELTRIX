@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
@@ -37,6 +38,7 @@ import 'package:veltrix/features/vehicle/presentation/bloc/my_vehicle_cubit.dart
 
 import 'connectivity_fakes.dart';
 import 'dashboard_fakes.dart';
+import 'map_fakes.dart';
 import 'media_fakes.dart';
 import 'mocks.dart';
 import 'navigation_fakes.dart';
@@ -75,6 +77,10 @@ class TestApp {
 
     /// The host platform. Android by default (the main target).
     PlatformCapabilities platform = const PlatformCapabilities(platform: TargetPlatform.android),
+
+    /// Map tiles for every `MapCard`. Tiles that never arrive, by default:
+    /// no test touches the network.
+    TileProvider? tiles,
   }) : repository = MockSettingsRepository(),
        locationRepository = FakeLocationRepository(current: location),
        weatherRepository = weather ?? FakeWeatherRepository(),
@@ -131,6 +137,7 @@ class TestApp {
     );
     getIt
       ..registerSingleton<MapsLauncher>(FakeMapsLauncher(installedMapsApps))
+      ..registerSingleton<TileProvider>(tiles ?? PendingTileProvider())
       ..registerFactory<StartupCubit>(
         () => StartupCubit(repository, minimumDuration: Duration.zero),
       )

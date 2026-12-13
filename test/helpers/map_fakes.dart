@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -32,4 +34,23 @@ class _Loaded extends ImageProvider<_Loaded> {
   @override
   ImageStreamCompleter loadImage(_Loaded key, ImageDecoderCallback decode) =>
       OneFrameImageStreamCompleter(Future.value(ImageInfo(image: image.clone())));
+}
+
+/// Tiles that stay on their way: the map shows its "Loading map…" cover,
+/// with the chip and attribution, and never touches the network. TestApp's
+/// default.
+class PendingTileProvider extends TileProvider {
+  @override
+  ImageProvider getImage(TileCoordinates coordinates, TileLayer options) => const _Pending();
+}
+
+class _Pending extends ImageProvider<_Pending> {
+  const _Pending();
+
+  @override
+  Future<_Pending> obtainKey(ImageConfiguration configuration) => Future.value(this);
+
+  @override
+  ImageStreamCompleter loadImage(_Pending key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(Completer<ImageInfo>().future);
 }

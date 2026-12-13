@@ -48,8 +48,10 @@ class MapCard extends StatefulWidget {
   /// Called after the maps app (or its web fallback) opened.
   final VoidCallback onOpenMaps;
 
-  /// Where tiles come from. `null` uses the network (with VELTRIX's
-  /// `User-Agent`); tests pass a fake so nothing touches the network.
+  /// Where tiles come from. `null` uses a `TileProvider` registered in
+  /// `getIt` if there is one (page tests and the render harness register a
+  /// fake, as the router builds Home), otherwise the network with VELTRIX's
+  /// `User-Agent`. Tests pass a fake so nothing touches the network.
   final TileProvider? tileProvider;
 
   /// Tile URL template; defaults to [AppConfig.mapTileUrl].
@@ -81,6 +83,9 @@ class MapCard extends StatefulWidget {
 class _MapCardState extends State<MapCard> {
   final _controller = MapController();
   late final TileProvider _provider;
+
+  /// The card made [_provider] itself, so it disposes it.
+  var _ownsProvider = false;
   var _mapReady = false;
   var _failures = 0;
   var _loaded = false;
@@ -93,9 +98,10 @@ class _MapCardState extends State<MapCard> {
   @override
   void initState() {
     super.initState();
-    _provider =
-        widget.tileProvider ??
-        NetworkTileProvider(headers: const {'User-Agent': AppConstants.userAgent});
+    final given =
+        widget.tileProvider ?? (getIt.isRegistered<TileProvider>() ? getIt<TileProvider>() : null);
+    _ownsProvider = given == null;
+    _provider = given ?? NetworkTileProvider(headers: const {'User-Agent': AppConstants.userAgent});
     _lastRecentre = widget.now();
   }
 
@@ -103,8 +109,8 @@ class _MapCardState extends State<MapCard> {
   void dispose() {
     _trailing?.cancel();
     _controller.dispose();
-    // An injected provider belongs to its owner.
-    if (widget.tileProvider == null) _provider.dispose();
+    // An injected or registered provider belongs to its owner.
+    if (_ownsProvider) _provider.dispose();
     super.dispose();
   }
 

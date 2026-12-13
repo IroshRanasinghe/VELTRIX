@@ -53,14 +53,16 @@ final class DashboardState extends Equatable {
     bool? use24HourClock,
     bool? editing,
     HomeStyle? homeStyle,
+    bool? showSeconds,
+    UnitSystem? units,
   }) => DashboardState(
     loaded: loaded,
     isDefaultLayout: isDefaultLayout ?? this.isDefaultLayout,
     placements: placements ?? this.placements,
     favoriteIds: favoriteIds ?? this.favoriteIds,
     use24HourClock: use24HourClock ?? this.use24HourClock,
-    showSeconds: showSeconds,
-    units: units,
+    showSeconds: showSeconds ?? this.showSeconds,
+    units: units ?? this.units,
     editing: editing ?? this.editing,
     homeStyle: homeStyle ?? this.homeStyle,
   );

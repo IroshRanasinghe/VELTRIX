@@ -32,7 +32,7 @@ import 'quick_places.dart';
 /// adds the page padding. Wide: a side card ("Where to?", quick places, GPS
 /// speed and trip) │ the map with the car card floating at its foot │ media
 /// over a weather strip. Short landscape ([compact]): map │ quick places │
-/// the narrow media panel (the speed moves to the status bar, Task 6b).
+/// the narrow media panel (the speed moves to the status bar's centre).
 ///
 /// Reads the cubits Home provides: [TelemetryCubit], `WeatherCubit`,
 /// `MediaPlayerCubit`, `VolumeCubit`, plus the app-wide `MyVehicleCubit`,
@@ -44,6 +44,7 @@ class AtlasContent extends StatelessWidget {
     required this.onOpenNavigation,
     required this.onOpenGarage,
     this.compact = false,
+    this.onOpenVoice,
     this.onOpenMaps,
     this.tileProvider,
     this.launcher,
@@ -57,6 +58,9 @@ class AtlasContent extends StatelessWidget {
 
   /// Short landscape (`HomeLayout.compactLandscape`).
   final bool compact;
+
+  /// The "Where to?" mic (mockup 03): opens the voice assistant, as in Hero.
+  final VoidCallback? onOpenVoice;
 
   /// Called after the map hand-off opened a maps app.
   final VoidCallback? onOpenMaps;
@@ -97,7 +101,11 @@ class AtlasContent extends StatelessWidget {
       children: [
         SizedBox(
           width: left,
-          child: _PlacesCard(units: units, onOpenNavigation: onOpenNavigation),
+          child: _PlacesCard(
+            units: units,
+            onOpenNavigation: onOpenNavigation,
+            onOpenVoice: onOpenVoice,
+          ),
         ),
         const SizedBox(width: gap),
         Expanded(
@@ -120,7 +128,7 @@ class AtlasContent extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: HomeMediaPanel(onOpenMedia: onOpenMedia)),
+              Expanded(child: HomeMediaPanel(onOpenMedia: onOpenMedia, banner: true)),
               const SizedBox(height: gap),
               _WeatherStrip(units: units),
             ],
@@ -152,28 +160,18 @@ class AtlasContent extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (showSearch) ...[
-                DestinationBar(onOpenNavigation: onOpenNavigation, height: 48),
+                DestinationBar(
+                  onOpenNavigation: onOpenNavigation,
+                  onVoice: onOpenVoice,
+                  height: 48,
+                ),
                 const SizedBox(height: compactGap),
               ],
-              QuickPlaces(columns: columns, launcher: launcher),
-              // The speed card fills the rest of the column where it fits
-              // (as in Atlas wide), scaled down rather than clipped.
+              // The speed is in the status bar's centre here (Home passes
+              // `LauncherStatusBar.centre`), so the places fill the column
+              // (mockup 25's density) instead of a speed card repeating it.
               Expanded(
-                child: LayoutBuilder(
-                  builder: (context, rest) => rest.maxHeight < _minSpeedHeight
-                      ? const SizedBox.shrink()
-                      : Align(
-                          alignment: Alignment.bottomCenter,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.bottomCenter,
-                            child: SizedBox(
-                              width: placesWidth,
-                              child: _SpeedCard(units: units),
-                            ),
-                          ),
-                        ),
-                ),
+                child: QuickPlaces(columns: columns, launcher: launcher, fill: true),
               ),
             ],
           ),
@@ -187,19 +185,16 @@ class AtlasContent extends StatelessWidget {
       ],
     );
   }
-
-  /// Below this the short column leaves the speed card out (the status bar
-  /// carries the speed there).
-  static const double _minSpeedHeight = 90;
 }
 
 /// Left card: "Where to?", the quick places and, at its foot, GPS speed with
 /// heading and trip.
 class _PlacesCard extends StatelessWidget {
-  const _PlacesCard({required this.units, required this.onOpenNavigation});
+  const _PlacesCard({required this.units, required this.onOpenNavigation, this.onOpenVoice});
 
   final UnitSystem units;
   final VoidCallback onOpenNavigation;
+  final VoidCallback? onOpenVoice;
 
   @override
   Widget build(BuildContext context) => _AtlasPanel(
@@ -207,7 +202,7 @@ class _PlacesCard extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DestinationBar(onOpenNavigation: onOpenNavigation),
+        DestinationBar(onOpenNavigation: onOpenNavigation, onVoice: onOpenVoice),
         const SizedBox(height: AppSpacing.md),
         const QuickPlaces(columns: 2),
         const Spacer(),

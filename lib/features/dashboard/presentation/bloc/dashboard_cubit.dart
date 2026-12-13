@@ -43,6 +43,26 @@ class DashboardCubit extends Cubit<DashboardState> {
     );
   }
 
+  /// Adopts the preferences another screen saved meanwhile (Settings holds
+  /// its own instance): the Home style, the clock and the units. Layout
+  /// edits are this instance's own and stay as they are. Runs after any
+  /// queued write; does nothing before [load].
+  Future<void> reloadPreferences() async {
+    await _writes;
+    if (!state.loaded || isClosed) return;
+    final settings = (await _settings.load()).valueOrNull;
+    if (settings == null || isClosed) return;
+    _preferences = settings.dashboard;
+    emit(
+      state.copyWith(
+        homeStyle: _preferences.homeStyle,
+        use24HourClock: _preferences.use24HourClock,
+        showSeconds: _preferences.showSeconds,
+        units: settings.general.units,
+      ),
+    );
+  }
+
   Future<Result<void>> setHomeStyle(HomeStyle style) async {
     emit(state.copyWith(homeStyle: style));
     return _save((latest) => latest.copyWith(homeStyle: style));

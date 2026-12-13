@@ -127,7 +127,14 @@ On landscape screens Home sits under the **status bar** (`LauncherStatusBar`, 64
 
 ### Wide Home (mockups 02 and 05)
 
-On wide landscape screens the hero holds only the drive: **"SPEED · GPS"** and the number top left, **Trip, Driving and Heading** top right (tap to reset the trip), the saved car large on its turntable (tap opens the Garage), then **"Where to?"** with a mic (opens the voice assistant) and Home and Work chips ("Not set" until Places ships). The greeting, clock and weather are not in the hero: the clock and date are in the status bar. The right column is the **media** panel, a one-line **weather** card and a **map** card; the user tiles live on the other layouts (short head units as a chip strip, portrait as a grid).
+On wide landscape screens the hero holds only the drive: **"SPEED · GPS"** and the number top left, **Trip, Driving and Heading** top right (tap to reset the trip), the saved car large on its turntable (tap opens the Garage), then **"Where to?"** with a mic (opens the voice assistant) and Home and Work chips ("Not set" until Places ships). The greeting, clock and weather are not in the hero: the clock and date are in the status bar. The right column is the **media** panel, a one-line **weather** card and the real **map** card (the same `MapCard` as Atlas: a tap hands the position to the maps app); the user tiles live on the other layouts (short head units as a chip strip, portrait as a grid).
+
+### Atlas and Cockpit (mockups 03, 04 and 25)
+
+Settings › Appearance › Home layout (`DashboardPreferences.homeStyle`) chooses what fills the content area on the layouts with the rail (wide and short landscape). The status bar and rail stay the same; portrait layouts always show Hero. Home adopts a style (and clock or units) changed in Settings when the driver comes back to it (`DashboardCubit.reloadPreferences`).
+
+- **Atlas** (map first): wide, a side card ("Where to?" with the mic, the Home/Work/Fuel/Parking quick places, GPS speed and trip) │ the map with the car card and "Open in Maps" │ the media panel in its tall banner variant (source label, wide art, progress without times, previous/play/next) over a weather strip. Short screens: map │ quick places filling the column │ the narrow media panel, with the GPS speed in the status bar's centre in place of the clock (tap: driving mode).
+- **Cockpit** (gauge first): the speed gauge beside the car on its ring with Trip, Driving and Weather, over a full-width now-playing strip (art, title, previous/play/next, media volume or playback progress). There is no tile area. Short screens: a smaller gauge, with the car stacked over the strip.
 
 Honest states:
 - No GPS fix: a muted `—`, the amber chip "No GPS fix · Check status ›" (opens Status), Trip and Heading `—`, Driving hidden. Denied or switched-off location keeps its own chip, which fixes it.
@@ -324,7 +331,7 @@ flutter test tool/render_screens/render_screens_test.dart
 | Area | File |
 |---|---|
 | App initialization, theme application (day/night, Match my car), responsive no-overflow at 7 screen sizes | `test/app/app_test.dart` |
-| Dashboard: every widget at every size on 16 screens (phones, tablets, iPads, head units, POS, laptop, desktop), light theme, 1.3× text, data flows, permission flow, customization | `test/features/dashboard/home_dashboard_page_test.dart` |
+| Dashboard: every widget at every size on 16 screens (phones, tablets, iPads, head units, POS, laptop, desktop), light theme, 1.3× text, data flows, permission flow, customization; Atlas and Cockpit on every media screen × 3 theme modes (+ 1.3× text), portrait stays Hero, speed in the short status bar, a style changed in Settings reaches Home | `test/features/dashboard/home_dashboard_page_test.dart` |
 | Dashboard layout engine, catalog, grid metrics | `test/features/dashboard/dashboard_layout_test.dart` |
 | Dashboard state and persistence | `test/features/dashboard/dashboard_cubit_test.dart` |
 | GPS telemetry, trip computer, geolocator mapping, one shared position stream with replay | `test/features/dashboard/telemetry_test.dart` |

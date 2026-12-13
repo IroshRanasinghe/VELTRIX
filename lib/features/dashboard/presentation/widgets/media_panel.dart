@@ -22,9 +22,19 @@ import 'home_common.dart';
 /// appear only while there is a session to control; otherwise the panel
 /// explains why nothing is shown and offers the one action that helps.
 class HomeMediaPanel extends StatelessWidget {
-  const HomeMediaPanel({required this.onOpenMedia, super.key});
+  const HomeMediaPanel({required this.onOpenMedia, this.banner = false, super.key});
 
   final VoidCallback onOpenMedia;
+
+  /// Atlas's tall column (mockup 03): the source as the eyebrow, wide
+  /// banner art above a left-aligned title, progress without times, and
+  /// previous / play / next only. Falls back to the standard row layout
+  /// where the panel is too short for the banner. Hero keeps `false`
+  /// (mockup 02: art beside the title).
+  final bool banner;
+
+  /// The banner variant's artwork.
+  static const Key bannerArtKey = Key('home-media-banner-art');
 
   /// Nothing to show or control: the empty state, without controls.
   static bool isEmpty(MediaSession? session) =>
@@ -48,11 +58,13 @@ class HomeMediaPanel extends StatelessWidget {
         builder: (context, constraints) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Header(session: empty ? null : session),
+            _Header(session: empty ? null : session, sourceLabel: banner),
             const SizedBox(height: AppSpacing.md),
             Expanded(
               child: empty
                   ? _EmptyState(access: state.access, onOpenMedia: onOpenMedia)
+                  : banner
+                  ? _BannerNowPlaying(session: session)
                   : _NowPlaying(session: session, height: constraints.maxHeight),
             ),
           ],
@@ -63,11 +75,13 @@ class HomeMediaPanel extends StatelessWidget {
 }
 
 /// "LIVE RADIO" for a tuner, "NOW PLAYING · app" otherwise, "MEDIA" with
-/// nothing to show (mockups 02 and 05).
+/// nothing to show (mockups 02 and 05). With [sourceLabel] (mockup 03's
+/// "INTERNET RADIO") a non-tuner session is labelled by its source app alone.
 class _Header extends StatelessWidget {
-  const _Header({required this.session});
+  const _Header({required this.session, this.sourceLabel = false});
 
   final MediaSession? session;
+  final bool sourceLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -85,6 +99,12 @@ class _Header extends StatelessWidget {
                 _ when session.sourceKind == MediaSourceKind.radio => [
                   TextSpan(
                     text: 'LIVE RADIO',
+                    style: label?.copyWith(color: colors.primary),
+                  ),
+                ],
+                _ when sourceLabel => [
+                  TextSpan(
+                    text: session.appName.toUpperCase(),
                     style: label?.copyWith(color: colors.primary),
                   ),
                 ],
@@ -216,6 +236,90 @@ class _NowPlaying extends StatelessWidget {
   );
 }
 
+/// Mockup 03's tall Atlas column: banner art (about 296 × 150) above a
+/// left-aligned title and artist, a progress bar without times, then
+/// previous / play / next. Top-aligned; the rest of the panel stays empty.
+/// Too short for a useful banner: the standard row layout instead.
+class _BannerNowPlaying extends StatelessWidget {
+  const _BannerNowPlaying({required this.session});
+
+  final MediaSession session;
+
+  /// Mockup 03's art height, and the least worth drawing.
+  static const double _artHeight = 150;
+  static const double _minArtHeight = 90;
+
+  /// Progress bar height (mockup 03: a 4 px bar, no times).
+  static const double _barHeight = 4;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final text = context.textStyles;
+      final scaler = MediaQuery.textScalerOf(context);
+      final titleLine = scaler.scale(text.titleLarge?.fontSize ?? 22) * 1.35;
+      final artistLine = scaler.scale(text.bodyMedium?.fontSize ?? 16) * 1.5;
+      final showProgress = !session.isLive && session.position != null;
+      final below =
+          AppSpacing.lg +
+          titleLine +
+          (session.artist == null ? 0 : artistLine) +
+          (showProgress ? AppSpacing.md + _barHeight : 0) +
+          AppSpacing.lg +
+          _Controls.playLarge;
+      final art = math.min(
+        math.min(_artHeight, constraints.maxWidth / 2),
+        constraints.maxHeight - below,
+      );
+      if (art < _minArtHeight) {
+        return _NowPlaying(session: session, height: constraints.maxHeight);
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            key: HomeMediaPanel.bannerArtKey,
+            height: art,
+            child: MediaArtwork(session: session, square: false),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            session.title ?? session.appName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: text.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          if (session.artist != null)
+            Text(
+              session.artist!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant),
+            ),
+          if (showProgress) ...[
+            const SizedBox(height: AppSpacing.md),
+            PlaybackTicker(
+              session: session,
+              builder: (context, _) => ClipRRect(
+                borderRadius: AppRadius.pillAll,
+                child: LinearProgressIndicator(
+                  value: session.progressAt(DateTime.now()) ?? 0,
+                  minHeight: _barHeight,
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: AppSpacing.lg),
+          SizedBox(
+            height: _Controls.playLarge,
+            child: _Controls(session: session, large: true, showVolume: false),
+          ),
+        ],
+      );
+    },
+  );
+}
+
 class _Progress extends StatelessWidget {
   const _Progress({required this.session});
 
@@ -255,10 +359,13 @@ class _Progress extends StatelessWidget {
 /// spread across the panel. They shrink to the touch minimum before the
 /// row scales down.
 class _Controls extends StatelessWidget {
-  const _Controls({required this.session, required this.large});
+  const _Controls({required this.session, required this.large, this.showVolume = true});
 
   final MediaSession session;
   final bool large;
+
+  /// Mockup 03's Atlas column draws previous / play / next only.
+  final bool showVolume;
 
   /// Mockup 02: 74 px Play, 60 px side buttons.
   static const double playLarge = 74;
@@ -270,7 +377,7 @@ class _Controls extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<MediaPlayerCubit>();
     final volume = context.select((VolumeCubit c) => c.state.status);
-    final hasVolume = volume != null && volume.adjustable;
+    final hasVolume = showVolume && volume != null && volume.adjustable;
     final playing = session.isPlaying;
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -444,6 +551,69 @@ class _VolumeButton extends StatelessWidget {
   }
 }
 
+/// What an empty media surface says and offers: Home's media panel and the
+/// Cockpit now-playing strip share it, so both explain the same way.
+class MediaEmptyMessage {
+  const MediaEmptyMessage({
+    required this.icon,
+    required this.title,
+    this.body,
+    this.action,
+    this.onAction,
+  });
+
+  /// For [access], as seen from [context] (watches `MediaLibraryCubit` for
+  /// the player "Nothing playing" offers to open).
+  factory MediaEmptyMessage.of(
+    BuildContext context, {
+    required MediaAccess? access,
+    required VoidCallback onOpenMedia,
+  }) {
+    final library = context.watch<MediaLibraryCubit>().state;
+    final player = library.supported ? library.defaultPlayer : null;
+    return switch (access) {
+      null => const MediaEmptyMessage(
+        icon: Icons.hourglass_empty_rounded,
+        title: 'Checking media…',
+      ),
+      MediaAccess.needsPermission => MediaEmptyMessage(
+        icon: Icons.notifications_active_rounded,
+        title: 'Connect your music',
+        body: 'Allow notification access so VELTRIX can show and control what is playing.',
+        action: 'Allow access',
+        onAction: context.read<MediaPlayerCubit>().openAccessSettings,
+      ),
+      MediaAccess.unsupported => MediaEmptyMessage(
+        icon: Icons.music_off_rounded,
+        title: 'Media control unavailable',
+        body: 'This device does not share other apps’ playback.',
+        action: 'Open Media',
+        onAction: onOpenMedia,
+      ),
+      MediaAccess.granted => MediaEmptyMessage(
+        icon: Icons.music_note_rounded,
+        title: 'Nothing playing',
+        body: 'No controls until a player is active.',
+        action: player == null ? 'Open Media' : 'Open ${player.label}',
+        onAction: player == null ? onOpenMedia : () => _openPlayer(context, player),
+      ),
+    };
+  }
+
+  final IconData icon;
+  final String title;
+  final String? body;
+  final String? action;
+  final VoidCallback? onAction;
+}
+
+Future<void> _openPlayer(BuildContext context, MediaApp app) async {
+  final messenger = ScaffoldMessenger.of(context);
+  if (!await context.read<MediaLibraryCubit>().open(app.packageName)) {
+    messenger.showSnackBar(SnackBar(content: Text("Couldn't open ${app.label}")));
+  }
+}
+
 /// Nothing to control: say why, offer the one action that helps, and show
 /// no transport controls (mockup 05: "Nothing playing · No controls until
 /// a player is active · Open Spotify").
@@ -455,29 +625,11 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final library = context.watch<MediaLibraryCubit>().state;
-    final player = library.supported ? library.defaultPlayer : null;
-    final (title, body, action, onAction) = switch (access) {
-      null => ('Checking media…', null, null, null),
-      MediaAccess.needsPermission => (
-        'Connect your music',
-        'Allow notification access so VELTRIX can show and control what is playing.',
-        'Allow access',
-        context.read<MediaPlayerCubit>().openAccessSettings,
-      ),
-      MediaAccess.unsupported => (
-        'Media control unavailable',
-        'This device does not share other apps’ playback.',
-        'Open Media',
-        onOpenMedia,
-      ),
-      MediaAccess.granted => (
-        'Nothing playing',
-        'No controls until a player is active.',
-        player == null ? 'Open Media' : 'Open ${player.label}',
-        player == null ? onOpenMedia : () => _openPlayer(context, player),
-      ),
-    };
+    final MediaEmptyMessage(:title, :body, :action, :onAction) = MediaEmptyMessage.of(
+      context,
+      access: access,
+      onOpenMedia: onOpenMedia,
+    );
     final text = context.textStyles;
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -532,12 +684,5 @@ class _EmptyState extends StatelessWidget {
         );
       },
     );
-  }
-
-  Future<void> _openPlayer(BuildContext context, MediaApp app) async {
-    final messenger = ScaffoldMessenger.of(context);
-    if (!await context.read<MediaLibraryCubit>().open(app.packageName)) {
-      messenger.showSnackBar(SnackBar(content: Text("Couldn't open ${app.label}")));
-    }
   }
 }

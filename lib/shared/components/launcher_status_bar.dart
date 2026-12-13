@@ -40,6 +40,7 @@ class LauncherStatusBar extends StatelessWidget {
     required this.onToggleClock,
     this.volumePercent,
     this.volumeSilent = false,
+    this.centre,
     super.key,
   });
 
@@ -56,6 +57,11 @@ class LauncherStatusBar extends StatelessWidget {
 
   /// Muted or at the bottom of its range.
   final bool volumeSilent;
+
+  /// Shown in the clock's place, centred between the title and the pills
+  /// (Atlas on short screens puts the GPS speed there). `null`: the clock.
+  /// It gets at most the clock's share of the bar and the bar's height.
+  final Widget? centre;
 
   /// Mockup `.sbar` height; the short-screen bar is one touch target tall.
   static const double height = 64;
@@ -90,7 +96,9 @@ class LauncherStatusBar extends StatelessWidget {
             ),
             LayoutId(
               id: _Slot.clock,
-              child: _Clock(compact: compact, use24Hour: use24HourClock, onTap: onToggleClock),
+              child:
+                  centre ??
+                  _Clock(compact: compact, use24Hour: use24HourClock, onTap: onToggleClock),
             ),
             LayoutId(
               id: _Slot.pills,
