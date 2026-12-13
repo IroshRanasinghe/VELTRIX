@@ -10,4 +10,8 @@ abstract interface class PlacesRepository {
   Future<Result<void>> save(SavedPlace place);
 
   Future<Result<void>> clear(PlaceSlot slot);
+
+  /// Re-reads storage and emits what it holds now, for when something else
+  /// changed it (Settings › About › Reset removes `places.v1`).
+  void reload();
 }

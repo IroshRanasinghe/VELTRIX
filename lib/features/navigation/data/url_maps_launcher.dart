@@ -2,8 +2,9 @@ import 'package:injectable/injectable.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/platform/platform_capabilities.dart';
-import '../domain/maps_app.dart';
+import '../../../shared/models/maps_app.dart';
 import '../domain/maps_launcher.dart';
+import '../domain/nearby_kind.dart';
 
 /// Hands off to Google Maps or Waze with URIs (spec: hand-off only).
 ///

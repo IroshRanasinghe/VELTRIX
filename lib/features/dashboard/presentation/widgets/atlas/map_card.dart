@@ -21,8 +21,9 @@ import 'atlas_handoff.dart';
 ///
 /// Never fake (phase 2 constraints): the map shows only with a real fix, and
 /// only while tiles load. With no fix it says "No location yet" and how to
-/// fix that; when tiles cannot be fetched (3 failures and none loaded yet)
-/// it says "Map needs internet" and a tap retries. "© OpenStreetMap
+/// fix that; when tiles cannot be fetched (3 failures in a row since the
+/// last tile loaded, or every tile asked for failed before any loaded) it
+/// says "Map needs internet" and a tap retries. "© OpenStreetMap
 /// contributors" is on the map whenever the map shows.
 ///
 /// The map takes no pan or zoom. Tapping it hands the current position to
@@ -73,8 +74,8 @@ class MapCard extends StatefulWidget {
   /// Camera zoom: street level.
   static const double zoom = 15;
 
-  /// Tile failures (with no tile loaded yet) after which the map is replaced
-  /// by the "needs internet" placeholder.
+  /// Tile failures in a row (since the last tile that loaded) after which the
+  /// map is replaced by the "needs internet" placeholder.
   static const int failureLimit = 3;
 
   @override
@@ -120,8 +121,13 @@ class _MapCardState extends State<MapCard> {
   /// The card made [_provider] itself, so it disposes it.
   var _ownsProvider = false;
   var _mapReady = false;
+
+  /// Failures since the last tile that loaded.
   var _failures = 0;
+
+  /// Some tile has loaded in this attempt (lifts the "Loading map…" cover).
   var _loaded = false;
+  final _loadedTiles = <TileCoordinates>{};
   var _attempt = 0;
   final _requested = <TileCoordinates>{};
   final _failed = <TileCoordinates>{};
@@ -149,12 +155,13 @@ class _MapCardState extends State<MapCard> {
     super.dispose();
   }
 
-  /// Tiles cannot load: 3 failures, or every tile the card asked for has
-  /// failed (a small card shows only one or two), and none has loaded.
+  /// Tiles cannot load: 3 failures since the last tile loaded (so driving
+  /// out of coverage after the map worked still says so), or, before any
+  /// tile loaded, every tile the card asked for has failed (a small card
+  /// shows only one or two).
   bool get _needsInternet =>
-      !_loaded &&
-      (_failures >= MapCard.failureLimit ||
-          (_requested.isNotEmpty && _failed.containsAll(_requested)));
+      _failures >= MapCard.failureLimit ||
+      (!_loaded && _requested.isNotEmpty && _failed.containsAll(_requested));
 
   String get _tileUrl =>
       widget.tileUrl ??
@@ -163,18 +170,24 @@ class _MapCardState extends State<MapCard> {
           : AppConfig.defaultMapTileUrl);
 
   void _tileFailed(TileCoordinates coordinates) {
-    if (!mounted || _loaded) return;
+    if (!mounted) return;
     setState(() {
       _failures++;
       _failed.add(coordinates);
     });
   }
 
-  void _tileLoaded() {
-    if (_loaded) return;
+  /// Called on every build of a loaded tile: only a tile's first load
+  /// counts as a success.
+  void _tileLoaded(TileCoordinates coordinates) {
+    if (_loadedTiles.contains(coordinates)) return;
     // Called while tiles build: update after the frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !_loaded) setState(() => _loaded = true);
+      if (!mounted || !_loadedTiles.add(coordinates)) return;
+      setState(() {
+        _loaded = true;
+        _failures = 0;
+      });
     });
   }
 
@@ -184,6 +197,7 @@ class _MapCardState extends State<MapCard> {
     _mapReady = false;
     _requested.clear();
     _failed.clear();
+    _loadedTiles.clear();
     _trailing?.cancel();
     _attempt++;
   });
@@ -279,7 +293,7 @@ class _MapCardState extends State<MapCard> {
       errorTileCallback: (tile, _, _) => _tileFailed(tile.coordinates),
       tileBuilder: (context, tileWidget, tile) {
         _requested.add(tile.coordinates);
-        if (tile.loadFinishedAt != null && !tile.loadError) _tileLoaded();
+        if (tile.loadFinishedAt != null && !tile.loadError) _tileLoaded(tile.coordinates);
         return tileWidget;
       },
     );
@@ -297,7 +311,12 @@ class _MapCardState extends State<MapCard> {
               initialZoom: MapCard.zoom,
               // Tapping opens the maps app, so the map itself never moves.
               interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
-              onMapReady: () => _mapReady = true,
+              // A retry re-keys the map but keeps the controller, and with
+              // it the old camera: centre on the live fix whenever it is up.
+              onMapReady: () {
+                _mapReady = true;
+                _recentre();
+              },
               // While tiles load: the plain ground, not flutter_map's grey
               // with its placeholder grid (it reads as a fake street map).
               backgroundColor: ground,

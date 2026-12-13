@@ -27,6 +27,9 @@ class PlacesCubit extends Cubit<Map<PlaceSlot, SavedPlace>> {
 
   Future<Result<void>> clear(PlaceSlot slot) => _repository.clear(slot);
 
+  /// Picks up a change made behind the repository's back (a reset).
+  void reload() => _repository.reload();
+
   @override
   Future<void> close() async {
     await _subscription?.cancel();

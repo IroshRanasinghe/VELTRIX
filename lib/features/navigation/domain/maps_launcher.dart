@@ -1,4 +1,5 @@
-import 'maps_app.dart';
+import '../../../shared/models/maps_app.dart';
+import 'nearby_kind.dart';
 
 /// How a hand-off ended.
 enum MapsHandoff {

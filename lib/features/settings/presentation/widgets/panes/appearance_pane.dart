@@ -7,6 +7,7 @@ import '../../../../../core/extensions/context_extensions.dart';
 import '../../../../../shared/models/theme_options.dart';
 import '../../../../dashboard/presentation/bloc/dashboard_cubit.dart';
 import '../../../../dashboard/presentation/layout/home_layout.dart';
+import '../../../../dashboard/presentation/widgets/dashboard_actions.dart';
 import '../../../../vehicle/presentation/bloc/my_vehicle_cubit.dart';
 import '../../../domain/services/vehicle_accent.dart';
 import '../../bloc/day_night_cubit.dart';
@@ -66,7 +67,12 @@ class _HomeLayoutPicker extends StatelessWidget {
               LayoutStyleCard(
                 style: style,
                 selected: style == selected,
-                onTap: () => cubit.setHomeStyle(style),
+                // As on Home: the pick applies now, and a failed save says so.
+                onTap: () => saveDashboardChange(
+                  context,
+                  () => cubit.setHomeStyle(style),
+                  failure: 'Could not save the Home layout',
+                ),
               ),
           ],
         ),

@@ -28,7 +28,9 @@ String weatherConditionLabel(WeatherCondition condition) => switch (condition) {
     WeatherCondition.cloudy => (Icons.cloud_rounded, context.colors.onSurfaceVariant),
     WeatherCondition.fog => (Icons.foggy, context.colors.onSurfaceVariant),
     WeatherCondition.drizzle => (Icons.grain_rounded, semantic.info),
-    WeatherCondition.rain => (Icons.cloudy_snowing, semantic.info), // cloud with rain
+    // An umbrella: Material has no plain rain glyph, `cloudy_snowing` reads
+    // as snow, and the water drop already means humidity on the weather card.
+    WeatherCondition.rain => (Icons.umbrella_rounded, semantic.info),
     WeatherCondition.freezingRain => (Icons.ac_unit_rounded, semantic.info),
     WeatherCondition.snow => (Icons.ac_unit_rounded, context.colors.onSurface),
     WeatherCondition.thunderstorm => (Icons.thunderstorm_rounded, semantic.warning),

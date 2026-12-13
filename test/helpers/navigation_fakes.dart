@@ -1,5 +1,6 @@
-import 'package:veltrix/features/navigation/domain/maps_app.dart';
 import 'package:veltrix/features/navigation/domain/maps_launcher.dart';
+import 'package:veltrix/features/navigation/domain/nearby_kind.dart';
+import 'package:veltrix/shared/models/maps_app.dart';
 
 class FakeMapsLauncher implements MapsLauncher {
   FakeMapsLauncher(this._installed);

@@ -18,6 +18,7 @@ import 'package:veltrix/features/dashboard/presentation/widgets/atlas/map_card.d
 import 'package:veltrix/features/dashboard/presentation/widgets/atlas/quick_places.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/cockpit/cockpit_content.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/cockpit/speed_gauge.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/hero/destination_bar.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/media_panel.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/tile_area.dart';
 import 'package:veltrix/features/media/domain/entities/audio_status.dart';
@@ -25,8 +26,8 @@ import 'package:veltrix/features/media/presentation/bloc/media_library_cubit.dar
 import 'package:veltrix/features/media/presentation/bloc/media_player_cubit.dart';
 import 'package:veltrix/features/media/presentation/bloc/volume_cubit.dart';
 import 'package:veltrix/features/media/presentation/widgets/player_controls.dart';
-import 'package:veltrix/features/navigation/domain/maps_app.dart';
 import 'package:veltrix/features/navigation/domain/maps_launcher.dart';
+import 'package:veltrix/features/navigation/domain/nearby_kind.dart';
 import 'package:veltrix/features/places/domain/entities/saved_place.dart';
 import 'package:veltrix/features/places/presentation/bloc/places_cubit.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
@@ -35,6 +36,7 @@ import 'package:veltrix/features/settings/presentation/bloc/ui_preferences_cubit
 import 'package:veltrix/features/vehicle/domain/entities/vehicle_profile.dart';
 import 'package:veltrix/features/vehicle/presentation/bloc/my_vehicle_cubit.dart';
 import 'package:veltrix/features/vehicle/presentation/widgets/vehicle_preview.dart';
+import 'package:veltrix/shared/models/maps_app.dart';
 import 'package:veltrix/shared/models/theme_options.dart';
 
 import '../../helpers/dashboard_fakes.dart';
@@ -299,6 +301,18 @@ void main() {
       expect(find.byType(MapCard), findsOneWidget);
       expect(find.byType(QuickPlaces), findsOneWidget);
       expect(find.byType(HomeMediaPanel), findsOneWidget);
+      // The 2×2 grid sits right under "Where to?" (one 8 dp gap), with any
+      // slack left at the bottom (no empty band between the two).
+      final search = tester.getRect(find.byType(DestinationBar));
+      final home = tester.getRect(
+        find
+            .ancestor(
+              of: find.descendant(of: find.byType(QuickPlaces), matching: find.text('Home')),
+              matching: find.byType(InkWell),
+            )
+            .first,
+      );
+      expect(home.top - search.bottom, lessThanOrEqualTo(AppSpacing.md));
       expect(tester.takeException(), isNull);
     });
   });

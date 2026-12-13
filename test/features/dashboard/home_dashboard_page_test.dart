@@ -392,7 +392,12 @@ void main() {
       expect(find.text('KM/H'), findsOneWidget);
       expect(find.text('E'), findsOneWidget); // heading: cardinal only (mockup 02)
       expect(find.text('0.0 km'), findsOneWidget); // first fix adds no distance
-      expect(find.text('0 min'), findsOneWidget);
+      // No driving time yet: "—", as on Atlas and Cockpit (DashboardFormat.tripTime).
+      expect(find.text('0 min'), findsNothing);
+      expect(
+        find.descendant(of: find.byType(HeroTripStats), matching: find.text('—')),
+        findsOneWidget,
+      );
       expect(find.text('31°'), findsOneWidget); // today's high
       expect(find.text('/ 24°'), findsOneWidget); // and low
       expect(find.text('Now 29° · Partly cloudy'), findsOneWidget);
@@ -1324,7 +1329,7 @@ void main() {
       expect(art.height, closeTo(150, 2));
     });
 
-    testWidgets('atlas short landscape places stretch at most 1.5x and sit centred', (
+    testWidgets('atlas short landscape places stretch at most 1.5x and sit under the search', (
       tester,
     ) async {
       setScreen(tester, const Size(1280, 480));
@@ -1340,7 +1345,8 @@ void main() {
       final box = tester.getRect(places);
       final top = rects.map((r) => r.top).reduce(math.min);
       final bottom = rects.map((r) => r.bottom).reduce(math.max);
-      expect(top - box.top, closeTo(box.bottom - bottom, 1), reason: 'the grid is centred');
+      expect(top, closeTo(box.top, 0.5), reason: 'the grid starts under "Where to?"');
+      expect(bottom, lessThanOrEqualTo(box.bottom), reason: 'any slack is at the bottom');
     });
 
     testWidgets('atlas short landscape top strip speed in imperial units', (tester) async {

@@ -35,6 +35,18 @@ class _Loaded extends ImageProvider<_Loaded> {
       OneFrameImageStreamCompleter(Future.value(ImageInfo(image: image.clone())));
 }
 
+/// Tiles that load with [image] while [online], and fail while not.
+class SwitchableTileProvider extends TileProvider {
+  SwitchableTileProvider(this.image, {this.online = true});
+
+  final ui.Image image;
+  bool online;
+
+  @override
+  ImageProvider getImage(TileCoordinates coordinates, TileLayer options) =>
+      online ? _Loaded(image) : MemoryImage(Uint8List(0));
+}
+
 /// Tiles that stay on their way: the map shows its "Loading map…" cover,
 /// with the chip and attribution, and never touches the network. TestApp's
 /// default.

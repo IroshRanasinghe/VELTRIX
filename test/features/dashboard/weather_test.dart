@@ -1,11 +1,15 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:veltrix/app/theme/app_theme.dart';
 import 'package:veltrix/core/errors/failures.dart';
 import 'package:veltrix/core/utils/result.dart';
 import 'package:veltrix/features/dashboard/data/datasources/weather_remote_data_source.dart';
 import 'package:veltrix/features/dashboard/data/repositories/weather_repository_impl.dart';
 import 'package:veltrix/features/dashboard/domain/entities/weather_report.dart';
 import 'package:veltrix/features/dashboard/presentation/bloc/weather_cubit.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/weather_presentation.dart';
+import 'package:veltrix/shared/models/theme_options.dart';
 
 import '../../helpers/dashboard_fakes.dart';
 
@@ -177,5 +181,27 @@ void main() {
       expect(cubit.state.status, WeatherStatus.ready);
       await cubit.close();
     });
+  });
+
+  testWidgets('rain never shows a snow glyph', (tester) async {
+    late (IconData, Color) rain;
+    late (IconData, Color) snow;
+    WeatherReport report(WeatherCondition c) =>
+        WeatherReport(temperatureC: 20, condition: c, isDay: true, fetchedAt: DateTime(2026));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.build(mode: AppThemeMode.automotive),
+        home: Builder(
+          builder: (context) {
+            rain = weatherIcon(report(WeatherCondition.rain), context);
+            snow = weatherIcon(report(WeatherCondition.snow), context);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    expect(rain.$1, Icons.umbrella_rounded);
+    expect(rain.$1, isNot(Icons.cloudy_snowing));
+    expect(rain.$1, isNot(snow.$1));
   });
 }

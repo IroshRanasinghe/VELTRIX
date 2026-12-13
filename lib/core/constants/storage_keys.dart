@@ -18,6 +18,8 @@ abstract final class StorageKeys {
   /// keeps it, and the Garage has its own Reset.
   static const vehicleProfile = 'settings.vehicle.v1';
 
+  /// What Settings › About › Reset removes. Adding a key here? Return every
+  /// app-wide cubit that reads it to its defaults in About's `_confirmReset`.
   static const preferenceKeys = {
     themePreferences,
     dashboardPreferences,

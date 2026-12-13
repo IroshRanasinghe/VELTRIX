@@ -37,7 +37,7 @@ class HeroTripStats extends StatelessWidget {
     final noFix = !state.isAvailable || state.fix == null;
     final heading = noFix ? null : state.headingDegrees;
     final trip = noFix ? null : DashboardFormat.distance(state.trip.distanceMeters, units);
-    final driving = noFix ? null : DashboardFormat.duration(state.trip.movingTime);
+    final driving = noFix ? null : DashboardFormat.tripTime(state.trip.movingTime);
     final items = [
       ('Trip', trip),
       if (driving != null) ('Driving', driving),
@@ -153,7 +153,7 @@ class HeroTripLine extends StatelessWidget {
     final tripText = noFix
         ? '—'
         : '${DashboardFormat.distance(state.trip.distanceMeters, units)} · '
-              '${DashboardFormat.duration(state.trip.movingTime)}';
+              '${DashboardFormat.tripTime(state.trip.movingTime)}';
     final style = context.textStyles.bodySmall?.copyWith(
       fontSize: textSize,
       color: context.colors.onSurfaceVariant,

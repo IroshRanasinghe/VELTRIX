@@ -16,13 +16,14 @@ import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
 import 'package:veltrix/features/dashboard/presentation/bloc/telemetry_cubit.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/atlas/map_card.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/atlas/quick_places.dart';
-import 'package:veltrix/features/navigation/domain/maps_app.dart';
 import 'package:veltrix/features/navigation/domain/maps_launcher.dart';
+import 'package:veltrix/features/navigation/domain/nearby_kind.dart';
 import 'package:veltrix/features/places/domain/entities/saved_place.dart';
 import 'package:veltrix/features/places/presentation/bloc/places_cubit.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/bloc/general_settings_cubit.dart';
 import 'package:veltrix/features/settings/presentation/settings_routes.dart';
+import 'package:veltrix/shared/models/maps_app.dart';
 import 'package:veltrix/shared/models/theme_options.dart';
 
 import '../../helpers/dashboard_fakes.dart';
@@ -273,6 +274,59 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.text('Map needs internet'), findsOneWidget);
+    });
+
+    testWidgets('tiles that fail after the map loaded say needs internet again', (tester) async {
+      var clock = DateTime.utc(2026, 12, 12, 8);
+      final h = Harness();
+      final provider = SwitchableTileProvider(await _tileImage(tester));
+      await h.pump(
+        tester,
+        (l) => MapCard(onOpenMaps: () {}, tileProvider: provider, now: () => clock),
+      );
+      await h.giveFix(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('Map needs internet'), findsNothing);
+
+      // Out of coverage: the car drives on to tiles that never come.
+      provider.online = false;
+      clock = clock.add(const Duration(seconds: 6));
+      h.location.emit(
+        LocationFix(latitude: 7.2, longitude: 80.2, timestamp: DateTime.utc(2026, 12, 12)),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Map needs internet'), findsOneWidget);
+      expect(find.byType(FlutterMap), findsNothing);
+    });
+
+    testWidgets('tap to retry brings the map back centred on the live fix', (tester) async {
+      final h = Harness();
+      final provider = SwitchableTileProvider(await _tileImage(tester), online: false);
+      await h.pump(tester, (l) => MapCard(onOpenMaps: () {}, tileProvider: provider));
+      await h.giveFix(tester);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Map needs internet'), findsOneWidget);
+
+      // The car moves while the placeholder shows; then the network is back.
+      h.location.emit(
+        LocationFix(latitude: 6.95, longitude: 79.9, timestamp: DateTime.utc(2026, 12, 12)),
+      );
+      await tester.pump();
+      provider.online = true;
+      await tester.tap(find.text('Map needs internet'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Map needs internet'), findsNothing);
+      expect(find.byType(FlutterMap), findsOneWidget);
+      final controller = MapController.maybeOf(tester.element(find.byType(MarkerLayer)))!;
+      expect(controller.camera.center.latitude, closeTo(6.95, 1e-9));
+      expect(controller.camera.center.longitude, closeTo(79.9, 1e-9));
     });
 
     testWidgets('a fix inside the follow window is applied when it ends', (tester) async {
@@ -553,7 +607,27 @@ void main() {
       expect(find.text("Couldn't open a maps app"), findsOneWidget);
     });
 
-    testWidgets('fill stretches the rows at most 1.5x and centres the grid', (tester) async {
+    testWidgets('a fallback hand-off says the default app could not open', (tester) async {
+      final h = Harness(mapsApp: MapsApp.waze);
+      h.launcher.result = MapsHandoff.openedFallback;
+      await h.pump(tester, (l) => QuickPlaces(columns: 2, launcher: l));
+      await tester.tap(find.text('Fuel'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text("Couldn't open Waze — opened another maps option"), findsOneWidget);
+      expect(h.launcher.calls, ['searchNearby fuel waze']);
+    });
+
+    testWidgets('a hand-off to the default app shows no snackbar', (tester) async {
+      final h = Harness();
+      await h.pump(tester, (l) => QuickPlaces(columns: 2, launcher: l));
+      await tester.tap(find.text('Fuel'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('fill stretches the rows at most 1.5x and top-aligns the grid', (tester) async {
       final h = Harness();
       await h.pump(
         tester,
@@ -571,7 +645,9 @@ void main() {
       for (final r in tiles) {
         expect(r.height, closeTo(96, 0.5));
       }
-      expect(tiles[0].top - box.top, closeTo(box.bottom - tiles[3].bottom, 1));
+      // The grid starts at the top; the slack is left at the bottom.
+      expect(tiles[0].top, closeTo(box.top, 0.5));
+      expect(box.bottom - tiles[3].bottom, greaterThan(100));
     });
 
     testWidgets('fill in an unbounded column keeps the natural tile height', (tester) async {

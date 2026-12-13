@@ -51,6 +51,9 @@ class LocalPlacesRepository implements PlacesRepository {
   @override
   Future<Result<void>> clear(PlaceSlot slot) => _write({...current}..remove(slot), 'clear');
 
+  @override
+  void reload() => _changes.add(current);
+
   Future<Result<void>> _write(Map<PlaceSlot, SavedPlace> places, String action) async {
     try {
       if (places.isEmpty) {

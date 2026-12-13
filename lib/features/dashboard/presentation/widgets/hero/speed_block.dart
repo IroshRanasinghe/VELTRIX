@@ -379,8 +379,8 @@ class _Stats extends StatelessWidget {
             Expanded(
               child: _Stat(
                 label: 'Drive time',
-                semantic: 'Drive time ${DashboardFormat.duration(trip.movingTime)}',
-                value: [(DashboardFormat.duration(trip.movingTime), false)],
+                semantic: 'Drive time ${DashboardFormat.tripTime(trip.movingTime)}',
+                value: [(DashboardFormat.tripTime(trip.movingTime), false)],
               ),
             ),
             if (showReset)

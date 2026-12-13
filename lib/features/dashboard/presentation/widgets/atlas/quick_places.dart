@@ -5,8 +5,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../../app/theme/app_tokens.dart';
 import '../../../../../core/extensions/context_extensions.dart';
-import '../../../../navigation/domain/maps_app.dart';
 import '../../../../navigation/domain/maps_launcher.dart';
+import '../../../../navigation/domain/nearby_kind.dart';
 import '../../../../places/domain/entities/saved_place.dart';
 import '../../../../places/presentation/bloc/places_cubit.dart';
 import 'atlas_handoff.dart';
@@ -26,8 +26,9 @@ class QuickPlaces extends StatelessWidget {
 
   /// Stretch the rows into a bounded height (Atlas on short screens, where
   /// the column has nothing else), once the tiles fit at their natural
-  /// height: up to 1.5 × that height, with the grid centred in any space
-  /// left. A column too short for the natural height scrolls instead.
+  /// height: up to 1.5 × that height, with the grid at the top and any space
+  /// left below it (under "Where to?", as the wide side card stacks). A
+  /// column too short for the natural height scrolls instead.
   /// Otherwise the grid keeps its natural height.
   final bool fill;
 
@@ -89,13 +90,15 @@ class QuickPlaces extends StatelessWidget {
           ],
         );
         if (stretch) {
-          // Taller tiles up to [_maxStretch], then the grid sits centred
-          // (mockup 25's density without over-tall tiles).
+          // Taller tiles up to [_maxStretch], then the grid sits at the top
+          // with the slack below (mockup 25's density without over-tall
+          // tiles or a gap under the search).
           final rowHeight = math.min(
             (constraints.maxHeight - gaps) / rows,
             _tileHeight * _maxStretch,
           );
-          return Center(
+          return Align(
+            alignment: Alignment.topCenter,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

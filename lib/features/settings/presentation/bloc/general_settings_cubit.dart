@@ -2,8 +2,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
 
 import '../../../../core/utils/result.dart';
+import '../../../../shared/models/maps_app.dart';
 import '../../../../shared/models/theme_options.dart';
-import '../../../navigation/domain/maps_app.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/repositories/settings_repository.dart';
 

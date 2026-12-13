@@ -5,7 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../../core/di/injection.dart';
-import '../../../../navigation/domain/maps_app.dart';
+import '../../../../../shared/models/maps_app.dart';
 import '../../../../navigation/domain/maps_launcher.dart';
 import '../../../../places/domain/entities/saved_place.dart';
 import '../../../../settings/domain/entities/app_settings.dart';
@@ -13,7 +13,8 @@ import '../../../../settings/presentation/bloc/general_settings_cubit.dart';
 import '../../../../settings/presentation/settings_routes.dart';
 
 /// Hands a destination, search or position to the driver's default maps app
-/// and tells them when no maps app could be opened.
+/// and tells them when no maps app could be opened, or when a fallback opened
+/// instead of their default.
 ///
 /// VELTRIX never draws a route itself, so this is the only way the Atlas
 /// widgets navigate. [launcher] is injectable for tests; production code
@@ -27,11 +28,26 @@ Future<bool> handOffToMaps(
   final GeneralSettings general = context.read<GeneralSettingsCubit>().state;
   final messenger = ScaffoldMessenger.maybeOf(context);
   final result = await handOff(launcher ?? getIt<MapsLauncher>(), general.mapsApp);
-  if (result == MapsHandoff.failed) {
-    messenger?.showSnackBar(const SnackBar(content: Text("Couldn't open a maps app")));
-    return false;
+  switch (result) {
+    case MapsHandoff.failed:
+      messenger?.showSnackBar(const SnackBar(content: Text("Couldn't open a maps app")));
+      return false;
+    case MapsHandoff.openedFallback:
+      // The launcher doesn't say which fallback opened (the other app or
+      // the web), so the line names only the app that couldn't.
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(
+            "Couldn't open ${general.mapsApp.label} — opened another maps option",
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      );
+      return true;
+    case MapsHandoff.opened:
+      return true;
   }
-  return true;
 }
 
 /// A saved address on one line ("No. 24, Main Street, Dehiattakandiya").

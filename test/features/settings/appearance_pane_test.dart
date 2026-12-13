@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:veltrix/app/theme/app_theme.dart';
 import 'package:veltrix/core/di/injection.dart';
+import 'package:veltrix/core/errors/failures.dart';
+import 'package:veltrix/core/utils/result.dart';
 import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/bloc/day_night_cubit.dart';
@@ -266,6 +268,15 @@ void main() {
     verify(
       () => app.repository.saveDashboard(const DashboardPreferences(homeStyle: HomeStyle.atlas)),
     ).called(1);
+  });
+
+  testWidgets('a layout that cannot be saved says so', (tester) async {
+    final app = await _pumpAppearance(tester);
+    when(
+      () => app.repository.saveDashboard(any()),
+    ).thenAnswer((_) async => const Failed(StorageFailure()));
+    await _tapText(tester, HomeStyle.atlas.label);
+    expect(find.text('Could not save the Home layout'), findsOneWidget);
   });
 
   testWidgets('the stored layout is shown selected', (tester) async {

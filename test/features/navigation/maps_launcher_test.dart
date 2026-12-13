@@ -2,8 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:veltrix/core/platform/platform_capabilities.dart';
 import 'package:veltrix/features/navigation/data/url_maps_launcher.dart';
-import 'package:veltrix/features/navigation/domain/maps_app.dart';
 import 'package:veltrix/features/navigation/domain/maps_launcher.dart';
+import 'package:veltrix/features/navigation/domain/nearby_kind.dart';
+import 'package:veltrix/shared/models/maps_app.dart';
 
 const _android = PlatformCapabilities(platform: TargetPlatform.android);
 const _macos = PlatformCapabilities(platform: TargetPlatform.macOS);

@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:veltrix/core/di/injection.dart';
-import 'package:veltrix/features/navigation/domain/maps_app.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/settings_routes.dart';
 import 'package:veltrix/features/settings/presentation/widgets/panes/driving_pane.dart';
 import 'package:veltrix/features/settings/presentation/widgets/settings_rows.dart';
+import 'package:veltrix/shared/models/maps_app.dart';
 import 'package:veltrix/shared/models/theme_options.dart';
 
 import '../../helpers/pump_app.dart';

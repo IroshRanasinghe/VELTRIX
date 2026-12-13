@@ -27,6 +27,12 @@ class FakePlacesRepository implements PlacesRepository {
     return const Success(null);
   }
 
+  /// What a reset does to storage: the places are gone, nobody is told.
+  void wipeStorage() => _places = const {};
+
+  @override
+  void reload() => _changes.add(_places);
+
   @override
   Future<Result<void>> clear(PlaceSlot slot) async {
     if (failWrites) return const Failed(StorageFailure());
