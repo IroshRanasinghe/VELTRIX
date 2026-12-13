@@ -83,6 +83,28 @@ void main() {
     }
   });
 
+  testWidgets('header and rail use the mockup type and Daylight selection', (tester) async {
+    setMediaScreen(tester, const Size(1280, 720));
+    await TestApp(
+      stored: const AppSettings(theme: ThemePreferences(dayNight: DayNightMode.alwaysDay)),
+    ).pump(tester, initialLocation: AppRoutes.settings);
+
+    expect(tester.widget<Text>(find.text('Settings')).style?.fontSize, 20);
+    // Rail labels are regular weight, the selected one too.
+    for (final group in SettingsGroup.values) {
+      final label = find.descendant(of: _groupTile(group), matching: find.text(group.label));
+      expect(tester.widget<Text>(label).style?.fontWeight, FontWeight.w400, reason: group.name);
+    }
+    // The selected row is Ion at 12% by day (mockup `--ion2`).
+    final scheme = Theme.of(tester.element(_groupTile(SettingsGroup.appearance))).colorScheme;
+    final material = tester.widget<Material>(
+      find
+          .descendant(of: _groupTile(SettingsGroup.appearance), matching: find.byType(Material))
+          .first,
+    );
+    expect(material.color, scheme.primary.withValues(alpha: 0.12));
+  });
+
   testWidgets('tapping Driving shows the driving pane and updates the URL to /settings/driving', (
     tester,
   ) async {

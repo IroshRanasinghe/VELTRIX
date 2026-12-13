@@ -53,6 +53,8 @@ abstract final class AppTheme {
           danger: isLight ? AppColors.dangerDay : AppColors.danger,
           info: AppColors.info,
           accentGlow: accentColor.withValues(alpha: isLight ? 0.18 : 0.28),
+          brandMark: AppColors.brandMark,
+          panelShadow: isLight ? AppColors.panelShadowDay : Colors.transparent,
         ),
       ],
       appBarTheme: AppBarTheme(
@@ -141,7 +143,7 @@ abstract final class AppTheme {
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: scheme.primary,
-        linearTrackColor: palette.containerHighest,
+        linearTrackColor: palette.containerHigh,
         circularTrackColor: Colors.transparent,
       ),
     );
@@ -162,9 +164,11 @@ abstract final class AppTheme {
         : isIon
         ? AppColors.ionDay
         : seeded.primary;
-    final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.dark
+    // Whichever of white and the dark ink reads better on the fill (day Ion
+    // takes the ink, as mockup `.seg .on` does).
+    final onPrimary = _contrast(Colors.white, primary) >= _contrast(AppColors.onAccentInk, primary)
         ? Colors.white
-        : Colors.black;
+        : AppColors.onAccentInk;
 
     return seeded.copyWith(
       primary: primary,
@@ -181,6 +185,12 @@ abstract final class AppTheme {
       outlineVariant: palette.outlineVariant,
       error: isLight ? AppColors.dangerDay : AppColors.danger,
     );
+  }
+
+  static double _contrast(Color a, Color b) {
+    final la = a.computeLuminance();
+    final lb = b.computeLuminance();
+    return la > lb ? (la + 0.05) / (lb + 0.05) : (lb + 0.05) / (la + 0.05);
   }
 
   static ButtonStyle _buttonBase(TextTheme textTheme) => ButtonStyle(

@@ -86,6 +86,8 @@ void main() {
     );
     expect(row.top - card.bottom, 16);
     expect(reset.top - row.bottom, 16);
+    // Mockup 23: the Reset heading is semi-bold, not bold.
+    expect(tester.widget<Text>(find.text('Reset all settings')).style?.fontWeight, FontWeight.w600);
   });
 
   testWidgets('names the real platform on desktop', (tester) async {

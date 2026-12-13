@@ -281,7 +281,7 @@ class _SquareButton extends StatelessWidget {
       button: true,
       hint: semanticsHint,
       child: Material(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.lgAll),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -666,7 +666,7 @@ class _RecentRow extends StatelessWidget {
                   width: 42,
                   height: 42,
                   decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest,
+                    color: scheme.surfaceContainerHigh,
                     borderRadius: const BorderRadius.all(Radius.circular(10)),
                   ),
                   alignment: Alignment.center,
@@ -750,11 +750,8 @@ class _SourceTile extends StatelessWidget {
       excludeSemantics: true,
       child: Material(
         color: active
-            ? Color.alphaBlend(
-                scheme.primary.withValues(alpha: 0.14),
-                scheme.surfaceContainerHighest,
-              )
-            : scheme.surfaceContainerHighest,
+            ? Color.alphaBlend(scheme.primary.withValues(alpha: 0.14), scheme.surfaceContainerHigh)
+            : scheme.surfaceContainerHigh,
         shape: RoundedRectangleBorder(
           borderRadius: AppRadius.lgAll,
           side: BorderSide(color: active ? scheme.primary : Colors.transparent, width: 1.5),

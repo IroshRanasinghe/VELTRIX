@@ -205,7 +205,14 @@ class _ResetCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surfaceContainer,
         borderRadius: AppRadius.lgAll,
-        border: Border.all(color: danger.withValues(alpha: 0.35)),
+        border: Border.all(color: danger.withValues(alpha: 0.3)),
+        boxShadow: [
+          BoxShadow(
+            color: context.semanticColors.panelShadow,
+            offset: HeroSurface.panelShadowOffset,
+            blurRadius: HeroSurface.panelShadowBlur,
+          ),
+        ],
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
@@ -220,7 +227,10 @@ class _ResetCard extends StatelessWidget {
                     'Reset all settings',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                    style: text.bodySmall?.copyWith(
+                      color: colors.onSurface,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   Text(
                     'Returns every setting to default. Your car is kept unless you choose '

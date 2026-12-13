@@ -65,6 +65,7 @@ class _YourCarCard extends StatelessWidget {
       key: const ValueKey('open-garage'),
       label: 'Open Garage',
       leading: const SettingsPillDot(),
+      prominent: true,
       onPressed: () => context.push(FeatureDestination.vehicle.path),
     );
     return HeroSurface(

@@ -420,16 +420,19 @@ class StatusPill extends StatelessWidget {
 }
 
 /// A pill-shaped action (mockups 20 and 23: "Open Garage", "Reset…"): the
-/// mockup `.chip` drawn about 46 dp tall and hugging its label, inside a
-/// 56 dp touch target (drawn smaller, hit larger, like the accent chips).
-/// [foreground] tints the label (for example `danger` for a destructive
-/// action); [leading] sits before it (see [SettingsPillDot]).
+/// mockup `.chip` drawn smaller than, and centred in, a 56 dp touch target
+/// (drawn smaller, hit larger, like the accent chips), hugging its label.
+/// The default chip is 46 dp with a 13 px label (mockup 23 "Reset…");
+/// [prominent] draws it 52 dp with a 14 px label (mockup 20 "Open
+/// Garage"). [foreground] tints the label (for example `danger` for a
+/// destructive action); [leading] sits before it (see [SettingsPillDot]).
 class SettingsPillButton extends StatelessWidget {
   const SettingsPillButton({
     required this.label,
     required this.onPressed,
     this.leading,
     this.foreground,
+    this.prominent = false,
     super.key,
   });
 
@@ -437,15 +440,25 @@ class SettingsPillButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final Widget? leading;
   final Color? foreground;
+  final bool prominent;
 
   /// Finds the drawn chip inside the target (tests).
   static const chipKey = ValueKey('settings-pill-chip');
 
-  /// Mockup 23's "Reset…" pill is 46 dp tall.
+  /// Mockup 23's "Reset…" pill is 46 dp tall; mockup 20's "Open Garage" 52.
   static const double _chipHeight = 46;
+  static const double _prominentChipHeight = 52;
 
-  /// Mockup `.chip` text: 13 px, regular weight.
+  /// Mockup `.chip` text: 13 px, regular weight (14 on the prominent pill,
+  /// which reads larger in the mockup).
   static const double _labelSize = 13;
+  static const double _prominentLabelSize = 14;
+
+  /// Side padding of the drawn chip (mockup `.chip`: 14 px).
+  static const double sidePadding = AppSpacing.md + AppSpacing.xxs;
+
+  /// Gap between [leading] and the label (mockup `.chip`: 6 px).
+  static const double leadingGap = AppSpacing.xs + AppSpacing.xxs;
 
   @override
   Widget build(BuildContext context) {
@@ -468,8 +481,10 @@ class SettingsPillButton extends StatelessWidget {
               heightFactor: 1,
               child: Container(
                 key: chipKey,
-                constraints: const BoxConstraints(minHeight: _chipHeight),
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md + AppSpacing.xxs),
+                constraints: BoxConstraints(
+                  minHeight: prominent ? _prominentChipHeight : _chipHeight,
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: sidePadding),
                 decoration: ShapeDecoration(
                   color: colors.surfaceContainerHigh,
                   shape: StadiumBorder(side: BorderSide(color: colors.outlineVariant)),
@@ -479,7 +494,7 @@ class SettingsPillButton extends StatelessWidget {
                   children: [
                     if (leading case final leading?) ...[
                       leading,
-                      const SizedBox(width: AppSpacing.xs + AppSpacing.xxs),
+                      const SizedBox(width: leadingGap),
                     ],
                     Flexible(
                       child: Text(
@@ -488,7 +503,7 @@ class SettingsPillButton extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: context.textStyles.bodySmall?.copyWith(
                           color: foreground ?? colors.onSurface,
-                          fontSize: _labelSize,
+                          fontSize: prominent ? _prominentLabelSize : _labelSize,
                           fontWeight: FontWeight.w400,
                         ),
                       ),
@@ -504,16 +519,33 @@ class SettingsPillButton extends StatelessWidget {
   }
 }
 
-/// The small filled accent dot before a [SettingsPillButton] label
-/// (mockup 20's "◉ Open Garage").
+/// The ringed accent dot before a [SettingsPillButton] label (mockup 20's
+/// "◉ Open Garage"): a filled dot inside a thin ring.
 class SettingsPillDot extends StatelessWidget {
   const SettingsPillDot({super.key});
 
+  /// Whole glyph (ring included) and the filled centre.
+  static const double size = AppSpacing.md;
+  static const double _dot = AppSpacing.xs + AppSpacing.xxs;
+  static const double _ring = 1.5;
+
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: AppSpacing.sm,
-    child: DecoratedBox(
-      decoration: BoxDecoration(color: context.colors.primary, shape: BoxShape.circle),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final primary = context.colors.primary;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: primary, width: _ring),
+      ),
+      child: SizedBox.square(
+        dimension: _dot,
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: primary, shape: BoxShape.circle),
+        ),
+      ),
+    );
+  }
 }

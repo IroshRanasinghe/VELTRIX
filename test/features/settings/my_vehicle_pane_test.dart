@@ -70,6 +70,7 @@ void main() {
     final pill = find.byKey(const ValueKey('open-garage'));
     expect(find.descendant(of: pill, matching: find.byType(SettingsPillDot)), findsOneWidget);
     expect(find.descendant(of: pill, matching: find.byType(Icon)), findsNothing);
+    expect(tester.widget<SettingsPillButton>(pill).prominent, isTrue);
 
     final card = tester.widget<HeroSurface>(
       find.ancestor(of: find.text('YOUR CAR'), matching: find.byType(HeroSurface)),

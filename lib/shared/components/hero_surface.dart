@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../app/theme/app_semantic_colors.dart';
 import '../../app/theme/app_tokens.dart';
 
 /// The VELTRIX signature panel: rounded corners with one angled top-right
@@ -37,6 +38,11 @@ class HeroSurface extends StatelessWidget {
   /// Accent share of the wash's far end (#E3F4FA ≈ 11% Ion on white).
   static const double _washAccentAlpha = 0.11;
 
+  /// Mockup `.day .panel` shadow geometry: `0 6px 20px`. Its colour is
+  /// `AppSemanticColors.panelShadow` (transparent at night).
+  static const Offset panelShadowOffset = Offset(0, 6);
+  static const double panelShadowBlur = 20;
+
   static const double radius = AppRadius.xl;
   static const double defaultChamfer = 28;
 
@@ -49,9 +55,14 @@ class HeroSurface extends StatelessWidget {
       side: BorderSide(color: scheme.outlineVariant),
     );
     final wash = accentWash && scheme.brightness == Brightness.light;
+    final shadow = Theme.of(context).extension<AppSemanticColors>()?.panelShadow;
     return DecoratedBox(
       decoration: ShapeDecoration(
         shape: shape,
+        shadows: [
+          if (shadow != null && shadow.a > 0)
+            BoxShadow(color: shadow, offset: panelShadowOffset, blurRadius: panelShadowBlur),
+        ],
         gradient: LinearGradient(
           begin: wash ? Alignment.centerLeft : Alignment.topLeft,
           end: wash ? Alignment.centerRight : Alignment.bottomRight,

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../app/theme/app_semantic_colors.dart';
 import '../../core/constants/app_constants.dart';
 
-/// The VELTRIX "V" mark (mockups 23 and the status bar): an accent chevron
-/// with a smaller one inside it, drawn in code so it follows the theme.
+/// The VELTRIX "V" mark (mockups 23 and the status bar): a chevron
+/// with a smaller one inside it, drawn in code. The outer chevron is the
+/// brand Ion; the inner one follows the theme's text colour.
 class VeltrixMark extends StatelessWidget {
   const VeltrixMark({this.size = 64, super.key});
 
@@ -18,7 +20,8 @@ class VeltrixMark extends StatelessWidget {
       child: CustomPaint(
         size: Size.square(size),
         painter: _MarkPainter(
-          outer: colors.primary,
+          // The brand chevron is bright Ion in every theme (mockup `#mark`).
+          outer: Theme.of(context).extension<AppSemanticColors>()?.brandMark ?? colors.primary,
           inner: colors.onSurface.withValues(alpha: 0.7),
         ),
       ),

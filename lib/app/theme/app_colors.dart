@@ -91,10 +91,22 @@ abstract final class AppColors {
   static const danger = Color(0xFFFF4D57);
   static const info = Color(0xFF4DA3FF);
 
-  // Daylight status colours: darker so they read on white (spec §3.1
-  // "darker variants for contrast"). Ok and warn are mockup v5's day pill
-  // text colours; the red is darkened to 4.5:1 on white for "Reset…".
-  static const successDay = Color(0xFF1FAA5E);
-  static const warningDay = Color(0xFFB87800);
+  // Daylight status colours (spec §3.1 "darker variants for contrast"):
+  // mockup v5's day pill hues (#1FAA5E, #B87800, #D6303A) darkened just
+  // enough to reach 4.5:1 on white (s2).
+  static const successDay = Color(0xFF19874B);
+  static const warningDay = Color(0xFFA16900);
   static const dangerDay = Color(0xFFD0303C);
+
+  /// Dark ink on light accent fills (mockup `.seg .on` and the switch
+  /// thumb: #00141C). The theme picks it or white, whichever reads better.
+  static const onAccentInk = Color(0xFF00141C);
+
+  /// The VELTRIX mark's chevron: Ion at full brightness in every theme
+  /// (mockup symbol `#mark`, stroke #00D1FF).
+  static const brandMark = Color(0xFF00D1FF);
+
+  /// Daylight panels' soft shadow (mockup `.day .panel`:
+  /// `box-shadow: 0 6px 20px #1a2a4012`). Night panels have none.
+  static const panelShadowDay = Color(0x121A2A40);
 }

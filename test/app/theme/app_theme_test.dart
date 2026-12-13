@@ -31,16 +31,22 @@ void main() {
       expect(light.colorScheme.primary, isNot(Color(AccentColorOption.cyan.argb)));
     });
 
-    test('every accent produces a valid theme with readable onPrimary', () {
+    test('onPrimary reads at least 4.5:1 on primary for every accent and mode', () {
       for (final mode in AppThemeMode.values) {
         for (final accent in AccentColorOption.values) {
           final scheme = AppTheme.build(mode: mode, accent: accent).colorScheme;
-          final contrastOk = ThemeData.estimateBrightnessForColor(scheme.primary) == Brightness.dark
-              ? scheme.onPrimary == Colors.white
-              : scheme.onPrimary == Colors.black;
-          expect(contrastOk, isTrue, reason: '${mode.name}/${accent.name}');
+          expect(
+            _contrast(scheme.onPrimary, scheme.primary),
+            greaterThanOrEqualTo(4.5),
+            reason: '${mode.name}/${accent.name}',
+          );
         }
       }
+    });
+
+    test('day Ion takes the dark ink label (mockup `.seg .on`)', () {
+      final scheme = AppTheme.build(mode: AppThemeMode.light).colorScheme;
+      expect(scheme.onPrimary, AppColors.onAccentInk);
     });
 
     test('registers semantic colors extension', () {
@@ -117,7 +123,7 @@ void main() {
       });
     }
 
-    test('status colours: spec values at night, darker by day', () {
+    test('status colours: spec values at night, darker by day and 4.5:1 on s2', () {
       final night = AppTheme.build().extension<AppSemanticColors>()!;
       expect(night.success, const Color(0xFF3DDC84));
       expect(night.warning, const Color(0xFFFFB300));
@@ -129,9 +135,18 @@ void main() {
         (night.danger, day.danger),
       ]) {
         expect(d.computeLuminance(), lessThan(n.computeLuminance()));
+        // Used as pill and label text ("CONNECTED", "Reset…").
+        expect(_contrast(d, AppColors.light.container), greaterThanOrEqualTo(4.5));
       }
-      // The day red labels destructive actions ("Reset…"), so it reads as text.
-      expect(_contrast(day.danger, AppColors.light.container), greaterThanOrEqualTo(4.5));
+    });
+
+    test('panels: soft shadow by day, none at night; the mark is bright Ion', () {
+      final day = AppTheme.build(mode: AppThemeMode.light).extension<AppSemanticColors>()!;
+      final night = AppTheme.build().extension<AppSemanticColors>()!;
+      expect(day.panelShadow, AppColors.panelShadowDay);
+      expect(night.panelShadow.a, 0);
+      expect(day.brandMark, const Color(0xFF00D1FF));
+      expect(night.brandMark, const Color(0xFF00D1FF));
     });
   });
 

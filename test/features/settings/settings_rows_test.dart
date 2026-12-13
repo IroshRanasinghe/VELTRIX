@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:veltrix/app/theme/app_semantic_colors.dart';
 import 'package:veltrix/app/theme/app_theme.dart';
+import 'package:veltrix/app/theme/app_tokens.dart';
 import 'package:veltrix/features/settings/presentation/widgets/settings_rows.dart';
 import 'package:veltrix/shared/models/theme_options.dart';
 
@@ -155,6 +156,7 @@ void main() {
   });
 
   testWidgets('SettingsPillButton draws a small hugging chip on a 56 dp target', (tester) async {
+    final semantics = tester.ensureSemantics();
     var taps = 0;
     await _pump(
       tester,
@@ -169,14 +171,43 @@ void main() {
     expect(label.fontWeight, FontWeight.w400);
 
     final target = tester.getSize(find.byType(SettingsPillButton));
-    expect(target.height, greaterThanOrEqualTo(56));
+    expect(target.height, greaterThanOrEqualTo(AppSpacing.minTouchTarget));
     final chip = tester.getSize(find.byKey(SettingsPillButton.chipKey));
-    expect(chip.height, lessThan(56));
-    // Hugs the label: dot + gap + label + 14 dp padding each side.
+    expect(chip.height, 46);
+    // Hugs the label: padding, the dot, the gap and the label, plus the
+    // 1 dp stadium border on each side.
     final text = tester.getSize(find.text('Reset…')).width;
-    expect(chip.width, lessThanOrEqualTo(text + 8 + 6 + 28 + 2));
+    expect(
+      chip.width,
+      moreOrLessEquals(
+        2 * SettingsPillButton.sidePadding +
+            SettingsPillDot.size +
+            SettingsPillButton.leadingGap +
+            text,
+        epsilon: 2,
+      ),
+    );
+
+    // One button node for screen readers, not a button plus a tap target.
+    expect(find.bySemanticsLabel('Reset…'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text('Reset…')),
+      isSemantics(label: 'Reset…', isButton: true, hasTapAction: true),
+    );
 
     await tester.tapAt(tester.getTopLeft(find.byType(SettingsPillButton)) + const Offset(30, 2));
     expect(taps, 1);
+    semantics.dispose();
+  });
+
+  testWidgets('a prominent SettingsPillButton is 52 dp with a 14 px label (mockup 20)', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      SettingsPillButton(label: 'Open Garage', prominent: true, onPressed: () {}),
+    );
+    expect(tester.getSize(find.byKey(SettingsPillButton.chipKey)).height, 52);
+    expect(tester.widget<Text>(find.text('Open Garage')).style?.fontSize, 14);
   });
 }

@@ -126,6 +126,9 @@ class SettingsHeader extends StatelessWidget {
   /// Mockup status-bar height (spec §4.1).
   static const double height = 64;
 
+  /// Mockup `.sbar` title: "Settings" at 20 px, semi-bold.
+  static const double _titleSize = 20;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -158,17 +161,20 @@ class SettingsHeader extends StatelessWidget {
                     'Settings',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: text.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+                    style: text.titleLarge?.copyWith(
+                      fontSize: _titleSize,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 if (group != null) ...[
-                  const SizedBox(width: AppSpacing.md),
+                  const SizedBox(width: AppSpacing.lg),
                   Flexible(
                     child: Text(
                       group.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: text.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+                      style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                     ),
                   ),
                 ],
@@ -181,7 +187,7 @@ class SettingsHeader extends StatelessWidget {
             child: Text(
               '${AppConstants.appName} ${AppConstants.shortVersion}',
               maxLines: 1,
-              style: text.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+              style: text.bodySmall?.copyWith(color: colors.onSurfaceVariant),
             ),
           ),
         ],
@@ -233,9 +239,10 @@ class _GroupTile extends StatelessWidget {
   final bool showChevron;
   final VoidCallback onTap;
 
-  /// Mockup `.q` tile height and icon square.
+  /// Mockup `.q` tile: 64 dp tall, a 38 dp icon square with a 17 px glyph.
   static const double _height = 64;
-  static const double _iconBox = 40;
+  static const double _iconBox = 38;
+  static const double _glyph = 18;
 
   @override
   Widget build(BuildContext context) {
@@ -245,7 +252,10 @@ class _GroupTile extends StatelessWidget {
       button: true,
       child: Material(
         type: selected ? MaterialType.canvas : MaterialType.transparency,
-        color: selected ? colors.primary.withValues(alpha: 0.15) : null,
+        // Mockup `--ion2`: Ion at 12% by day (#0096C71f), 15% at night.
+        color: selected
+            ? colors.primary.withValues(alpha: colors.brightness == Brightness.light ? 0.12 : 0.15)
+            : null,
         borderRadius: AppRadius.lgAll,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -253,7 +263,7 @@ class _GroupTile extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: _height),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md + AppSpacing.xxs),
               child: Row(
                 children: [
                   Container(
@@ -265,7 +275,7 @@ class _GroupTile extends StatelessWidget {
                     ),
                     child: Icon(
                       group.icon,
-                      size: AppSpacing.xl,
+                      size: _glyph,
                       color: selected ? colors.onPrimary : colors.onSurfaceVariant,
                     ),
                   ),
@@ -275,9 +285,8 @@ class _GroupTile extends StatelessWidget {
                       group.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: context.textStyles.titleMedium?.copyWith(
-                        fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                      ),
+                      // Mockup: regular 14 px labels, selected too.
+                      style: context.textStyles.bodySmall?.copyWith(color: colors.onSurface),
                     ),
                   ),
                   if (showChevron)
