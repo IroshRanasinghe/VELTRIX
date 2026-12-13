@@ -4927,3 +4927,373 @@ _Agent ID: a70831a3e8475b2d6_
 > **Fix round:** All findings addressed, no new Critical/Important breakage.
 
 _Agent ID: a1a58267c407cacd4_
+
+## Session 46 — 2026-12-13 — Final whole-branch review
+
+**You (dispatching `general-purpose`):**
+
+> You are the final whole-branch reviewer for VELTRIX phase 1 (Flutter), repo at /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX. Your full instructions are in this file — read it first and follow it exactly, including writing your complete report verbatim to the path it names:
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/log/final-review-prompt.md
+
+**`general-purpose`:**
+
+> # VELTRIX phase 1 — final whole-branch review (ec7b548..a63c52e)
+>
+> ## How the review was split
+>
+> The 1.2 MB range diff was too big for one read, so I did it myself in passes. I spawned no subagents.
+>
+> 1. **Build health.** `flutter analyze` found no issues. `flutter test` passed all 1094 tests. I ran both read-only on a63c52e. The tree was clean apart from the CLAUDE.md edit I was told to ignore.
+> 2. **Platform and release safety.** `android/app/build.gradle.kts`, `AndroidManifest.xml`, `MainActivity.kt`, the three Kotlin plugins, `pubspec.yaml`, `.gitignore`, `release_assets_test.dart`, `PlatformCapabilities`, `register_module.dart`, and where `assets/cars` is referenced (catalogue, `VehicleArtwork` fallback).
+> 3. **App-wide state.** `bootstrap.dart`, `app.dart`, `DayNightCubit`, `ThemeCubit`, the `app_settings.dart` migrations (`readValue`), `DrivingStateCubit`, `MovingDetector`, `MyVehicleCubit`, `SharedLatestStream`, and `GeolocatorLocationRepository`.
+> 4. **The connectivity feature.** The data source, three repositories, the domain, `DeviceStatusCubit`, `GpsStatusCubit`, `StatusPage` and `GpsStatusPage`.
+> 5. **The shell and Home.** `LauncherStatusBar`, `RailEntry` and the rail, `home_dashboard_page.dart`, `HeroPanel`, `HeroTripStats`, `HomeMapCard`, `HomeWeatherCard`, `DestinationBar`, and the routes.
+> 6. **Settings.** `AboutCubit`/`AboutPane` (reset), the shell, and checks that every moving lock is gone.
+> 7. **By eye.** I compared renders 02, 17, 25 and 26 with their mockup shots, and checked render 12.
+> 8. **The ledger.** I triaged every "minor (deferred)", "parked" and "Ruling" line against the code and the spec.
+>
+> ---
+>
+> ### Strengths
+>
+> - **The Android car-image exclusion works.** The `copyFlutterAssetsRelease` filter drops `assets/cars/` from the release build, and Task 11 confirmed it on a real APK (release has 0 entries, debug has 10). The photos are git-ignored, and every car surface falls back to the code-drawn `VehicleArtwork` when they are missing. Load failures also fall back (`_failed`).
+> - **Platform gating is clean.** GNSS, Bluetooth and connectivity-settings each have their own `PlatformCapabilities` flag. The repositories return `Stream.value(null)`, `Stream.empty()` or `false` elsewhere, so iOS, macOS, Windows and Linux show honest unavailable states. "Car illumination" is honestly `false` everywhere.
+> - **The Kotlin plugins are correct and small.**
+>   - Every receiver and callback is unregistered in both `onCancel` and `onDetachedFromEngine`.
+>   - The GNSS plugin checks `ACCESS_FINE_LOCATION` first and turns a denial into a typed error. The data layer maps that to the domain's `GnssPermissionMissing`, so no `PlatformException` leaks out.
+>   - The `BLUETOOTH` permission stops at API 30, as Android requires. No device names are read.
+> - **One native listener per channel.** `SharedLatestStream` now completes its listeners when the source stream ends and reconnects for the next listener. GNSS, Bluetooth and location each use it.
+> - **The plan's five review-focus cases are each covered by a named test, and the logic is right:**
+>   - the day/night theme keeps its last sun-based decision when the GPS fix is lost;
+>   - polar day and polar night;
+>   - stop-start traffic is held by the moving detector (`MovingDetector`);
+>   - stored light mode and `reduceMotion` from the old app migrate correctly;
+>   - the 7-item rail fits 800×480.
+> - **Storage migrations are additive and safe.** The `readValue` functions map:
+>   - stored `mode: light` to Always day;
+>   - `reduceMotion` to Reduced motion;
+>   - the retired `orange` accent to Red.
+>
+>   Every new field has a default and every enum has an `unknownEnumValue`. The keys are unchanged.
+> - **Honest-data work is careful in most places.** The Status cards never show "0 satellites" (they show accuracy instead). The weather card shows "paused" with the last reading. The map card never draws streets it doesn't have. There is no Restart GPS or time-to-first-fix. The OBD card shows "Set up adapter". The DEMO DATA badge is on the Status header, the weather card, the media panel and the speed block.
+> - **The owner's no-lock rule is fully applied.** `MovingLock`, `PopWhenMoving` and `MovingBanner` are deleted. Settings and Garage tests assert that the controls stay usable while moving, with no lock icons.
+> - **Test breadth is good.** The fit matrix runs at 1.3× text for Status, GPS, every Settings pane, the status bar, Home and the Garage. Channel parsing is unit-tested without a device. Time is injectable, so the cubits are tested without real timers.
+> - **The renders match their mockups closely** for 02, 11, 12, 17 and 20 (layout, type scale, chamfer and the turntable under the car).
+>
+> ---
+>
+> ### Issues
+>
+> #### Critical (Must Fix)
+>
+> None.
+>
+> #### Important (Should Fix)
+>
+> **I-1. The GPS status bar pill and the GPS page contradict the Status card whenever no satellite count exists.**
+> - **Where:** `lib/shared/components/launcher_status_bar.dart:331` and lines 369–374; `lib/features/connectivity/presentation/pages/gps_status_page.dart:174-180`; `lib/features/connectivity/presentation/bloc/gps_status_cubit.dart:107-109`.
+> - **What's wrong:**
+>   - The pill sets `hasFix = satellitesUsed > 0`. `satellitesUsed` is always `null` on iOS, macOS, Windows and Linux. On Android it is also `null` when the user gave only approximate location (Android 12+), because the GNSS plugin needs fine location. In all these cases the pill shows "—" with the not-fixed icon, and its semantics say "GPS: no fix", while the Status card correctly says GPS is live (± N m accuracy).
+>   - The GPS page has the same problem. With a fresh fix but no satellites (approximate permission, or GNSS stopped), it shows "Working · 0 satellites used" and "GPS is healthy…" above a chart that says "No satellites heard yet".
+>   - `GpsStatusCubit` silently swallows `GnssPermissionMissing`, so the page never says that precise location is what's missing.
+> - **Why it matters:** this breaks the honest-data rule. A driver sees "no fix" in the bar while Home shows live speed. On a common Android 12+ setup (approximate location), the page contradicts itself and doesn't explain how to fix it.
+> - **Fix:**
+>   - Drive the pill from `state.of(StatusSource.gps)`: Ion and the count when `used > 0`; Ion and a check (or the accuracy) when live with no count; "—" only when the GPS card isn't live.
+>   - Give the page the same rule as `DeviceStatusCubit._gps`: never "0 satellites used"; say "Working" with the accuracy instead.
+>   - Keep a `gnssBlocked` flag in `GpsStatusState`, so the chart can say "Satellite detail needs precise location" with the Location settings action.
+>   - Add tests for macOS (no GNSS) and for Android with the permission missing.
+>
+> **I-2. "Match my car" can produce an accent that is unreadable in the night theme.** This was deferred from Task 3 (finding 8); I recommend fixing it now.
+> - **Where:** `lib/features/settings/domain/services/vehicle_accent.dart:15`; `lib/app/theme/app_theme.dart:162-166`.
+> - **What's wrong:** on dark surfaces the exact accent is used (`!isLight ? accent`). `vehicleAccentArgb` only rejects lightness below 0.15. The catalogue's own paints therefore come through at low contrast against the night surface (#0A0F18), for example:
+>   - #9E1520 / #A3141F at about 2.4:1;
+>   - #24508F at about 2.4:1;
+>   - #1F4FB8 at about 2.6:1.
+>
+>   The accent colours text and icons across the app: the NOW PLAYING eyebrow, the GPS and day/night pill labels, the selected rail glyph and the Settings segment fills.
+> - **Why it matters:** at night, the main time the night theme shows, labels a driver glances at fall below the 3:1 floor for UI elements and well below 4.5:1 for text. The day theme already guards against this (it uses the seed-derived colour), but the night theme doesn't.
+> - **Fix:** on dark palettes, raise the matched accent's lightness until it reaches at least 4.5:1 against `palette.surface` (or at least 3:1 if only icons and fills use it). Add a test over every catalogue paint and both night styles.
+>
+> **I-3. The supplied car photos still go into profile builds and every non-Android release build made on a machine that has them.**
+> - **Where:** `android/app/build.gradle.kts:48`; `pubspec.yaml` (`- assets/cars/`).
+> - **What's wrong:** only `copyFlutterAssetsRelease` filters them out. Android profile builds and `flutter build ios|macos|windows|linux --release` bundle whatever is in `assets/cars/`. The README lists exactly those release commands (lines 373–378) and admits the gap in line 451.
+> - **Why it matters:** CLAUDE.md, spec §6.6 and the plan's Global Constraints say these images "must never ship in a release build". Today, keeping that rule depends on someone remembering to build from a clean checkout.
+> - **Fix (cheap):**
+>   - Extend the Gradle filter to `copyFlutterAssetsProfile`.
+>   - Add a guard for the other platforms. Either:
+>     - a `tool/check_release_assets.sh` (or a Dart test run in CI) that fails a release build when `assets/cars/` holds anything but `.gitkeep`; or
+>     - move the photos into a dev-only asset path that the release pubspec never declares (for example, a `--dart-define` gate plus loading from `path_provider` in dev).
+>   - At minimum, make the README's build commands carry the warning inline, not 70 lines later.
+>
+> **I-4. The wide Home (the primary 1280×720 target) has no tile area, so Favourites, the Battery tile and Customize can't be reached there.** This needs the owner's decision before merge.
+> - **Where:** `lib/features/dashboard/presentation/pages/home_dashboard_page.dart` (`_WideLayout`). README line 304 says "pending owner sign-off".
+> - **What's wrong:**
+>   - Spec §5.1 says every layout keeps "a small tile area" that accepts `weather`, `battery` and `favorites`.
+>   - Spec §10 lists the tile area in phase 1's Home.
+>   - Spec §5.4 says Customization folds into Appearance ("Arrange tiles"), and that wasn't built.
+>   - The Task 10 ruling follows mockup 02/05 literally, which is defensible under "newest mockup wins". But the result is that a user upgrading on a wide unit silently loses the favourites they configured and every way to configure them.
+> - **Fix:** get the owner's explicit sign-off (the ledger already flags it). Otherwise, add an "Arrange tiles" entry in Settings › Appearance, or a long-press on the weather card, so wide units keep a path to Customize.
+>
+> **I-5. The portrait phone Home (mockup 26) and the short landscape Home (mockup 25) don't match their mockups.**
+> - **Where:** `home_dashboard_page.dart` (`_PhoneLayout`, `_CompactLandscapeLayout`); renders `26-home-phone.png` and `25-home-short.png`.
+> - **What's wrong:**
+>   - Plan scope lists 25 and 26 as phase-1 screens.
+>   - The portrait layout predates mockup 26:
+>     - stats row instead of "NE 42° / 12.4 km · 0:42" under the speed;
+>     - a bar-style Where-to instead of mockup 26's large Where-to card;
+>     - extra place buttons;
+>     - car above the speed rather than beside it.
+>   - The short landscape bar follows the plan's IA (a ruling) rather than mockup 25. Mockup 25 has the greeting and date in one line, no pill row, a 4-item icon rail, and a chip strip with only 82% / weather / heading / Favourites / Edit.
+> - **Why it matters:** the owner has said mockups are literal (CLAUDE.md, and the memory note "Mockups are literal"). These are the two screens a phone tester or an 800×480 head-unit tester sees first.
+> - **Fix:** either rebuild 26 to the mockup (stats line under the speed, Where-to card, bottom bar) and decide 25 with the owner, or record the owner's sign-off for both. The ledger defers them to "final review", so they need ruling now, not later.
+>
+> #### Minor (Nice to Have)
+>
+> - **M-1.** `lib/features/dashboard/presentation/widgets/cards/home_map_card.dart:80`. "The map appears once GPS has a fix" is a promise the app doesn't keep: with a fix, the card stays blank apart from "Your area · tap for Maps". Reword to "No location yet · Maps opens your map app", or similar.
+> - **M-2.** `lib/features/dashboard/presentation/widgets/hero/destination_bar.dart:42,49`. The Home and Work chips ("Not set") only open the Navigation placeholder. The Task 10 ruling justifies them as "the entry point to set places", but nothing sets a place. Either route them to the future Places pane with an honest "Places come in a later update" message, or reword the ruling.
+> - **M-3.** `lib/core/driving/driving_state_cubit.dart:58-61`. Nothing reads this cubit any more (every lock is gone), yet bootstrap starts it.
+>   - It keeps a location subscription open and runs a 1 s ticker for the life of the app.
+>   - When location is denied or off, it calls `availability()` (two method-channel calls) every second, forever.
+>   - **Fix:** don't start it until a consumer exists, or back off to the 10 s recheck `DeviceStatusCubit` uses.
+> - **M-4.** `driving_state_cubit.dart:86`. It stamps `_speedAt = _now()` when a fix arrives, not with `fix.timestamp`. A value replayed by `SharedLatestStream` counts as fresh for 10 s. That's harmless today (nothing consumes it), but it is wrong for a future lock. Use the fix's own time, as `DeviceStatusCubit` does.
+> - **M-5.** `lib/features/settings/presentation/bloc/about_cubit.dart:56-71`, deferred from Task 7. If the pane is closed during a reset, `isClosed` returns early.
+>   - The live cubits then keep their old values, although storage is already cleared.
+>   - The next setting change saves the whole old theme or UI object back, which partly undoes the reset.
+>   - The window is milliseconds. **Fix:** apply the defaults in the cubit, or keep going after close.
+> - **M-6.** `lib/app/app.dart:74`. Full screen applies its default (`true`, immersive) before stored prefs load, so a user who turned it off sees a brief immersive flash at every start. Deferred from Task 6.
+> - **M-7.** `lib/shared/components/launcher_status_bar.dart:378-387`. The volume pill is a 56 dp target that does nothing (deferred from Task 9). Either make it open Media or the volume control, or drop its inflated target so it doesn't look tappable.
+> - **M-8.** `launcher_status_bar.dart:339`. `context.push` from the pills has no guard against a double tap, so a quick double tap stacks two Status pages.
+> - **M-9.** Breakpoints are hard-coded instead of coming from `Breakpoints`/`ScreenInfo`: `status_page.dart:63-65` (820/520) and `settings_shell.dart:32` (600, deferred from Task 5).
+> - **M-10.** `lib/features/vehicle/presentation/widgets/garage_sections.dart:860` still says "locked as a unit while the vehicle is moving" (deferred from Task 6b). It is wrong after the owner's decision.
+> - **M-11.** Render 17 shows Full screen alone in the right column of a two-column grid, with an empty left half. With the out-of-phase toggles left out, put it in the first cell.
+> - **M-12.** On Apple and desktop platforms (`LocationSettings` with distanceFilter 0), a parked device may stop getting fixes. The Status GPS card then turns "No fix" after 10 s even though the position is known and unchanged. The primary target (Android, 1 s interval) is not affected.
+> - **M-13.** In demo mode, `DayNightCubit` and the status bar's day/night pill decide from the demo location, and the status bar carries no DEMO DATA badge. This is dev-only (demo data is disabled in production).
+>
+> ---
+>
+> ### Deferred-minor triage
+>
+> | Ledger item | Fix before merge? | Reason |
+> |---|---|---|
+> | T1: medallion magic ratios; PaintHeader 1.3× stacking at 1280×720; `compact` doc; no 3-col fallback test | No | Cosmetic or test gaps. The 1.3× fit matrix passes. |
+> | T2: `reducesMotion` doc comment wrong | Already fixed | `app_settings.dart` now documents reduced or off correctly. |
+> | T2: `setMode(dark)` positive test | No | Test gap only. The behaviour is covered indirectly by the app theme tests. |
+> | T3 f8: dark Match-my-car contrast | **Yes** (see I-2) | Real catalogue paints fall to about 2.4:1 on the night surface. A readability and safety issue at night. |
+> | T3: light-theme page tests never applied stored prefs | Already fixed | Task 5's TestApp applies stored prefs, and the fit matrices render all three modes. |
+> | T3: `MyVehicleCubit.refresh()` has no in-flight guard; re-emits on each Home visit; consumers left idle when `SharedLatestStream` completes | No | Idempotent. Equal states are dropped by `emit`. `onDone` is handled now. |
+> | T4: `availability()` polled every 1 s | No, but recommended (M-3) | The cubit now has no consumer, so the cost buys nothing. Easy to back off. |
+> | T4: silent `on Object` catch; icon size uses `AppSpacing.xl`; `core/driving` imports the dashboard domain | No | Style or layering nits. The import is plan-mandated. |
+> | T4: `PopWhenMoving` fires on the edge only; no portrait-sheet test | Moot | `PopWhenMoving` was deleted in Task 6b. |
+> | T5: `SettingsShell.isWide` 600 check | No (M-9) | Works; consistency nit. |
+> | T5: disabled segment's selected option not dimmed; row widgets untested | No | `settings_rows_test.dart` now covers the rows. The disabled segment is unused in phase 1. |
+> | T5: raw alpha/letterSpacing literals | No | Token hygiene. |
+> | T2b: profile builds and non-Android release builds bundle the car photos | **Yes** (I-3) | A direct breach of the CLAUDE.md rule, guarded only by the README. Cheap to automate. |
+> | T2b: brittle Gradle-text test; git-dependent test; harness teardown, missing-photo warning, null-family labels; Garage 0.0525 constant; Garage car 15 px high | No | Tooling robustness and pixel polish. |
+> | T6b: dead `SettingsGroupList.header`; stale doc in `garage_sections.dart:860`; moving tests don't assert moving was reached; no RED run | No (doc in M-10) | Dead code and doc. The moving tests still prove no lock icon appears. |
+> | T6: segment options about 10 dp taller; Full screen default applied before prefs load; IntrinsicHeight pass | No (M-6) | The taller segment errs toward the touch-target rule. The flash is cosmetic. |
+> | T6: density affects Material widgets only; accent one-row only by render; section labels heavier; one-off full-suite failure | No | My full run passed 1094 of 1094. The rest is cosmetic. |
+> | T7: AboutCubit reset race; missing tests (double tap, disabled forget-car, `carNotForgotten` SnackBar); header version test uses a literal | No (M-5) | The race window is milliseconds. The tests are gaps, not bugs. |
+> | T7b: brandMark/panelShadow defaults; day rail glyph and Ion chip label dark; day ok/warn about 3.8:1 on the s3 pill; segment track 62 vs 56 dp; row subtitle ink; mockup-20 car 14 px higher | No | These are documented contrast-over-literal trade-offs and pixel drift. |
+> | T8: GPS page rebuilds the whole body every 1 s; `device_status_cubit` 471 lines; timing-path tests; hard-coded radius; Podfile.lock churn; code-before-tests | No | Performance is fine at 1 Hz on one page. The rest is structure. |
+> | T9: volume pill dead target | No (M-7) | — |
+> | T9: Garage rail nothing selected, 72 vs 76 dp | No | Pixel. |
+> | T9: `HomeMetrics.gap` is content-area based | Checked: fine | The 1280×720 and 800×480 renders and fit tests pass. |
+> | T9: Home rail item does nothing on Home | No | Expected launcher behaviour. |
+> | T9: wide hero duplicate clock | Already fixed | The showcase hero has no header. |
+> | T9: compact rail gaps of 2 dp | No | Needed for 7 × 56 dp items on 480 dp screens. |
+> | T9: Flexible pill under 56 dp at extreme width | No | Not reproduced. The `ConstrainedBox` min of 56 holds. |
+> | T9: muted BT/network pills have a faint Ion border | Already fixed | Render 02 shows neutral `outlineVariant` borders. |
+> | T10: compact (25) caption and stats differ; portrait (26) predates its mockup | **Yes, ruling needed** (I-5) | Both are listed phase-1 screens under the owner's literal-mockup rule. |
+> | T10: trip stats rebuild on every fix; `stageTop` ignores the DemoBadge; `_ReasonChip` literal sizes; weather switch closures; "No GPS fix" during Locating…; weather and unsupported states untested | No | Minor performance, polish and test gaps. |
+> | T10: "Open Spotify" pill width; portrait tablet render | Already handled | Task 11 fixed the clipping. |
+> | T10: hero `_containScale`/`_groundLift` constants; mockup 05 outer ring only | No | Pixel tuning tied to the photo aspect. |
+> | T11: media pill assumes 56 dp; `_measure` ignores strut; Ahem can't reproduce the real wrap; README Verification is a dated log | No | Harness or test fidelity, and doc style. |
+>
+> ### Rulings check
+>
+> | Ruling | Holds? | Notes |
+> |---|---|---|
+> | T2: strip catalogue images | Reversed, correctly | Spec §6.6 allows dev images. The reversal (2b) matches the spec. |
+> | T6: `disableAnimations = motion != full` | Holds | The spec doesn't say how Reduced differs from Off. Treating both as reduced is the safer choice for driving. |
+> | T3: `MyVehicleCubit` app-wide | Holds | One instance from bootstrap, and no other `getIt<MyVehicleCubit>()`. |
+> | T4: every SpeedSource maps to GPS | Holds | Honest, because the Driving pane explains that Car computer uses GPS for now. Revisit when OBD lands. |
+> | T7: pubspec 1.0.0+100 | Holds | — |
+> | T8: `DeviceStatusCubit` app-wide | Holds | `@lazySingleton`, provided by value. |
+> | T1: 'Super White II'; medallion is the disc only | Holds | — |
+> | T3: `DayNightCubit` depends on `ThemeCubit` | Holds as plan-mandated | It breaks the bloc-discipline guideline (a cubit depending on a cubit), but the dependency is read-only and only one way. Raise it with the owner as planned. |
+> | T8: OBD "Set up adapter" pill omitted | Holds | There is no flow yet, so leaving it out is honest. |
+> | T9: compact bar 48 → 56 dp | Holds | The spec's 56 dp safety rule outranks the plan's height, and mockup 25 has no pill row to keep. |
+> | T9: BT and network pills muted when live | Holds | Mockup 02/05 literal. But see I-1: the GPS pill's Ion state must then be correct, because it is the only live signal. |
+> | T9: compact bar follows the brief, not mockup 25 | Questionable | CLAUDE.md lists `home-v2.html` as the short-screen mockup, and spec §5.1 says "the greeting folds into the status bar" (25's single line). The plan's IA is newer for the bar's contents, but the layout departure is large. Needs the owner's sign-off (I-5). |
+> | T10: wide Home right column is media → weather → map | Holds for the layout, but not for the loss of function | Spec §5.1 Hero says "media panel, plus weather or a small map tile", and mockup 02 agrees. Spec §10 and §5.1 ("every layout keeps a tile area") and §5.4 ("Arrange tiles") then leave Customize with no home on wide units. Needs the owner's sign-off (I-4). |
+> | T10: no fake streets on the map card | Holds | Honest-data rule. But its no-fix copy over-promises (M-1). |
+> | T10: Home/Work chips say "Not set" | Partly | Showing "Not set" is honest. The stated reason, "the chips are the entry point to set places", isn't true in code: they open the Navigation placeholder (M-2). |
+> | T10: Minors 1, 2, 4 and 5 pulled into the fix round | Holds | — |
+> | T1/T2b: visual check deferred to Task 11 | Done | Task 11 and its re-review covered it, plus the 800×480 renders. |
+>
+> ---
+>
+> ### Declined to judge
+>
+> - **Status bar only on Home, not on Status, GPS or Settings.** Spec §4.1 says "every screen except Welcome, Driving mode and Screen saver", but mockups 11, 12, 17, 18, 20 and 23 show their own headers without it. The newer mockups win, so I set it aside.
+> - **No camera pill and no reminder badge in the status bar.** These depend on the camera-app setting and on Documents, both later phases (spec §10).
+> - **No Home layout picker (Hero, Atlas, Cockpit), speed-coloured gauge, live car motion or welcome toggles in Appearance (mockup 17).** Atlas, Cockpit, Welcome and the gauge are later phases. Leaving them out rather than faking them follows the honest-data rule.
+> - **Settings has 4 groups, not the mockup's 7** (no Media & start-up, Places, or Status & permissions). That matches spec §10's phase-1 scope.
+> - **GNSS uses the deprecated `registerGnssStatusCallback(callback, Handler)`.** It works on every supported API level. Moving to the Executor overload is housekeeping, not a plan item.
+> - **The Network card says "Connected" for any link, even without internet access.** The spec's offline row only defines the no-link case, and the domain doc says it reports the link, not reachability. A reachability probe would be new scope.
+> - **App-wide `DeviceStatusCubit` keeps location and GNSS listening while the app is in the background.** For a launcher that is the home app this is the expected trade-off, and neither the plan nor the spec defines background behaviour.
+> - **Committing the 4.7k-line agent log into `docs/`.** That is the owner's global CLAUDE.md convention, so it isn't a code-review matter.
+> - **Release signing still uses the debug keys** (`build.gradle.kts`). This predates the phase and is outside the plan.
+>
+> ### Recommendations
+>
+> 1. Fix I-1 and I-2 before merge. Both are small, well-contained changes in the presentation and theme layers, with clear tests to add.
+> 2. Add the cheap automated car-asset guard (I-3): a profile-build filter plus a release check.
+> 3. Bring I-4 and I-5 to the owner in the final summary as explicit decisions, together with the T3 `DayNightCubit` → `ThemeCubit` dependency and the T9 compact-bar ruling. Don't merge on the silent assumption that the mockup deviations are accepted.
+> 4. Either retire `DrivingStateCubit`'s bootstrap start until driving mode or the screen saver need it, or slow it to a 10 s recheck (M-3 and M-4).
+> 5. Fix the one-line copy and doc items (M-1, M-2, M-10) in the same pass.
+>
+> ### Assessment
+>
+> **Ready to merge?** With fixes
+>
+> **Reasoning:** The branch is well built: analyze is clean, all 1094 tests pass, the platform gating and Kotlin plugins are correct, the migrations are safe, and the renders track the mockups closely. Before merge it needs:
+> - fixes for two honest-data and readability defects: the GPS pill and GPS page contradicting the Status card, and unreadable matched accents at night;
+> - an automated guard on the car-photo release rule;
+> - the owner's explicit sign-off on the wide-Home tile loss and the 25/26 mockup deviations.
+
+_Agent ID: a837f0bf6cfd391cb_
+
+## Session 47 — 2026-12-13 — Final review fix wave
+
+**You (dispatching `flutter-feature-developer-agent`):**
+
+> Read your instructions in this file and follow them exactly (repo: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX, branch dev). Do not dispatch subagents.
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/log/final-fix-prompt.md
+>
+> ---- (contents of final-fix-prompt.md) ----
+> You are fixing the final whole-branch review findings for VELTRIX phase 1 (Flutter), repo /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX, branch dev. Context: the project rules are in CLAUDE.md (mockups are literal; Settings and the Garage never lock; honest data; car photos must never ship in a release build), the spec is docs/superpowers/specs/2026-12-12-veltrix-ui-ux-design.md, and the ledger of rulings is /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/progress.md. Use the project skills (flutter-ui-development, flutter-design-system, flutter-platform-channels, flutter-unit-testing) as needed.
+>
+> Findings with my rulings:
+>
+> Full text of each finding: final-review.md in this folder (sections "Important" and "Minor"). Fix all of these:
+>
+> I-1. GPS pill and GPS page contradict the Status card when there is no satellite count. Drive the pill from the GPS status source: Ion + count when used > 0; Ion + a check or the accuracy when live with no count; "—" only when GPS is not live; semantics to match. GPS page: never "Working · 0 satellites used / GPS is healthy" over "No satellites heard yet"; follow DeviceStatusCubit._gps (say "Working" with the accuracy). Keep a gnssBlocked flag in GpsStatusState (from GnssPermissionMissing) so the chart says "Satellite detail needs precise location" with the Location settings action. Tests: macOS/no-GNSS, and Android with the permission missing.
+> I-2. "Match my car" accent on night palettes: raise lightness until the accent reaches ≥ 4.5:1 against palette.surface (both night styles); day already guarded. Test every catalogue paint × both night styles.
+> I-3. Car photos must not ship in ANY release or profile build. Extend the Android Gradle filter to copyFlutterAssetsProfile. For iOS/macOS add a Release/Profile build phase that strips flutter_assets/assets/cars from the bundle; for Windows/Linux add a CMake install step that removes it in non-Debug configs. Verify with a real `flutter build macos --release` (count assets/cars in the .app = 0) and `flutter build apk --profile` (0); keep debug working (photos present). Put a one-line warning at the README build commands and update the known-gaps row.
+> I-5. Rebuild to the mockups literally (Read the mockup images in mockup-shots/ and, for detail, .superpowers/mockups/home-v2.html):
+>   - 26 (portrait phone, 390×844): stats line under the speed ("NE 42° / 12.4 km · 0:42" style, with honest — when missing), mockup 26's large Where-to card, car placement as in the mockup, bottom bar as already built. Honest data rules still apply.
+>   - 25 (short landscape, 1280×480): top strip = greeting · date on one line at left, clock at right, no pill row (keep the clock's 12/24 toggle, ≥ 56 dp); chip strip contents and order as in mockup 25 (battery %, weather, heading, Favourites, Edit), with honest values. Keep the 7-entry rail (spec IA) but style it as mockup 25 (mark at the top if the mockup shows it, tile sizes ≥ 56 dp). The wide 1280×720 status bar (mockup 02) stays as is.
+>   Update fit-matrix/widget tests accordingly; render 25 and 26 and measure against the mockups.
+> M-1. home_map_card.dart:80: reword the no-fix copy so it doesn't promise a map ("No location yet · Maps opens your map app" or similar).
+> M-3/M-4. DrivingStateCubit: back the availability recheck off to ≥ 10 s while location is denied/off, and stamp speed time with fix.timestamp, not _now().
+> M-5. AboutCubit reset race: if the pane closes during a reset, the live settings cubits must still receive the reset values (don't drop them on isClosed).
+> M-6. app.dart:74: don't apply the Full screen default before stored prefs load (no immersive flash).
+> M-7. Volume pill: no false affordance — either make it open the volume control/Media, or render it as a non-interactive status pill without an inflated tap target or button semantics.
+> M-8. Status-bar pills: guard context.push against a double tap stacking two pages.
+> M-9. Replace hard-coded breakpoints (status_page.dart:63-65 820/520; settings_shell.dart:32 600) with Breakpoints/ScreenInfo.
+> M-10. garage_sections.dart:860: remove the stale "locked while moving" comment.
+> M-11. Render 17: put Full screen in the first cell of the grid (no empty left half).
+>
+> Work with TDD where testable. Run `dart run build_runner build --delete-conflicting-outputs` if you touch freezed/injectable code, then `flutter analyze` and the full `flutter test`. Regenerate renders (`flutter test tool/render_screens/render_screens_test.dart`) and Read 25, 26, 02 and 17 next to mockup-shots/*.jpg. Commit on dev in logical commits ending with the trailer "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"; never stage CLAUDE.md, docs/veltrix-ui-ux/veltrix-ui-ux_agent_log.md or assets/cars/*. Update the README where behaviour changes.
+>
+> Write your full report to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/final-fix-report.md: per finding, what changed, the covering tests, and the commands run with output (including the release asset counts). Then append your verbatim final reply under "## Final reply" in that file and return only: status (DONE / DONE_WITH_CONCERNS / BLOCKED), commits, one-line test summary, concerns. Do not dispatch subagents.
+
+**`flutter-feature-developer-agent`:**
+
+>
+> Status: DONE_WITH_CONCERNS
+>
+> Commits (dev): b88c40c (I-3 car images out of profile/release), 1d6efe5 (I-2 night accent contrast; M-5, M-6, M-11), de559c4 (M-3/M-4 driving-state backoff and fix time; M-10), 95e6792 (I-1 GPS page honesty and gnssBlocked; M-9), 560ca33 (I-5 Home 25/26; I-1 GPS pill; M-1, M-7, M-8; README).
+>
+> Tests: flutter analyze clean; flutter test 1140 passed, 0 failed; renders 21 passed (25, 26, 02 and 17 compared with the mockups).
+>
+> Concerns:
+> - `flutter build macos --release` and `--profile` fail on this host for reasons that predate this work (no signing team; Flutter lipo bug). I verified with xcodebuild arm64 instead: 0 car images in Release and Profile, codesign OK; debug keeps 10. APK profile has 0 car images, debug has 10.
+> - The Windows and Linux CMake strip steps are untested, because there is no cmake on the host.
+> - I-4 is still pending owner sign-off.
+> - Short landscape has no status pills (as in mockup 25); the heading chip opens Status.
+> - The 25 hero (caption, stats, Home/Work), the 7-entry rail and the phone media header differ slightly from the mockups.
+> - The GPS pill relies on `DeviceStatusCubit`'s `unit == 'accuracy'` string.
+>
+> Full report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/final-fix-report.md
+
+_Agent ID: ade5987d89950e7f2_
+
+## Session 48 — 2026-12-13 — Final fix wave re-review
+
+**You (dispatching `general-purpose`):**
+
+> You are doing the single scoped re-review of the final-review fix wave for VELTRIX phase 1 (Flutter), repo /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX. Ignore the uncommitted CLAUDE.md and agent-log edits. Read your instructions in this file and follow them exactly, writing your complete report verbatim to the path it names:
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/log/tfinal-rereview-1-prompt.md
+
+**`general-purpose`:**
+
+> ### Finding Verdicts
+>
+> - **I-1. The GPS pill and GPS page contradict the Status card when there is no satellite count.** ADDRESSED.
+>   - Pill: `launcher_status_bar.dart` `_PillsState.build` now reads `DeviceStatusCubit.state.of(StatusSource.gps)`. It shows Ion with the count when used > 0, Ion with the accuracy (`gps.unit == 'accuracy'`) or `✓` when live with no count, and `—` only when `!gps.isLive`. The semantics follow the same states and use `gps.headline` for the reason.
+>   - Page: `gps_status_page.dart` `_Health` now shows "Working · N satellites used" and "GPS is healthy" only when `supported && !gnssBlocked && used > 0`. Otherwise it shows "Working · ± N m" (or "Working") with a note that fits the case. "Searching · N heard" is also gated on satellites.
+>   - `gnssBlocked`: `GpsStatusState.gnssBlocked` is in props and `copyWith`. The cubit sets it on `GnssPermissionMissing` (and clears the satellites), and clears it on the next satellite list. `_ChartPanel` shows "Satellite detail needs precise location" with a Location settings `SettingsPillButton`.
+>   - Tests in `gps_status_test.dart`: macOS "Working · ± 3 m"; Android with the permission missing (chart message, settings opened); a fresh fix with 0 used; the cubit sets then clears the flag; a 1.3× fit. The macOS and approximate-location pill tests are in `launcher_status_bar_test.dart`.
+> - **I-2. The "Match my car" accent is unreadable on the night palettes.** ADDRESSED. `app_theme.dart` `build` sends `accentArgb` through `readableOn(color, palette.surface)` on every non-light mode. `readableOn` raises HSL lightness in 0.01 steps until it reaches `minNightAccentContrast` (4.5), keeping the hue. `app_theme_test.dart` "Match my car at night" runs every coloured catalogue paint on Midnight and Graphite: contrast ≥ 4.5 and hue within 1°. The check that `#1F4FB8` is in the set guards against an empty loop.
+> - **I-3. Car photos ship in profile and non-Android release builds.** ADDRESSED.
+>   - Android: `build.gradle.kts` now also filters `copyFlutterAssetsProfile`. Check I ran on the existing build output: `app-profile.apk` has 0 entries under `flutter_assets/assets/cars/`; `app-debug.apk` has 10.
+>   - iOS: the strip phase comes right after `9740EEB6 Run Script` (`xcode_backend.sh build`, which writes `$BUILT_PRODUCTS_DIR/App.framework`) and before `Thin Binary` (`embed_and_thin`, which copies it into the app). So it strips the source before it is embedded. This is correct by reading; not built here.
+>   - macOS: the phase sits before `3399D490 ShellScript` (`macos_assemble.sh embed`). The `Bundle Framework` copy phase before it has an empty `files` list, so nothing is embedded before the strip. Check I ran on the existing build output: `build/macos/Build/Products/Release/veltrix.app` has 0 car files, `Profile` has 0 and `Debug` has 10.
+>   - The script picks the mode from `FLUTTER_BUILD_MODE`, then `CONFIGURATION`, and only keeps the photos when the mode contains "debug" (otherwise it strips). It re-signs only if the framework is already signed.
+>   - Windows and Linux: the `install(CODE …)` step comes after the `flutter_assets` install rule, so it runs later in install order. `\${CMAKE_INSTALL_CONFIG_NAME}` is escaped, so it is evaluated at install time and works for both the multi-config VS generator and single-config Ninja. It removes `data/flutter_assets/assets/cars` outside Debug. This is correct by reading; not built here.
+>   - README: a warning above the build commands, and the known-gaps row is rewritten.
+>   - Deviation, accepted: the brief asked for a real `flutter build macos --release`. It fails at signing (the Release entitlements need a team), which predates this work, so the implementer ran an equivalent `xcodebuild` of the same Runner phases. The artefacts above confirm the result.
+> - **I-5. Rebuild Home 25 and 26 to the mockups.** ADDRESSED.
+>   - Render 26 against mockup 26 (layout matches):
+>     - greeting and clock strip;
+>     - chamfered hero with the car across the top (a 3:1 box);
+>     - speed bottom left with no eyebrow (`SpeedBlock.showLabel: false`, and the DEMO badge is still kept);
+>     - `HeroTripLine` "NE 45° / 0.0 km · 0 min", with `—` without a fix;
+>     - a large `WhereToCard` filling the space (`SliverFillRemaining`);
+>     - the media card, then the existing bottom bar.
+>   - Render 25 against mockup 25:
+>     - the top strip shows "Good afternoon · Sun 13 Dec" on the left and the clock on the right, with no pill row;
+>     - the clock target is ≥ 56 dp (`ConstrainedBox` in `home_top_strip.dart` `_Clock`);
+>     - the chip strip runs battery %, weather, heading, Favourites and a dashed Edit, in the mockup's order, with honest fallbacks (no battery chip without a reading, the weather states, heading `—`);
+>     - the 7-entry rail has the mark at the top (`showMark: short`);
+>     - the wide layout keeps `_HomeStatusBar`.
+>   - Tests: new 'short landscape (mockup 25)' and 'phone (mockup 26)' groups, and status-bar tests for no status bar at 1280×480, 800×480 and 844×390. The fix report shows the passing output.
+>   - The hero and media differences that remain (caption, stats row, Work chip, NOW PLAYING header) are outside the scope the brief set, and the README records them.
+> - **M-1. Map card no-fix copy promises a map.** ADDRESSED. `home_map_card.dart` now says "Maps opens your map app", with semantics to match. The README is updated.
+> - **M-3/M-4. DrivingStateCubit recheck back-off and speed timestamp.** ADDRESSED.
+>   - `driving_state_cubit.dart` `_listen` sets `_nextCheckAt = now + recheckInterval` (10 s) after a failure or "not available". After a successful listen it clears it, so a dropped stream is rechecked at once.
+>   - `_speedAt = fix.timestamp`.
+>   - Tests: no recheck at 9 s and one at 11 s; no checks while listening; a replayed 30 s-old fix is no speed source.
+> - **M-5. AboutCubit reset race.** ADDRESSED.
+>   - `about_cubit.dart` `resetAll` no longer returns early when `isClosed`. It uses `_emitIfOpen` and returns a `ResetStatus?`.
+>   - `about_pane.dart` `_confirmReset` captures `ThemeCubit`, `UiPreferencesCubit` and `GeneralSettingsCubit` before the dialog, and applies the defaults when the outcome is `done`, whether or not the pane is still mounted.
+>   - Tests are in `about_pane_test.dart` (navigate away mid-reset, close during a reset).
+> - **M-6. Full screen applied before prefs load.** ADDRESSED.
+>   - `ui_preferences_cubit.dart` adds `loaded`, set in `apply` and `_update`.
+>   - `app.dart` `initState` applies the bars only if already loaded. `listenWhen: !_barsApplied || …` catches the first `apply`. Bloc's `emit` doesn't drop the first emission even when it equals the initial state, so the default user still gets immersive mode.
+>   - Tests: a stored off value gives exactly `[edgeToEdge]`; the default gives exactly `[immersiveSticky]`.
+> - **M-7. Volume pill false affordance.** ADDRESSED. `launcher_status_bar.dart` `_Pill.onTap` is now required. The volume pill opens Media, with the semantics "Volume N percent. Open Media", and a test taps it.
+> - **M-8. Double tap on a status pill stacks two pages.** ADDRESSED. `_PillsState._open` ignores taps for 800 ms while `_guard.isActive`, and the timer is cancelled in `dispose`. A test checks that a double tap opens one page.
+> - **M-9. Hard-coded breakpoints.** ADDRESSED.
+>   - `status_page.dart` `_grid` now gets its column count from `Breakpoints.widthClassOf`: compact 1, medium 2, otherwise 3. The cut-offs are now 600 and 840 instead of 520 and 820.
+>   - `settings_shell.dart:32` already used `ScreenInfo`/`WindowSizeClass.medium` at the base (checked in the file), so it needed no change.
+> - **M-10. Stale "locked while moving" comment.** ADDRESSED. `garage_sections.dart:860` now reads "so every layout places them as one block".
+> - **M-11. Full screen alone in the right cell (render 17).** ADDRESSED. `appearance_pane.dart` now uses `SettingsColumns(children: [_FullScreenRow()])`. Render 17 shows Full screen in the first (left) cell, and a test checks the left edge.
+>
+> ### New Breakage in the Fix Diff
+>
+> - **Minor:** `lib/features/dashboard/presentation/widgets/tile_area.dart` (`_HeadingChip` doc), `hero/trip_stats.dart` (`HeroTripLine` doc) and the README "Short landscape Home" paragraph say heading is `—` "while parked". The code reads `TelemetryCubit.state.headingDegrees`, which keeps the last heading while stopped (`telemetry_cubit.dart:105`, `fix.headingDegrees ?? state.headingDegrees`). Renders 25 and 26 show "NE 45°" at 0 km/h. The behaviour matches the README Compass row ("last heading is kept while stopped"). Only these new comments are wrong.
+> - **Minor:** in `HeroTripLine`, the phone trip line formats the drive time as "0 min" through `DashboardFormat.duration`. Mockup 26 shows "0:42". The brief said "style", so this is cosmetic.
+> - **Minor:** in the GPS pill, `launcher_status_bar.dart`'s `_PillsState` tells accuracy apart from a count by the string `gps.unit == 'accuracy'`, which ties it to `DeviceStatusCubit`'s unit strings. The implementer flagged this; a typed field would be sturdier.
+>
+> ### Out-of-Scope Observations
+>
+> - None.
+>
+> ### Verdict
+>
+> **Fix round:** All findings addressed, no new Critical/Important breakage.
+
+_Agent ID: af664e504fda5eb50_
