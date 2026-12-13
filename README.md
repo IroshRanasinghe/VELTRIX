@@ -112,10 +112,10 @@ The entry route (`/`). Every widget runs on real data where the platform provide
 | Compass | GPS course while moving. A magnetometer is unreliable inside a steel car body. The last heading is kept while stopped. | “Drive to show heading” |
 | Weather | [Open-Meteo](https://open-meteo.com) (free, no key) at the vehicle's position. Coordinates are rounded to about 1 km before they leave the device. Refreshes every 15 min or after 10 km. | Last known report; otherwise “Needs location” or “Tap to retry” |
 | Trip | Trip computer built from GPS fixes: distance, drive time, average and top speed. Rejects inaccurate fixes, jitter while parked, and jumps. Resettable. | Zeros |
-| Battery | **Vehicle** 12 V voltage with health bands, once a vehicle data link exists. Until then the **device** battery (`battery_plus`), clearly labelled “Device battery”. | “No battery data” (most desktops) |
+| Battery | **Vehicle** 12 V voltage with health bands, once a vehicle data link exists. Until then the **device** battery (`battery_plus`), clearly labelled “Device battery”. Short landscape and portrait layouts only. | “No battery data” (most desktops) |
 | Music | The device's active media session (any app), with its artwork and live progress. Controls appear only while there is a session, and only for the actions the app accepts. | “Nothing playing · Open <preferred player>” (or “Open Media”), or “Tap to connect your music” before notification access is granted |
 | Navigation | Opens the navigation module. | — |
-| Favorites | Large shortcuts to modules. Users choose and order them. | — |
+| Favorites | Large shortcuts to modules. Users choose and order them. Short landscape (chip strip) and portrait layouts only; wide Home has no user tiles (see *Wide Home*). | — |
 
 ### Status bar and navigation
 
@@ -143,7 +143,9 @@ Hardware integrations that belong to later modules sit behind interfaces, so tho
 
 ### Customization
 
-Tap **Customize** (or long-press any widget):
+Only on the layouts that show user tiles: short landscape head units (shorter than 520 dp, for example 1280×480 and 800×480: the **Edit** chip at the end of the chip strip) and portrait phones and tablets (the tile grid). Wide Home (mockups 02/05) has no Customize, Favorites or Battery tile; its right column is media, weather and map. A layout saved before the hero keeps only its tile widgets.
+
+Tap **Customize** (or the **Edit** chip, or long-press any widget):
 
 - **Move**: hold a widget briefly and drop it on another.
 - **Resize**: cycles through the sizes that widget supports (small 1×1, wide 2×1, tall 1×2, large 2×2).
@@ -271,7 +273,8 @@ The cards behind them are in *Status* above.
 ### Verification (Task 11, 2026-12-13)
 
 - `flutter analyze`: no issues. `flutter test`: all pass.
-- **Mockup comparison** with the render harness at 1280×720, 1280×480 and 390×844 (mockups 02, 05, 06, 11, 12, 17, 18, 20, 23, 25, 26), plus a macOS run at 1280×720 with real fonts. The harness draws button labels as boxes; on macOS and Android the real labels render (for example "Open Media", "Open YouTube Music", "Save vehicle").
+- **Mockup comparison** with the render harness at 1280×720, 1280×480 and 390×844 (mockups 02, 05, 06, 11, 12, 17, 18, 20, 23, 25, 26), plus a macOS run at 1280×720 with real fonts.
+- **800×480** (no mockup at this size; compared with the closest one): Home with and without data, Garage, Settings › Appearance, Driving, My vehicle and About, Status and GPS status, rendered as `renders/800x480-*.png` by the harness. Fixed: the Home stats row ran its values together ("0.0 km0 min"); the values now keep an 8 dp gap. What remains is in the gaps table below. The harness draws button labels as boxes; on macOS and Android the real labels render (for example "Open Media", "Open YouTube Music", "Save vehicle").
 - **Fixed during verification:** the Home media panel's action pill was clipped at 1280×720 whenever its hint wrapped to two lines (seen on macOS). The panel now measures its text (see *Wide Home*).
 - **Android emulator** (`emulator-5554`, Android 16, landscape ≈1029×480 dp):
   - Full screen hides the status and navigation bars.
@@ -298,6 +301,13 @@ Visible differences that stay:
 | Settings 17 | Full screen sits alone in the right-hand cell; the header adds the group name | The other cells are later-phase rows |
 | Status 11 | Bluetooth shows the adapter state, Power the device battery or car voltage, OBD-II has no Set up button | Honest data: no API for a phone's name or ignition; no OBD flow yet |
 | GPS 12 | No Restart GPS, time to first fix or restart count | Not available to apps |
+| Home 02/05 | No Customize, Favorites or Battery tile on wide Home: the right column is media → weather → map. Customize is on short landscape and portrait layouts | Task 10 ruling, mockups 02/05 literal; **pending owner sign-off** |
+| Home at 800×480 | The car name and the "Drive time" label ellipsise; the chip strip scrolls sideways (the last chips sit behind the Edit chip until scrolled) | Narrow hero beside the media panel; every target stays 56 dp |
+| Garage at 800×480 | Long paint names ellipsise under the medallions; the picker scrolls to the rest of the paints and the buttons stay pinned | Four 56 dp+ medallions per row fit only with short labels |
+| Settings › Appearance at 800×480 | The day/night segment wraps "Always night" to a second row; the accent chips take two rows | The pane is ~500 dp wide; segments keep 56 dp targets instead of shrinking |
+| Settings › Driving and Status at 800×480 | The pane and the card grid scroll | Cards keep a readable height on 480-tall screens |
+| GPS 12 at 800×480 | The satellite chart scrolls sideways (about 15 of 27 bars visible) with no scroll hint | Bars keep a 16 dp minimum width |
+| Moving (spec §8) | `DrivingStateCubit` runs app-wide but no screen reads it yet | Settings and the Garage never lock (owner); it is kept for Driving mode and later typing screens |
 | GPS 12 (emulator) | "Working · 0 satellites used" and the "healthy" note when the receiver reports a fix but flags no satellites as used | The emulator never flags satellites as used; real receivers do. Revisit if a head unit behaves the same |
 
 ## Responsive system
@@ -381,7 +391,7 @@ flutter test tool/render_screens/render_screens_test.dart
 | Area | File |
 |---|---|
 | App initialization, theme application (day/night, Match my car), responsive no-overflow at 7 screen sizes | `test/app/app_test.dart` |
-| Dashboard: every widget at every size on 16 screens (phones, tablets, iPads, head units, POS, laptop, desktop), light theme, 1.3× text, data flows, permission flow, customization; Hero layout (mockups 02/05) and its honest states; the media panel's action pill is never clipped | `test/features/dashboard/home_dashboard_page_test.dart` |
+| Dashboard: every widget at every size on 16 screens (phones, tablets, iPads, head units, POS, laptop, desktop), light theme, 1.3× text, data flows, permission flow, customization; Hero layout (mockups 02/05) and its honest states; the media panel's action pill is never clipped; the short-unit stats keep a gap between values | `test/features/dashboard/home_dashboard_page_test.dart` |
 | Dashboard layout engine, catalog, grid metrics | `test/features/dashboard/dashboard_layout_test.dart` |
 | Dashboard state and persistence | `test/features/dashboard/dashboard_cubit_test.dart` |
 | GPS telemetry, trip computer, geolocator mapping, one shared position stream with replay | `test/features/dashboard/telemetry_test.dart` |
@@ -417,7 +427,7 @@ flutter test tool/render_screens/render_screens_test.dart
 | Storage services | `test/core/storage/storage_test.dart`, `test/features/settings/settings_test.dart` |
 | Network layer | `test/core/network/network_test.dart` |
 | Release builds leave out the supplied car images (Android exclusion present, none tracked by git) | `test/app/release_assets_test.dart` |
-| Mockup screenshots (run on its own): real fonts, icons and car photos; Toyota Aqua in Gray Metallic with a live fix and music playing; Home at 1280×720, 1280×480 and 390×844, Garage, Settings › Appearance and › Driving, Status and GPS status (15 of 27 satellites, network offline), written as `<mockup-number>-<screen>.png` to `.superpowers/sdd/2026-12-12-veltrix-phase-1/renders/` | `tool/render_screens/render_screens_test.dart` |
+| Mockup screenshots (run on its own): real fonts, icons and car photos; Toyota Aqua in Gray Metallic with a live fix and music playing; Home at 1280×720, 1280×480 and 390×844, Garage, Settings › Appearance and › Driving, Status and GPS status (15 of 27 satellites, network offline), plus every phase-1 screen at 800×480 (`800x480-*`), written as `<mockup-number>-<screen>.png` to `.superpowers/sdd/2026-12-12-veltrix-phase-1/renders/` | `tool/render_screens/render_screens_test.dart` |
 
 External dependencies are mocked with `mocktail`. SharedPreferences uses the official in-memory platform fake, and HTTP uses an in-process Dio adapter.
 

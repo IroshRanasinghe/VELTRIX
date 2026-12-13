@@ -345,7 +345,9 @@ class _Stats extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.only(top: AppSpacing.sm),
+        // The gap keeps the scaled-down values apart on short units.
         child: Row(
+          spacing: AppSpacing.sm,
           children: [
             Expanded(
               child: _Stat(

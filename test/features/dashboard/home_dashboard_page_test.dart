@@ -691,6 +691,30 @@ void main() {
     });
   });
 
+  // 800×480 by-eye check (Task 11): the short-unit stats row ran its
+  // values together ("0.0 km0 min").
+  for (final size in const [Size(800, 480), Size(1280, 480)]) {
+    testWidgets('short-unit stats keep a gap between values at $size', (tester) async {
+      setScreen(tester, size);
+      final app = liveDataApp();
+      await app.pump(tester);
+      await longTrip(tester, app);
+      final block = find.byType(SpeedBlock);
+      final values = [
+        find.descendant(of: block, matching: find.textContaining('°')),
+        find.descendant(of: block, matching: find.text('144 km')),
+        find.descendant(of: block, matching: find.text('1:20')),
+      ];
+      for (final value in values) {
+        expect(value, findsOneWidget);
+      }
+      for (var i = 0; i < values.length - 1; i++) {
+        final gap = tester.getRect(values[i + 1]).left - tester.getRect(values[i]).right;
+        expect(gap, greaterThanOrEqualTo(AppSpacing.sm), reason: 'gap after value $i');
+      }
+    });
+  }
+
   group('navigation', () {
     testWidgets('rail opens modules and settings', (tester) async {
       setScreen(tester, const Size(1280, 720));
