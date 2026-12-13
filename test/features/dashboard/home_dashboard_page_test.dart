@@ -533,6 +533,33 @@ void main() {
       expect(router.state.uri.path, FeatureDestination.media.path);
     });
 
+    // The empty state's body wraps to two lines with real fonts (macOS check,
+    // Task 11); the action pill must never be clipped by the panel.
+    for (final (access, action) in const [
+      (MediaAccess.unsupported, 'Open Media'),
+      (MediaAccess.needsPermission, 'Allow access'),
+      (MediaAccess.granted, 'Open Spotify'),
+    ]) {
+      for (final size in const [Size(1280, 720), Size(1024, 600)]) {
+        testWidgets('${access.name} action is never clipped at $size', (tester) async {
+          setScreen(tester, size);
+          await TestApp(
+            media: FakeMediaSessionRepository(MediaSessionsSnapshot(access: access)),
+          ).pump(tester);
+          final button = find.widgetWithText(FilledButton, action);
+          expect(button, findsOneWidget);
+          final viewport = find
+              .ancestor(of: button, matching: find.byType(SingleChildScrollView))
+              .first;
+          expect(
+            tester.getRect(button).bottom,
+            lessThanOrEqualTo(tester.getRect(viewport).bottom + 0.5),
+            reason: 'the pill is cut off by the panel',
+          );
+        });
+      }
+    }
+
     testWidgets('radio is labelled live radio', (tester) async {
       setScreen(tester, const Size(1280, 720));
       const radio = MediaSession(
