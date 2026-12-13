@@ -111,7 +111,7 @@ The entry route (`/`). Every widget runs on real data where the platform provide
 | Weather | [Open-Meteo](https://open-meteo.com) (free, no key) at the vehicle's position. Coordinates are rounded to about 1 km before they leave the device. Refreshes every 15 min or after 10 km. | Last known report; otherwise “Needs location” or “Tap to retry” |
 | Trip | Trip computer built from GPS fixes: distance, drive time, average and top speed. Rejects inaccurate fixes, jitter while parked, and jumps. Resettable. | Zeros |
 | Battery | **Vehicle** 12 V voltage with health bands, once a vehicle data link exists. Until then the **device** battery (`battery_plus`), clearly labelled “Device battery”. | “No battery data” (most desktops) |
-| Music | The device's active media session (any app), with its artwork and live progress. Controls appear only while there is a session, and only for the actions the app accepts. | “Nothing playing · Tap to open Media”, or “Tap to connect your music” before notification access is granted |
+| Music | The device's active media session (any app), with its artwork and live progress. Controls appear only while there is a session, and only for the actions the app accepts. | “Nothing playing · Open <preferred player>” (or “Open Media”), or “Tap to connect your music” before notification access is granted |
 | Navigation | Opens the navigation module. | — |
 | Favorites | Large shortcuts to modules. Users choose and order them. | — |
 
@@ -123,6 +123,16 @@ On landscape screens Home sits under the **status bar** (`LauncherStatusBar`, 64
 - **Rail:** Home, Maps, Music, Phone, Radio, Apps, with Settings at the bottom, always in that order. Labels show on screens at least 1000 × 600; shorter screens show icons with tooltips. Phone and Radio open placeholders until their modules ship.
 - **Phones:** a bottom bar with Home, Maps, Music, Apps and Settings.
 - The rail can no longer be customised. `DashboardPreferences.dock` from older versions stays in storage, unused.
+
+### Wide Home (mockups 02 and 05)
+
+On wide landscape screens the hero holds only the drive: **"SPEED · GPS"** and the number top left, **Trip, Driving and Heading** top right (tap to reset the trip), the saved car large on its turntable (tap opens the Garage), then **"Where to?"** with a mic (opens the voice assistant) and Home and Work chips ("Not set" until Places ships). The greeting, clock and weather are not in the hero: the clock and date are in the status bar. The right column is the **media** panel, a one-line **weather** card and a **map** card; the user tiles live on the other layouts (short head units as a chip strip, portrait as a grid).
+
+Honest states:
+- No GPS fix: a muted `—`, the amber chip "No GPS fix · Check status ›" (opens Status), Trip and Heading `—`, Driving hidden. Denied or switched-off location keeps its own chip, which fixes it.
+- Nothing playing: "Nothing playing · No controls until a player is active" in a dashed panel, with "Open <preferred player>" (or "Open Media" when no player app is known). No transport controls.
+- Weather offline: "Weather paused · No internet · last update 08:10, 24°" from the last reading; tap retries.
+- Map: VELTRIX has no map renderer yet, so the card never draws streets. With a fix it says "Your area · tap for Maps"; without one, "No location yet · The map appears once GPS has a fix".
 
 Hardware integrations that belong to later modules sit behind interfaces, so those modules can plug in without touching the dashboard:
 

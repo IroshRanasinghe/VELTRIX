@@ -5,27 +5,42 @@ import 'package:mocktail/mocktail.dart';
 import 'package:veltrix/app/router/app_routes.dart';
 import 'package:veltrix/app/theme/app_tokens.dart';
 import 'package:veltrix/core/di/injection.dart';
+import 'package:veltrix/core/errors/failures.dart';
 import 'package:veltrix/core/responsive/screen_info.dart';
 import 'package:veltrix/core/utils/result.dart';
 import 'package:veltrix/features/dashboard/domain/entities/dashboard_catalog.dart';
 import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
 import 'package:veltrix/features/dashboard/domain/entities/power_status.dart';
 import 'package:veltrix/features/dashboard/presentation/bloc/dashboard_cubit.dart';
+import 'package:veltrix/features/dashboard/presentation/bloc/weather_cubit.dart';
 import 'package:veltrix/features/dashboard/presentation/layout/home_layout.dart';
 import 'package:veltrix/features/dashboard/presentation/pages/home_dashboard_page.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/cards/home_map_card.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/cards/home_weather_card.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/cards/weather_card.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/dashboard_tile.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/hero/destination_bar.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/hero/hero_header.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/hero/hero_panel.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/hero/speed_block.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/hero/trip_stats.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/hero/vehicle_stage.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/launcher_navigation.dart';
+import 'package:veltrix/features/dashboard/presentation/widgets/media_panel.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/tile_area.dart';
+import 'package:veltrix/features/media/domain/entities/media_app.dart';
 import 'package:veltrix/features/media/domain/entities/media_session.dart';
+import 'package:veltrix/features/media/domain/media_catalog.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
+import 'package:veltrix/features/vehicle/domain/entities/vehicle_profile.dart';
+import 'package:veltrix/shared/components/launcher_status_bar.dart';
 import 'package:veltrix/shared/models/dashboard_layout.dart';
 import 'package:veltrix/shared/models/theme_options.dart';
 
 import '../../helpers/dashboard_fakes.dart';
 import '../../helpers/media_fakes.dart';
 import '../../helpers/pump_app.dart';
+import '../../helpers/vehicle_fakes.dart';
 
 const screens = {
   'phone portrait 390x844': Size(390, 844),
@@ -45,6 +60,15 @@ const screens = {
   'desktop 1920x1080': Size(1920, 1080),
   'monitor 2560x1440': Size(2560, 1440),
 };
+
+/// Toyota Aqua in Gray Metallic: the car of mockup 02.
+const aqua = VehicleProfile(
+  makeId: 'toyota',
+  modelId: 'aqua',
+  year: 2013,
+  variantId: 'hybrid',
+  paintId: 'gray-metallic',
+);
 
 void setScreen(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
@@ -164,8 +188,8 @@ void main() {
       await app.pump(tester);
       await drive(tester, app);
       expect(find.text('56'), findsOneWidget); // 25 m/s in mph
-      expect(find.text('mph'), findsOneWidget);
-      expect(find.text('85°'), findsWidgets); // 29.4 °C in °F
+      expect(find.text('MPH'), findsOneWidget);
+      expect(find.textContaining('85°'), findsWidgets); // 29.4 °C in °F
       expect(tester.takeException(), isNull);
     });
 
@@ -192,20 +216,20 @@ void main() {
 
       // Before a fix: no number, and the reason.
       expect(find.text('—'), findsWidgets);
-      expect(find.text('Searching for GPS…'), findsOneWidget);
+      expect(find.text('No GPS fix · Check status ›'), findsOneWidget);
       expect(find.text('90'), findsNothing);
 
       await drive(tester, app);
       expect(find.text('90'), findsOneWidget); // 25 m/s = 90 km/h
-      expect(find.text('km/h'), findsOneWidget);
-      expect(find.text('E'), findsOneWidget);
-      expect(find.text('090°'), findsOneWidget);
+      expect(find.text('KM/H'), findsOneWidget);
+      expect(find.text('E'), findsOneWidget); // heading: cardinal only (mockup 02)
       expect(find.text('0.0 km'), findsOneWidget); // first fix adds no distance
-      expect(find.text('29°'), findsWidgets);
-      expect(find.text('Partly cloudy'), findsWidgets);
-      expect(find.text('82%'), findsOneWidget);
+      expect(find.text('0 min'), findsOneWidget);
+      expect(find.text('31°'), findsOneWidget); // today's high
+      expect(find.text('/ 24°'), findsOneWidget); // and low
+      expect(find.text('Now 29° · Partly cloudy'), findsOneWidget);
       expect(find.text('Midnight Drive (Extended Mix)'), findsOneWidget);
-      expect(find.text('Searching for GPS…'), findsNothing);
+      expect(find.text('No GPS fix · Check status ›'), findsNothing);
       expect(app.weatherRepository.requests, hasLength(1));
     });
 
@@ -252,6 +276,157 @@ void main() {
     });
   });
 
+  group('hero (mockups 02 and 05)', () {
+    testWidgets('wide home shows status bar above hero', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      await liveDataApp().pump(tester);
+      final bar = tester.getRect(find.byType(LauncherStatusBar));
+      final hero = tester.getRect(find.byType(HeroPanel));
+      expect(bar.bottom, lessThanOrEqualTo(hero.top));
+      // The greeting, date and weather left the hero for the status bar
+      // and the right column.
+      expect(
+        find.descendant(of: find.byType(HeroPanel), matching: find.byType(HeroHeader)),
+        findsNothing,
+      );
+      expect(find.textContaining(RegExp('^Good (morning|afternoon|evening)')), findsNothing);
+    });
+
+    testWidgets('hero top row shows speed, trip, driving and heading', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final app = liveDataApp();
+      await app.pump(tester);
+      await drive(tester, app);
+      final hero = find.byType(HeroPanel);
+      Finder inHero(String text) => find.descendant(of: hero, matching: find.text(text));
+      for (final text in ['SPEED · GPS', '90', 'KM/H', 'TRIP', 'DRIVING', 'HEADING', 'E']) {
+        expect(inHero(text), findsOneWidget, reason: text);
+      }
+      // Speed on the left, the trip computer on the right, both above the car.
+      final car = tester.getRect(find.byType(VehicleStage));
+      expect(tester.getCenter(inHero('90')).dx, lessThan(tester.getCenter(hero).dx));
+      for (final label in ['TRIP', 'DRIVING', 'HEADING']) {
+        expect(tester.getCenter(inHero(label)).dx, greaterThan(tester.getCenter(hero).dx));
+        expect(tester.getRect(inHero(label)).bottom, lessThanOrEqualTo(car.top + 1));
+      }
+      expect(tester.getRect(inHero('90')).top, lessThan(car.top));
+      // "Where to?" sits under the car.
+      expect(tester.getRect(find.byType(DestinationBar)).top, greaterThanOrEqualTo(car.bottom));
+      // The car is the star: most of the hero's width (mockup 02: ~575 of 765 px).
+      expect(car.width, greaterThan(tester.getRect(hero).width * 0.7));
+    });
+
+    testWidgets('no fix shows dash and check-status chip that opens status', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final router = await TestApp().pump(tester);
+      final stats = find.byType(HeroTripStats);
+      expect(
+        find.descendant(of: find.byType(SpeedBlock), matching: find.text('—')),
+        findsOneWidget,
+      );
+      expect(find.descendant(of: stats, matching: find.text('—')), findsNWidgets(2));
+      expect(find.descendant(of: stats, matching: find.text('TRIP')), findsOneWidget);
+      expect(find.descendant(of: stats, matching: find.text('HEADING')), findsOneWidget);
+      expect(find.descendant(of: stats, matching: find.text('DRIVING')), findsNothing);
+      // The chip's tap target is touch-sized.
+      final chip = find.ancestor(
+        of: find.text('No GPS fix · Check status ›'),
+        matching: find.byKey(SpeedBlock.statusChipKey),
+      );
+      expect(tester.getSize(chip).height, greaterThanOrEqualTo(AppSpacing.minTouchTarget));
+      await tester.tap(find.text('No GPS fix · Check status ›'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, FeatureDestination.connectivity.path);
+    });
+
+    testWidgets('right column is media, weather, then the map card', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final app = liveDataApp();
+      await app.pump(tester);
+      expect(find.byType(TileArea), findsNothing);
+      final media = tester.getRect(find.byType(HomeMediaPanel));
+      final weather = tester.getRect(find.byType(HomeWeatherCard));
+      final map = tester.getRect(find.byType(HomeMapCard));
+      expect(media.bottom, lessThan(weather.top));
+      expect(weather.bottom, lessThan(map.top));
+      expect(media.left, weather.left);
+      expect(map.left, weather.left);
+      // No fix yet: no map, and the reason.
+      expect(find.text('No location yet'), findsOneWidget);
+      expect(find.text('The map appears once GPS has a fix'), findsOneWidget);
+    });
+
+    testWidgets('with a fix the map card opens Maps and draws no streets', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final app = liveDataApp();
+      final router = await app.pump(tester);
+      await drive(tester, app);
+      expect(find.text('No location yet'), findsNothing);
+      await tester.tap(find.text('Your area · tap for Maps'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, FeatureDestination.navigation.path);
+    });
+
+    testWidgets('weather offline says paused with the last update', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final app = liveDataApp();
+      await app.pump(tester);
+      await drive(tester, app);
+      app.weatherRepository.result = const Failed(
+        NetworkFailure(NetworkFailureReason.noConnection),
+      );
+      await tester.element(find.byType(HomeDashboardView)).read<WeatherCubit>().refresh();
+      await tester.pumpAndSettle();
+      expect(find.text('Weather paused'), findsOneWidget);
+      expect(find.text('No internet · last update 10:00, 29°'), findsOneWidget);
+      expect(find.text('31°'), findsNothing);
+    });
+
+    testWidgets('weather offline with nothing fetched yet offers a retry', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final app = TestApp(
+        weather: FakeWeatherRepository(
+          result: const Failed(NetworkFailure(NetworkFailureReason.noConnection)),
+        ),
+      );
+      await app.pump(tester);
+      await drive(tester, app);
+      expect(find.text('Weather paused'), findsOneWidget);
+      expect(find.text('No internet · tap to retry'), findsOneWidget);
+      await tester.tap(find.text('Weather paused'));
+      await tester.pumpAndSettle();
+      expect(app.weatherRepository.requests, hasLength(2));
+    });
+
+    for (final (name, stored) in [
+      ('night', const AppSettings()),
+      ('daylight', const AppSettings(theme: ThemePreferences(dayNight: DayNightMode.alwaysDay))),
+    ]) {
+      for (final size in const [
+        Size(1280, 720),
+        Size(1024, 600),
+        Size(1280, 480),
+        Size(853, 480),
+        Size(390, 844),
+      ]) {
+        testWidgets('nothing available fits $size at 1.3x text, $name', (tester) async {
+          setScreen(tester, size);
+          tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final app = TestApp(
+            stored: stored,
+            weather: FakeWeatherRepository(
+              result: const Failed(NetworkFailure(NetworkFailureReason.noConnection)),
+            ),
+          );
+          await app.pump(tester);
+          expect(find.text('Nothing playing'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  });
+
   group('media panel', () {
     testWidgets('controls reach the media session', (tester) async {
       setScreen(tester, const Size(1280, 720));
@@ -263,15 +438,51 @@ void main() {
       expect(media.commands.first.$1, sampleSession.id);
     });
 
-    testWidgets('nothing playing: no controls, offers to open Media', (tester) async {
+    testWidgets('nothing playing hides transport controls', (tester) async {
       setScreen(tester, const Size(1280, 720));
-      final router = await TestApp().pump(tester);
+      final app = TestApp();
+      await app.pump(tester);
+      expect(find.text('MEDIA'), findsOneWidget);
       expect(find.text('Nothing playing'), findsOneWidget);
-      expect(find.byTooltip('Play'), findsNothing);
-      expect(find.byTooltip('Pause'), findsNothing);
+      expect(find.text('No controls until a player is active.'), findsOneWidget);
+      for (final control in ['Play', 'Pause', 'Next', 'Previous', 'Volume']) {
+        expect(find.byTooltip(control), findsNothing, reason: control);
+      }
+      // Offers the preferred (here: first installed) player.
+      await tester.tap(find.text('Open Spotify'));
+      await tester.pumpAndSettle();
+      expect(app.appsRepository.launched, [MediaCatalog.spotify]);
+    });
+
+    testWidgets('nothing playing without a player app offers Media', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final router = await TestApp(
+        apps: FakeMediaAppsRepository(inventory: MediaAppInventory.empty),
+      ).pump(tester);
       await tester.tap(find.text('Open Media'));
       await tester.pumpAndSettle();
       expect(router.state.uri.path, FeatureDestination.media.path);
+    });
+
+    testWidgets('radio is labelled live radio', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      const radio = MediaSession(
+        id: 'fm#1',
+        packageName: 'com.caf.fmradio',
+        appName: 'FM Radio',
+        status: MediaPlaybackStatus.playing,
+        title: 'City Wave FM',
+        artist: '98.2 FM',
+        controls: {MediaControl.pause, MediaControl.next, MediaControl.previous},
+      );
+      await TestApp(
+        media: FakeMediaSessionRepository(
+          const MediaSessionsSnapshot(access: MediaAccess.granted, sessions: [radio]),
+        ),
+      ).pump(tester);
+      expect(find.text('LIVE RADIO'), findsOneWidget);
+      expect(find.text('City Wave FM'), findsOneWidget);
+      expect(find.byTooltip('Pause'), findsOneWidget);
     });
 
     testWidgets('without notification access it asks for it', (tester) async {
@@ -294,11 +505,32 @@ void main() {
       await app.pump(tester);
       expect(dashboardCubit(tester).state.use24HourClock, isTrue);
 
-      // The hero's clock (the status bar's has its own test).
-      await tester.tap(find.bySemanticsLabel(RegExp('^Clock')).last);
+      // One clock on wide Home: the status bar's (mockup 02).
+      expect(find.bySemanticsLabel(RegExp('^Clock')), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel(RegExp('^Clock')));
       await tester.pumpAndSettle();
       expect(dashboardCubit(tester).state.use24HourClock, isFalse);
       verify(() => app.repository.saveDashboard(any())).called(1);
+    });
+
+    testWidgets('tapping the car opens the garage', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final router = await TestApp(
+        vehicleProfiles: FakeVehicleProfileRepository(aqua),
+      ).pump(tester);
+      // A saved car carries no caption on the wide hero (mockup 02).
+      expect(find.textContaining('MY VEHICLE'), findsNothing);
+      await tester.tap(find.byType(VehicleStage));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, FeatureDestination.vehicle.path);
+    });
+
+    testWidgets('the mic opens the voice assistant', (tester) async {
+      setScreen(tester, const Size(1280, 720));
+      final router = await TestApp().pump(tester);
+      await tester.tap(find.byTooltip('Voice search'));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, FeatureDestination.voiceAssistant.path);
     });
 
     testWidgets('"Where to?" opens the navigation module', (tester) async {
@@ -440,8 +672,11 @@ void main() {
   });
 
   group('customization', () {
+    // Wide Home has no tile area (mockup 02); tablets in portrait keep it.
+    const tablet = Size(820, 1180);
+
     Future<TestApp> editing(WidgetTester tester) async {
-      setScreen(tester, const Size(1280, 720));
+      setScreen(tester, tablet);
       final app = TestApp();
       await app.pump(tester);
       await tester.tap(find.byTooltip('Customize dashboard'));
@@ -450,7 +685,7 @@ void main() {
     }
 
     testWidgets('layouts saved before the hero keep only tile widgets', (tester) async {
-      setScreen(tester, const Size(1280, 720));
+      setScreen(tester, tablet);
       await TestApp(
         stored: const AppSettings(
           dashboard: DashboardPreferences(
@@ -472,7 +707,7 @@ void main() {
     });
 
     testWidgets('long-pressing a tile enters edit mode', (tester) async {
-      setScreen(tester, const Size(1280, 720));
+      setScreen(tester, tablet);
       await TestApp().pump(tester);
       await tester.longPress(find.byType(WeatherCard));
       await tester.pumpAndSettle();
@@ -567,7 +802,7 @@ void main() {
     });
 
     testWidgets('an empty tile area offers to add a widget', (tester) async {
-      setScreen(tester, const Size(1280, 720));
+      setScreen(tester, tablet);
       await TestApp(
         stored: const AppSettings(dashboard: DashboardPreferences(layout: [])),
       ).pump(tester);

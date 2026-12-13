@@ -290,8 +290,10 @@ void main() {
     await tester.tap(find.byTooltip('Home'));
     await tester.pumpAndSettle();
     expect(router.state.uri.path, AppRoutes.home);
-    expect(find.text('Toyota Aqua · 2013'), findsOneWidget);
-    expect(find.text('MY VEHICLE · SUPER RED V'), findsOneWidget);
+    // The wide hero shows the car bare (mockup 02); its label names it, and
+    // the status bar shows its name.
+    expect(find.bySemanticsLabel(RegExp(r'^Toyota Aqua, 2013\.')), findsOneWidget);
+    expect(find.text('Toyota Aqua'), findsOneWidget);
   });
 
   testWidgets('a custom colour is picked from the Custom colour medallion', (tester) async {

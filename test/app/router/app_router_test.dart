@@ -94,12 +94,13 @@ void main() {
   });
 
   testWidgets('tapping a favorite shortcut pushes its route and back returns home', (tester) async {
-    tester.view.physicalSize = const Size(1280, 800);
+    // A portrait tablet: wide Home has no tile area (mockup 02).
+    tester.view.physicalSize = const Size(820, 1180);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
     final router = await TestApp().pump(tester, initialLocation: AppRoutes.home);
-    // The favorites tile (the rail shows the same module too).
+    // The favorites tile (the bottom bar shows the same module too).
     await tester.tap(
       find.descendant(
         of: find.byType(FavoritesCard),

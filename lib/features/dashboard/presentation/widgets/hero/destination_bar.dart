@@ -3,16 +3,19 @@ import 'package:flutter/material.dart';
 import '../../../../../app/theme/app_tokens.dart';
 import '../../../../../core/extensions/context_extensions.dart';
 
-/// "Where to?" search and saved destinations (Home, Work).
+/// "Where to?" search and saved destinations (Home, Work), styled as
+/// mockup 02's `.search` field and `.chip` place buttons.
 ///
 /// The dashboard never takes typing: the search opens the Navigation
-/// module, which hands the route to a maps app. Saved places are not
+/// module, which hands the route to a maps app, and the mic (when
+/// [onVoice] is set) opens the voice assistant. Saved places are not
 /// stored yet, so they say "Not set" and show no ETA; ETAs need a routing
 /// source and will appear only when one is connected.
 class DestinationBar extends StatelessWidget {
-  const DestinationBar({required this.onOpenNavigation, this.height = 56, super.key});
+  const DestinationBar({required this.onOpenNavigation, this.onVoice, this.height = 56, super.key});
 
   final VoidCallback onOpenNavigation;
+  final VoidCallback? onVoice;
   final double height;
 
   @override
@@ -27,16 +30,18 @@ class DestinationBar extends StatelessWidget {
           // Buttons fill the bar's height: full-size touch targets.
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: _SearchButton(onTap: onOpenNavigation)),
+            Expanded(
+              child: _SearchButton(onTap: onOpenNavigation, onVoice: onVoice),
+            ),
             if (showPlaces) ...[
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: AppSpacing.sm + AppSpacing.xxs),
               _PlaceButton(
                 icon: Icons.home_rounded,
                 label: 'Home',
                 labelled: labelled,
                 onTap: onOpenNavigation,
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: AppSpacing.sm + AppSpacing.xxs),
               _PlaceButton(
                 icon: Icons.work_rounded,
                 label: 'Work',
@@ -51,49 +56,85 @@ class DestinationBar extends StatelessWidget {
   );
 }
 
+/// Mockup `.search .mic`: a 42 px Ion square inside the 56 dp bar.
+const double _micSize = 42;
+
 class _SearchButton extends StatelessWidget {
-  const _SearchButton({required this.onTap});
+  const _SearchButton({required this.onTap, required this.onVoice});
 
   final VoidCallback onTap;
+  final VoidCallback? onVoice;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Semantics(
-      button: true,
-      label: 'Where to? Open navigation',
-      excludeSemantics: true,
-      child: Material(
-        color: colors.surfaceContainerHigh,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.lgAll,
-          side: BorderSide(color: colors.outlineVariant),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: AppRadius.lgAll,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: Row(
-              children: [
-                Icon(Icons.search_rounded, color: colors.primary, size: 26),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Text(
-                    'Where to?',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.textStyles.titleMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                      fontWeight: FontWeight.w500,
+    return Material(
+      color: colors.surfaceContainerHigh,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.lgAll,
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              button: true,
+              label: 'Where to? Open navigation',
+              excludeSemantics: true,
+              child: InkWell(
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: AppSpacing.lg),
+                  child: Row(
+                    children: [
+                      Icon(Icons.search_rounded, color: colors.primary, size: 22),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Text(
+                          'Where to?',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.textStyles.titleMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (onVoice case final onVoice?)
+            Tooltip(
+              message: 'Voice search',
+              child: Semantics(
+                button: true,
+                label: 'Voice search',
+                excludeSemantics: true,
+                child: InkWell(
+                  onTap: onVoice,
+                  child: SizedBox(
+                    width: AppSpacing.minTouchTarget,
+                    child: Center(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: colors.primary,
+                          borderRadius: AppRadius.mdAll,
+                        ),
+                        child: SizedBox.square(
+                          dimension: _micSize,
+                          child: Icon(Icons.mic_rounded, color: colors.onPrimary, size: 22),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                Icon(Icons.navigation_rounded, color: colors.onSurfaceVariant, size: 22),
-              ],
+              ),
             ),
-          ),
-        ),
+        ],
       ),
     );
   }
@@ -133,12 +174,12 @@ class _PlaceButton extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minWidth: AppSpacing.minTouchTarget),
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: labelled ? AppSpacing.md : AppSpacing.sm),
+                padding: EdgeInsets.symmetric(horizontal: labelled ? AppSpacing.lg : AppSpacing.sm),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(icon, color: colors.onSurfaceVariant),
+                    Icon(icon, color: colors.primary, size: 20),
                     if (labelled) ...[
                       const SizedBox(width: AppSpacing.sm),
                       FittedBox(
@@ -147,7 +188,7 @@ class _PlaceButton extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(label, style: context.textStyles.labelLarge),
+                            Text(label, style: context.textStyles.bodyLarge),
                             Text('Not set', style: context.textStyles.labelSmall),
                           ],
                         ),
