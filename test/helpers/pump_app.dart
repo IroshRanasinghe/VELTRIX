@@ -12,6 +12,8 @@ import 'package:veltrix/core/di/injection.dart';
 import 'package:veltrix/core/driving/driving_state_cubit.dart';
 import 'package:veltrix/core/platform/platform_capabilities.dart';
 import 'package:veltrix/core/utils/result.dart';
+import 'package:veltrix/features/connectivity/presentation/bloc/device_status_cubit.dart';
+import 'package:veltrix/features/connectivity/presentation/bloc/gps_status_cubit.dart';
 import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
 import 'package:veltrix/features/dashboard/presentation/bloc/dashboard_cubit.dart';
 import 'package:veltrix/features/dashboard/presentation/bloc/power_cubit.dart';
@@ -33,6 +35,7 @@ import 'package:veltrix/features/startup/presentation/bloc/startup_cubit.dart';
 import 'package:veltrix/features/vehicle/presentation/bloc/garage_cubit.dart';
 import 'package:veltrix/features/vehicle/presentation/bloc/my_vehicle_cubit.dart';
 
+import 'connectivity_fakes.dart';
 import 'dashboard_fakes.dart';
 import 'media_fakes.dart';
 import 'mocks.dart';
@@ -58,6 +61,9 @@ class TestApp {
     FakeVehicleProfileRepository? vehicleProfiles,
     FakeVehiclePhotoRepository? vehiclePhotos,
     FakePlacesRepository? places,
+    FakeNetworkRepository? network,
+    FakeBluetoothRepository? bluetooth,
+    FakeGnssRepository? gnss,
 
     /// Which maps apps are installed. Both, by default.
     Set<MapsApp> installedMapsApps = const {MapsApp.googleMaps, MapsApp.waze},
@@ -81,7 +87,11 @@ class TestApp {
        vehicleCatalogueRepository = vehicleCatalogue ?? FakeVehicleCatalogueRepository(),
        vehicleProfileRepository = vehicleProfiles ?? FakeVehicleProfileRepository(),
        vehiclePhotoRepository = vehiclePhotos ?? FakeVehiclePhotoRepository(),
-       placesRepository = places ?? FakePlacesRepository() {
+       placesRepository = places ?? FakePlacesRepository(),
+       networkRepository = network ?? FakeNetworkRepository(),
+       bluetoothRepository = bluetooth ?? FakeBluetoothRepository(),
+       gnssRepository = gnss ?? FakeGnssRepository(isSupported: platform.canReadGnssStatus),
+       lifecycle = FakeAppLifecycleObserver() {
     registerTestFallbacks();
     // Like the real repository: a saved dashboard group is what the next load returns.
     var current = stored;
@@ -109,6 +119,16 @@ class TestApp {
     drivingStateCubit = DrivingStateCubit(locationRepository);
     placesCubit = PlacesCubit(placesRepository);
     myVehicleCubit = MyVehicleCubit(vehicleCatalogueRepository, vehicleProfileRepository);
+    deviceStatusCubit = DeviceStatusCubit(
+      locationRepository,
+      powerRepository,
+      networkRepository,
+      bluetoothRepository,
+      gnssRepository,
+      platform,
+      lifecycle,
+      MockAppLogger(),
+    );
     getIt
       ..registerSingleton<MapsLauncher>(FakeMapsLauncher(installedMapsApps))
       ..registerFactory<StartupCubit>(
@@ -118,6 +138,9 @@ class TestApp {
       ..registerFactory<TelemetryCubit>(() => TelemetryCubit(locationRepository, MockAppLogger()))
       ..registerFactory<WeatherCubit>(() => WeatherCubit(weatherRepository))
       ..registerFactory<PowerCubit>(() => PowerCubit(powerRepository))
+      ..registerFactory<GpsStatusCubit>(
+        () => GpsStatusCubit(gnssRepository, locationRepository, MockAppLogger()),
+      )
       ..registerFactory<MediaPlayerCubit>(() => MediaPlayerCubit(mediaRepository))
       ..registerFactory<VolumeCubit>(() => VolumeCubit(audioRepository))
       ..registerFactory<MediaLibraryCubit>(
@@ -155,6 +178,12 @@ class TestApp {
   final FakeVehicleProfileRepository vehicleProfileRepository;
   final FakeVehiclePhotoRepository vehiclePhotoRepository;
   final FakePlacesRepository placesRepository;
+  final FakeNetworkRepository networkRepository;
+  final FakeBluetoothRepository bluetoothRepository;
+  final FakeGnssRepository gnssRepository;
+
+  /// What `DeviceStatusCubit` hears about resumes.
+  final FakeAppLifecycleObserver lifecycle;
   late final ThemeCubit themeCubit;
   late final UiPreferencesCubit uiPreferencesCubit;
   late final GeneralSettingsCubit generalSettingsCubit;
@@ -168,6 +197,9 @@ class TestApp {
 
   /// App-wide; fed by [placesRepository].
   late final PlacesCubit placesCubit;
+
+  /// App-wide, as in bootstrap: the Status screen reads this instance.
+  late final DeviceStatusCubit deviceStatusCubit;
 
   Future<GoRouter> pump(WidgetTester tester, {String? initialLocation}) async {
     final router = initialLocation == null
@@ -186,6 +218,7 @@ class TestApp {
     unawaited(myVehicleCubit.start());
     unawaited(drivingStateCubit.start());
     unawaited(placesCubit.start());
+    unawaited(deviceStatusCubit.start());
     await tester.pumpWidget(
       _ClosesOnDispose(
         // Keyed per TestApp: re-pumping another TestApp in the same test
@@ -196,6 +229,7 @@ class TestApp {
           myVehicleCubit,
           drivingStateCubit,
           placesCubit,
+          deviceStatusCubit,
           uiPreferencesCubit,
           generalSettingsCubit,
         ],
@@ -208,6 +242,7 @@ class TestApp {
           myVehicleCubit: myVehicleCubit,
           drivingStateCubit: drivingStateCubit,
           placesCubit: placesCubit,
+          deviceStatusCubit: deviceStatusCubit,
         ),
       ),
     );

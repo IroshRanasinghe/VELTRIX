@@ -56,6 +56,17 @@ class PlatformCapabilities {
   /// once a unit-specific source exists.
   bool get canReadCarIllumination => false;
 
+  /// Per-satellite GNSS signal (`LocationManager.registerGnssStatusCallback`).
+  /// iOS and desktop platforms don't share satellite data with apps.
+  bool get canReadGnssStatus => isAndroid;
+
+  /// The Bluetooth adapter's on/off state (`ACTION_STATE_CHANGED`). Other
+  /// platforms have no plugin for it here.
+  bool get canReadBluetoothState => isAndroid;
+
+  /// Opening the system Bluetooth and Wi-Fi settings screens directly.
+  bool get canOpenConnectivitySettings => isAndroid;
+
   /// Full screen can hide the status and navigation bars
   /// (`SystemChrome.setEnabledSystemUIMode`). Desktop windows have none.
   bool get canHideSystemBars => isMobile;

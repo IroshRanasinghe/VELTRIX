@@ -10,43 +10,176 @@ import '../../bloc/telemetry_cubit.dart';
 import '../../formatting/dashboard_format.dart';
 import '../home_common.dart';
 import '../location_status.dart';
+import 'trip_stats.dart';
 
-/// GPS speed with its unit, then heading, trip distance and drive time.
+/// GPS speed with its unit, then (unless [headline]) heading, trip
+/// distance and drive time.
 ///
 /// Every value comes from the device location provider. Without a fix the
-/// number is a muted "—" and a chip says why, and fixes it when tapped.
-/// Nothing is estimated or simulated here.
+/// number is a muted "—" and a chip says why and fixes it, or opens the
+/// Status screen ("No GPS fix · Check status ›", mockup 05). Nothing is
+/// estimated or simulated here.
 class SpeedBlock extends StatelessWidget {
   const SpeedBlock({
     required this.units,
     required this.onOpenDrivingMode,
+    required this.onOpenStatus,
     this.maxSpeedFontSize = 124,
+    this.headline = false,
     super.key,
   });
 
   final UnitSystem units;
   final VoidCallback onOpenDrivingMode;
 
+  /// Opens Vehicle & device status, where GPS problems are explained.
+  final VoidCallback onOpenStatus;
+
   /// Speed numeral size when there is room; it shrinks to fit otherwise.
   final double maxSpeedFontSize;
+
+  /// The wide hero's top-left block (mockup 02): label, number and chip
+  /// only, at their natural height. The trip computer sits elsewhere.
+  final bool headline;
+
+  /// The reason chip's touch target, for tests.
+  static const statusChipKey = ValueKey('speed-status-chip');
+
+  /// The muted bar drawn instead of a number, for tests.
+  static const missingKey = ValueKey('speed-missing');
+
+  /// The headline number's line height (mockup 02: `line-height: .8`).
+  static const double headlineLineHeight = 0.8;
+
+  /// Mockup 05: the missing number's bar, relative to the numeral size.
+  static const double _dashThickness = 0.1;
+
+  /// With the bar, the unit sits this far (× numeral size) above the line
+  /// box's bottom (mockup 05: KM/H centred ≈ 30 px below the bar).
+  static const double _unitLift = 0.075;
+
+  /// Mockup 02: the numeral is drawn this share of its size higher than
+  /// Flutter places it in a 0.8 line box.
+  static const double _headlineRise = 0.12;
+
+  /// Mockup 05: `.chip { margin-top: 10px }`.
+  static const double _chipGap = 10;
+
+  /// Mockup 05: the missing number is drawn at half opacity.
+  static const double _missingOpacity = 0.5;
 
   @override
   Widget build(BuildContext context) {
     final telemetry = context.watch<TelemetryCubit>();
     final state = telemetry.state;
     final colors = context.colors;
-    final speedMps = state.isAvailable && state.fix != null ? state.speedMps : null;
+    final hasFix = state.isAvailable && state.fix != null;
+    final speedMps = hasFix ? state.speedMps : null;
     final speed = speedMps == null ? null : DashboardFormat.speed(speedMps, units).round();
-    final unit = DashboardFormat.speedUnit(units);
-    final problem = locationProblem(state) ?? (speedMps == null ? 'Waiting for GPS speed…' : null);
+    final unit = DashboardFormat.speedUnit(units).toUpperCase();
+    final chip = _chip(context, state, hasFix: hasFix, hasSpeed: speedMps != null);
+    const label = Row(
+      children: [
+        Flexible(child: Eyebrow('Speed · GPS')),
+        SizedBox(width: AppSpacing.sm),
+        DemoBadge(),
+      ],
+    );
+    final number = Semantics(
+      button: true,
+      label: speed == null
+          ? 'Speed unavailable. ${chip?.label ?? ''}'
+          : 'Speed $speed $unit. Open driving mode',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onOpenDrivingMode,
+        borderRadius: AppRadius.mdAll,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            // The bar has no text baseline: align bottoms and lift the unit
+            // to where the number's baseline would be.
+            crossAxisAlignment: speed == null
+                ? CrossAxisAlignment.end
+                : CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              if (speed == null)
+                // Mockup 05: a muted bar one em wide, not a glyph that could
+                // read as a number.
+                SizedBox(
+                  width: maxSpeedFontSize,
+                  height:
+                      MediaQuery.textScalerOf(context).scale(maxSpeedFontSize) *
+                      (headline ? headlineLineHeight : 1),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      key: missingKey,
+                      width: maxSpeedFontSize,
+                      height: maxSpeedFontSize * _dashThickness,
+                      color: colors.onSurfaceVariant.withValues(alpha: _missingOpacity),
+                    ),
+                  ),
+                )
+              else
+                Text(
+                  '$speed',
+                  style: AppTypography.numeral(
+                    fontSize: maxSpeedFontSize,
+                    fontWeight: FontWeight.w600,
+                    color: colors.onSurface,
+                  ).copyWith(height: headline ? headlineLineHeight : null),
+                ),
+              SizedBox(width: speed == null ? AppSpacing.xs : AppSpacing.sm),
+              Padding(
+                padding: EdgeInsets.only(bottom: speed == null ? maxSpeedFontSize * _unitLift : 0),
+                child: Text(
+                  unit,
+                  style: headline
+                      // Mockup 02: a muted, letter-spaced "KM/H" in the body face.
+                      ? context.textStyles.bodyMedium?.copyWith(
+                          color: colors.onSurfaceVariant,
+                          letterSpacing: 2,
+                        )
+                      : AppTypography.numeral(
+                          fontSize: maxSpeedFontSize * 0.22,
+                          fontWeight: FontWeight.w500,
+                          color: colors.onSurfaceVariant,
+                        ).copyWith(letterSpacing: 1.5),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
 
-    // Denied or switched off: the user can fix it, so the chip is a button.
-    final fixable = switch (state.availability) {
-      LocationAvailability.denied ||
-      LocationAvailability.deniedForever ||
-      LocationAvailability.serviceDisabled => true,
-      _ => false,
-    };
+    if (headline) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          label,
+          // CSS centres a glyph's whole content area in a line box shorter
+          // than the font, so mockup 02's numeral rises into the space
+          // above it; shift the painted number the same way (layout and
+          // tap target stay put).
+          if (speed == null)
+            number
+          else
+            Transform.translate(
+              offset: Offset(0, -maxSpeedFontSize * _headlineRise),
+              child: number,
+            ),
+          if (chip != null) ...[
+            const SizedBox(height: _chipGap),
+            Align(alignment: Alignment.centerLeft, child: chip),
+          ],
+        ],
+      );
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -61,67 +194,12 @@ class SpeedBlock extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Flexible(child: Eyebrow('Speed · GPS', color: colors.primary)),
-                      const SizedBox(width: AppSpacing.sm),
-                      const DemoBadge(),
-                    ],
-                  ),
-                  Flexible(
-                    child: Semantics(
-                      button: true,
-                      label: speed == null
-                          ? 'Speed unavailable. ${problem ?? ''}'
-                          : 'Speed $speed $unit. Open driving mode',
-                      excludeSemantics: true,
-                      child: InkWell(
-                        onTap: onOpenDrivingMode,
-                        borderRadius: AppRadius.mdAll,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.baseline,
-                            textBaseline: TextBaseline.alphabetic,
-                            children: [
-                              Text(
-                                speed?.toString() ?? '—',
-                                style: AppTypography.numeral(
-                                  fontSize: maxSpeedFontSize,
-                                  fontWeight: FontWeight.w600,
-                                  color: speed == null
-                                      ? colors.onSurfaceVariant.withValues(alpha: 0.6)
-                                      : colors.onSurface,
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.sm),
-                              Text(
-                                unit,
-                                style: AppTypography.numeral(
-                                  fontSize: maxSpeedFontSize * 0.22,
-                                  fontWeight: FontWeight.w500,
-                                  color: colors.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                  label,
+                  Flexible(child: number),
                 ],
               ),
             ),
-            if (problem != null) ...[
-              StatusChip(
-                icon: state.isAvailable ? Icons.gps_not_fixed_rounded : Icons.location_off_rounded,
-                label: problem,
-                color: fixable ? context.semanticColors.warning : colors.onSurfaceVariant,
-                onTap: fixable ? telemetry.resolve : null,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-            ],
+            ?chip,
             if (showStats)
               _Stats(
                 state: state,
@@ -132,6 +210,114 @@ class SpeedBlock extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+
+  /// Why there is no number, and the tap that helps; `null` with a speed.
+  _ReasonChip? _chip(
+    BuildContext context,
+    TelemetryState state, {
+    required bool hasFix,
+    required bool hasSpeed,
+  }) {
+    final warning = context.semanticColors.warning;
+    final muted = context.colors.onSurfaceVariant;
+    return switch (state.availability) {
+      // Denied or switched off: the user can fix it here.
+      LocationAvailability.denied ||
+      LocationAvailability.deniedForever ||
+      LocationAvailability.serviceDisabled => _ReasonChip(
+        icon: Icons.location_off_rounded,
+        label: locationProblem(state)!,
+        color: warning,
+        onTap: context.read<TelemetryCubit>().resolve,
+      ),
+      LocationAvailability.unsupported => _ReasonChip(
+        icon: Icons.location_off_rounded,
+        label: 'GPS not available · Check status ›',
+        color: muted,
+        onTap: onOpenStatus,
+      ),
+      _ when !hasFix => _ReasonChip(
+        icon: Icons.circle,
+        iconSize: 10,
+        label: 'No GPS fix · Check status ›',
+        color: warning,
+        onTap: onOpenStatus,
+      ),
+      _ when !hasSpeed => _ReasonChip(
+        icon: Icons.speed_rounded,
+        label: 'Waiting for GPS speed…',
+        color: muted,
+      ),
+      _ => null,
+    };
+  }
+}
+
+/// A [StatusChip]-styled reason with a full-size (56 dp tall) tap target
+/// around the slimmer pill (mockup `.chip`).
+class _ReasonChip extends StatelessWidget {
+  const _ReasonChip({
+    required this.icon,
+    required this.label,
+    required this.color,
+    this.iconSize = 18,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final double iconSize;
+  final String label;
+  final Color color;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final pill = DecoratedBox(
+      decoration: ShapeDecoration(
+        color: colors.surfaceContainerHigh,
+        shape: StadiumBorder(side: BorderSide(color: colors.outlineVariant)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.xs + AppSpacing.xxs,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox.square(
+              dimension: 18,
+              child: Icon(icon, size: iconSize, color: color),
+            ),
+            const SizedBox(width: AppSpacing.xs + AppSpacing.xxs),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.textStyles.labelMedium?.copyWith(color: color),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    return Semantics(
+      button: onTap != null,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        key: SpeedBlock.statusChipKey,
+        onTap: onTap,
+        customBorder: const StadiumBorder(),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSpacing.minTouchTarget),
+          child: Align(alignment: Alignment.centerLeft, widthFactor: 1, child: pill),
+        ),
+      ),
     );
   }
 }
@@ -194,27 +380,12 @@ class _Stats extends StatelessWidget {
               IconButton(
                 tooltip: 'Reset trip',
                 icon: const Icon(Icons.restart_alt_rounded),
-                onPressed: () => _confirmReset(context),
+                onPressed: () => confirmTripReset(context, onReset),
               ),
           ],
         ),
       ),
     );
-  }
-
-  Future<void> _confirmReset(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Reset trip?'),
-        content: const Text('Trip distance and drive time start again from zero.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Reset')),
-        ],
-      ),
-    );
-    if (confirmed ?? false) onReset();
   }
 }
 

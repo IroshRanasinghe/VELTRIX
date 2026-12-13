@@ -4,6 +4,10 @@
     <!-- Dashboard: GPS speed, heading, trip computer and local weather. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Status screen: whether the Bluetooth adapter is on (isEnabled and
+         ACTION_STATE_CHANGED). Android 12+ needs no permission for that, so
+         the legacy permission stops at API 30. No devices are scanned or read. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
 
     <application
         android:label="VELTRIX"

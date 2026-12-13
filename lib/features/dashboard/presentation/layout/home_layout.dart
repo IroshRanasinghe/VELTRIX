@@ -17,12 +17,12 @@ enum HomeLayout {
   /// Bottom bar; a full-width hero over media and tiles side by side.
   tabletPortrait,
 
-  /// Slim icon rail; one-line status row; hero beside a narrow media panel;
+  /// Compact status bar; icon rail; hero beside a narrow media panel;
   /// tiles become a chip strip.
   compactLandscape,
 
-  /// Labelled rail; chamfered hero on the left; media panel over the tile
-  /// grid in a capped right column.
+  /// Status bar; labelled rail; chamfered hero on the left; media,
+  /// weather and map cards in a capped right column (mockup 02).
   wide;
 
   static HomeLayout of(ScreenInfo screen) {
@@ -45,18 +45,22 @@ abstract final class HomeMetrics {
   static bool railLabelled(HomeLayout layout, ScreenInfo screen) =>
       layout == HomeLayout.wide && screen.width >= 1000 && screen.height >= 600;
 
-  /// Rail width: labelled, or icons only on short or narrow screens.
-  static double railWidth(HomeLayout layout, ScreenInfo screen) =>
-      railLabelled(layout, screen) ? 92 : 72;
-
-  /// Right column (media + tiles) on wide screens. Stays capped so extra
-  /// width goes to the hero.
+  /// Right column (media, weather, map) on wide screens. Stays capped so
+  /// extra width goes to the hero. Mockup 02: 380 px beside the rail at
+  /// 1280×720.
   static double sideColumnWidth(double width) {
     if (width < 900) return 280;
     if (width < 1100) return 320;
-    if (width < 1600) return 400;
+    if (width < 1600) return 380;
     return 460;
   }
+
+  /// The media panel's share of the right column (mockup 02: 226 of
+  /// 624 px), within limits that keep its controls and the map usable.
+  /// With nothing playing it is shorter (mockup 05: 193 of 624 px), as it
+  /// holds only a message and one button.
+  static double mediaHeight(double column, {bool empty = false}) =>
+      empty ? (column * 0.31).clamp(170.0, 260.0) : (column * 0.36).clamp(210.0, 300.0);
 
   /// Media panel width on short landscape screens.
   static double compactMediaWidth(double width) => width < 1000 ? 260 : 300;

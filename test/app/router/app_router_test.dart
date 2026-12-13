@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:veltrix/app/router/app_router.dart';
 import 'package:veltrix/app/router/app_routes.dart';
 import 'package:veltrix/core/di/injection.dart';
+import 'package:veltrix/features/connectivity/presentation/pages/gps_status_page.dart';
+import 'package:veltrix/features/connectivity/presentation/pages/status_page.dart';
 import 'package:veltrix/features/dashboard/presentation/pages/home_dashboard_page.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/cards/favorites_card.dart';
 import 'package:veltrix/features/media/presentation/pages/media_center_page.dart';
@@ -47,6 +49,19 @@ void main() {
     expect(find.byType(PlaceholderPage), findsNothing);
   });
 
+  testWidgets('connectivity route renders Status, and its GPS page has a route', (tester) async {
+    final router = await TestApp().pump(
+      tester,
+      initialLocation: FeatureDestination.connectivity.path,
+    );
+    expect(find.byType(StatusPage), findsOneWidget);
+    expect(find.byType(PlaceholderPage), findsNothing);
+
+    router.go(AppRoutes.gpsStatus);
+    await tester.pumpAndSettle();
+    expect(find.byType(GpsStatusPage), findsOneWidget);
+  });
+
   testWidgets('every module not built yet has a placeholder route', (tester) async {
     final router = await TestApp().pump(tester, initialLocation: AppRoutes.home);
     for (final destination in FeatureDestination.values) {
@@ -66,6 +81,7 @@ void main() {
       AppRoutes.startup,
       AppRoutes.home,
       AppRoutes.settings,
+      AppRoutes.gpsStatus,
       ...SettingsGroup.values.map((g) => g.path),
       ...FeatureDestination.values.map((d) => d.path),
     ];
@@ -78,12 +94,13 @@ void main() {
   });
 
   testWidgets('tapping a favorite shortcut pushes its route and back returns home', (tester) async {
-    tester.view.physicalSize = const Size(1280, 800);
+    // A portrait tablet: wide Home has no tile area (mockup 02).
+    tester.view.physicalSize = const Size(820, 1180);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
     final router = await TestApp().pump(tester, initialLocation: AppRoutes.home);
-    // The favorites tile (the rail shows the same module too).
+    // The favorites tile (the bottom bar shows the same module too).
     await tester.tap(
       find.descendant(
         of: find.byType(FavoritesCard),

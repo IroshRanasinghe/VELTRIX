@@ -291,9 +291,10 @@ mixin _$DashboardPreferences {
 
  bool get use24HourClock; bool get showSeconds;/// Widgets in placement order. `null` means the default layout; an empty
 /// list is a deliberately empty dashboard.
- List<DashboardWidgetPlacement>? get layout;/// Modules pinned to the navigation rail / bottom bar, by
-/// `FeatureDestination` name, in order. `null` means the default dock.
-/// Home and Settings are always present and are not stored here.
+ List<DashboardWidgetPlacement>? get layout;/// Unused: modules the user once pinned to the navigation rail, by
+/// `FeatureDestination` name. The rail is fixed since phase 1 (Home,
+/// Maps, Music, Phone, Radio, Apps, Settings); the field stays so
+/// stored settings keep loading and saving unchanged.
  List<String>? get dock;/// Which Home arrangement wide and short landscape screens show.
 @JsonKey(unknownEnumValue: HomeStyle.hero) HomeStyle get homeStyle;
 /// Create a copy of DashboardPreferences
@@ -511,13 +512,15 @@ class _DashboardPreferences implements DashboardPreferences {
   return EqualUnmodifiableListView(value);
 }
 
-/// Modules pinned to the navigation rail / bottom bar, by
-/// `FeatureDestination` name, in order. `null` means the default dock.
-/// Home and Settings are always present and are not stored here.
+/// Unused: modules the user once pinned to the navigation rail, by
+/// `FeatureDestination` name. The rail is fixed since phase 1 (Home,
+/// Maps, Music, Phone, Radio, Apps, Settings); the field stays so
+/// stored settings keep loading and saving unchanged.
  final  List<String>? _dock;
-/// Modules pinned to the navigation rail / bottom bar, by
-/// `FeatureDestination` name, in order. `null` means the default dock.
-/// Home and Settings are always present and are not stored here.
+/// Unused: modules the user once pinned to the navigation rail, by
+/// `FeatureDestination` name. The rail is fixed since phase 1 (Home,
+/// Maps, Music, Phone, Radio, Apps, Settings); the field stays so
+/// stored settings keep loading and saving unchanged.
 @override List<String>? get dock {
   final value = _dock;
   if (value == null) return null;

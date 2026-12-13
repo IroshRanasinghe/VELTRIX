@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/constants/app_constants.dart';
 import '../core/driving/driving_state_cubit.dart';
+import '../features/connectivity/presentation/bloc/device_status_cubit.dart';
 import '../features/places/presentation/bloc/places_cubit.dart';
 import '../features/settings/domain/entities/app_settings.dart';
 import '../features/settings/domain/services/vehicle_accent.dart';
@@ -32,6 +33,7 @@ class VeltrixApp extends StatefulWidget {
     required this.myVehicleCubit,
     required this.drivingStateCubit,
     required this.placesCubit,
+    required this.deviceStatusCubit,
     this.lifecycleObserver,
     super.key,
   });
@@ -59,6 +61,10 @@ class VeltrixApp extends StatefulWidget {
 
   /// Home and Work addresses, app-wide. Started by the caller.
   final PlacesCubit placesCubit;
+
+  /// Every device source (GPS, Bluetooth, network, power…), app-wide for
+  /// the Status screen and the status bar. Started by the caller.
+  final DeviceStatusCubit deviceStatusCubit;
   final AppLifecycleObserver? lifecycleObserver;
 
   @override
@@ -94,6 +100,7 @@ class _VeltrixAppState extends State<VeltrixApp> {
       BlocProvider.value(value: widget.myVehicleCubit),
       BlocProvider.value(value: widget.drivingStateCubit),
       BlocProvider.value(value: widget.placesCubit),
+      BlocProvider.value(value: widget.deviceStatusCubit),
     ],
     child: BlocListener<UiPreferencesCubit, UiPreferences>(
       listenWhen: (previous, current) => previous.fullScreen != current.fullScreen,

@@ -53,18 +53,6 @@ Future<void> editFavorites(BuildContext context) async {
   }
 }
 
-Future<void> editDock(BuildContext context) async {
-  final cubit = context.read<DashboardCubit>();
-  final dock = await showDockSheet(context, cubit.state.dock);
-  if (dock != null && context.mounted) {
-    await saveDashboardChange(
-      context,
-      () => cubit.setDock(dock),
-      failure: 'Could not save the navigation',
-    );
-  }
-}
-
 /// The compact layouts' "Customize home" sheet: shows or hides tiles (as
 /// chips), then opens the picker the user chose, if any.
 Future<void> customizeHome(BuildContext context, {required int columns}) async {
@@ -89,8 +77,6 @@ Future<void> customizeHome(BuildContext context, {required int columns}) async {
   switch (result.open) {
     case HomeOption.shortcuts:
       await editFavorites(context);
-    case HomeOption.navigation:
-      await editDock(context);
     case null:
       break;
   }

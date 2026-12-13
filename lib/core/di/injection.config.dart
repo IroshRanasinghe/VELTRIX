@@ -10,6 +10,7 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 
+import 'package:connectivity_plus/connectivity_plus.dart' as _i895;
 import 'package:dio/dio.dart' as _i361;
 import 'package:flutter/services.dart' as _i281;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart' as _i558;
@@ -32,6 +33,24 @@ import 'package:veltrix/core/storage/secure_store.dart' as _i824;
 import 'package:veltrix/core/storage/shared_preferences_key_value_store.dart'
     as _i911;
 import 'package:veltrix/core/utils/app_logger.dart' as _i762;
+import 'package:veltrix/features/connectivity/data/datasources/connectivity_platform_channel.dart'
+    as _i75;
+import 'package:veltrix/features/connectivity/data/repositories/connectivity_plus_network_repository.dart'
+    as _i879;
+import 'package:veltrix/features/connectivity/data/repositories/platform_bluetooth_repository.dart'
+    as _i973;
+import 'package:veltrix/features/connectivity/data/repositories/platform_gnss_repository.dart'
+    as _i896;
+import 'package:veltrix/features/connectivity/domain/repositories/bluetooth_repository.dart'
+    as _i782;
+import 'package:veltrix/features/connectivity/domain/repositories/gnss_repository.dart'
+    as _i320;
+import 'package:veltrix/features/connectivity/domain/repositories/network_repository.dart'
+    as _i197;
+import 'package:veltrix/features/connectivity/presentation/bloc/device_status_cubit.dart'
+    as _i682;
+import 'package:veltrix/features/connectivity/presentation/bloc/gps_status_cubit.dart'
+    as _i991;
 import 'package:veltrix/features/dashboard/data/datasources/weather_remote_data_source.dart'
     as _i390;
 import 'package:veltrix/features/dashboard/data/repositories/device_power_repository.dart'
@@ -138,11 +157,15 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i183.ImagePicker>(() => registerModule.imagePicker);
     gh.lazySingleton<_i281.AssetBundle>(() => registerModule.assetBundle);
+    gh.lazySingleton<_i895.Connectivity>(() => registerModule.connectivity);
     gh.lazySingleton<_i558.FlutterSecureStorage>(
       () => registerModule.flutterSecureStorage,
     );
     gh.lazySingleton<_i488.PlatformCapabilities>(
       () => registerModule.platformCapabilities,
+    );
+    gh.lazySingleton<_i75.ConnectivityPlatformChannel>(
+      () => const _i75.ConnectivityPlatformChannel(),
     );
     gh.lazySingleton<_i35.MediaPlatformChannel>(
       () => const _i35.MediaPlatformChannel(),
@@ -170,6 +193,14 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i824.SecureStore>(
       () => _i824.FlutterSecureStore(gh<_i558.FlutterSecureStorage>()),
     );
+    gh.lazySingleton<_i197.NetworkRepository>(
+      () => _i879.ConnectivityPlusNetworkRepository(
+        gh<_i895.Connectivity>(),
+        gh<_i75.ConnectivityPlatformChannel>(),
+        gh<_i488.PlatformCapabilities>(),
+        gh<_i762.AppLogger>(),
+      ),
+    );
     gh.lazySingleton<_i173.VehicleCatalogueRepository>(
       () => _i545.AssetVehicleCatalogueRepository(
         gh<_i281.AssetBundle>(),
@@ -189,6 +220,12 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i414.MapsLauncher>(
       () => _i163.UrlMapsLauncher.system(gh<_i488.PlatformCapabilities>()),
+    );
+    gh.lazySingleton<_i320.GnssRepository>(
+      () => _i896.PlatformGnssRepository(
+        gh<_i75.ConnectivityPlatformChannel>(),
+        gh<_i488.PlatformCapabilities>(),
+      ),
     );
     gh.factory<_i141.PowerCubit>(
       () => _i141.PowerCubit(gh<_i862.PowerRepository>()),
@@ -210,6 +247,13 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i104.AuthInterceptor>(
       () => _i104.AuthInterceptor(gh<_i356.AuthTokenProvider>()),
+    );
+    gh.lazySingleton<_i782.BluetoothRepository>(
+      () => _i973.PlatformBluetoothRepository(
+        gh<_i75.ConnectivityPlatformChannel>(),
+        gh<_i488.PlatformCapabilities>(),
+        gh<_i762.AppLogger>(),
+      ),
     );
     gh.lazySingleton<_i361.Dio>(
       () => registerModule.weatherDio(gh<_i991.AppConfig>()),
@@ -234,6 +278,13 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i189.SettingsLocalDataSource>(
       () => _i189.SettingsLocalDataSource(
         gh<_i85.KeyValueStore>(),
+        gh<_i762.AppLogger>(),
+      ),
+    );
+    gh.factory<_i991.GpsStatusCubit>(
+      () => _i991.GpsStatusCubit(
+        gh<_i320.GnssRepository>(),
+        gh<_i660.LocationRepository>(),
         gh<_i762.AppLogger>(),
       ),
     );
@@ -292,6 +343,18 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i897.MyVehicleCubit(
         gh<_i173.VehicleCatalogueRepository>(),
         gh<_i173.VehicleProfileRepository>(),
+      ),
+    );
+    gh.lazySingleton<_i682.DeviceStatusCubit>(
+      () => _i682.DeviceStatusCubit(
+        gh<_i660.LocationRepository>(),
+        gh<_i862.PowerRepository>(),
+        gh<_i197.NetworkRepository>(),
+        gh<_i782.BluetoothRepository>(),
+        gh<_i320.GnssRepository>(),
+        gh<_i488.PlatformCapabilities>(),
+        gh<_i903.AppLifecycleObserver>(),
+        gh<_i762.AppLogger>(),
       ),
     );
     gh.lazySingleton<_i939.SettingsRepository>(

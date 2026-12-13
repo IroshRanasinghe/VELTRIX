@@ -38,17 +38,9 @@ class DashboardCubit extends Cubit<DashboardState> {
         use24HourClock: _preferences.use24HourClock,
         showSeconds: _preferences.showSeconds,
         units: settings.general.units,
-        dock: _preferences.dock ?? DashboardCatalog.defaultDock,
         homeStyle: _preferences.homeStyle,
       ),
     );
-  }
-
-  /// Pins [modules] (by `FeatureDestination` name, in order) to the rail.
-  Future<Result<void>> setDock(List<String> modules) async {
-    final dock = modules.take(DashboardCatalog.maxDockItems).toList();
-    emit(state.copyWith(dock: dock));
-    return _save((latest) => latest.copyWith(dock: dock));
   }
 
   Future<Result<void>> setHomeStyle(HomeStyle style) async {

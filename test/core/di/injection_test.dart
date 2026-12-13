@@ -11,6 +11,11 @@ import 'package:veltrix/core/platform/platform_capabilities.dart';
 import 'package:veltrix/core/storage/key_value_store.dart';
 import 'package:veltrix/core/storage/secure_store.dart';
 import 'package:veltrix/core/utils/app_logger.dart';
+import 'package:veltrix/features/connectivity/domain/repositories/bluetooth_repository.dart';
+import 'package:veltrix/features/connectivity/domain/repositories/gnss_repository.dart';
+import 'package:veltrix/features/connectivity/domain/repositories/network_repository.dart';
+import 'package:veltrix/features/connectivity/presentation/bloc/device_status_cubit.dart';
+import 'package:veltrix/features/connectivity/presentation/bloc/gps_status_cubit.dart';
 import 'package:veltrix/features/media/data/repositories/platform_media_session_repository.dart';
 import 'package:veltrix/features/media/domain/repositories/audio_repository.dart';
 import 'package:veltrix/features/media/domain/repositories/media_apps_repository.dart';
@@ -64,6 +69,11 @@ void main() {
     expect(container<MediaPlayerCubit>(), isA<MediaPlayerCubit>());
     expect(container<VolumeCubit>(), isA<VolumeCubit>());
     expect(container<MediaLibraryCubit>(), isA<MediaLibraryCubit>());
+    expect(container<NetworkRepository>(), isA<NetworkRepository>());
+    expect(container<BluetoothRepository>(), isA<BluetoothRepository>());
+    expect(container<GnssRepository>(), isA<GnssRepository>());
+    expect(container<DeviceStatusCubit>(), same(container<DeviceStatusCubit>()));
+    expect(container<GpsStatusCubit>(), isNot(same(container<GpsStatusCubit>())));
   });
 
   test('Dio is configured from AppConfig', () {

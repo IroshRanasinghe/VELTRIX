@@ -5,9 +5,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_routes.dart';
+import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/responsive/responsive_layout.dart';
 import '../../../../core/responsive/screen_info.dart';
+import '../../../../shared/components/launcher_status_bar.dart';
+import '../../../media/presentation/bloc/media_library_cubit.dart';
 import '../../../media/presentation/bloc/media_player_cubit.dart';
 import '../../../media/presentation/bloc/volume_cubit.dart';
 import '../../../vehicle/presentation/bloc/my_vehicle_cubit.dart';
@@ -16,6 +19,8 @@ import '../bloc/power_cubit.dart';
 import '../bloc/telemetry_cubit.dart';
 import '../bloc/weather_cubit.dart';
 import '../layout/home_layout.dart';
+import '../widgets/cards/home_map_card.dart';
+import '../widgets/cards/home_weather_card.dart';
 import '../widgets/dashboard_actions.dart';
 import '../widgets/hero/destination_bar.dart';
 import '../widgets/hero/hero_header.dart';
@@ -26,10 +31,10 @@ import '../widgets/tile_area.dart';
 
 /// The launcher's home screen: the Smart Dashboard.
 ///
-/// Composition (see [HomeLayout]): a fixed hero (greeting, clock, weather,
-/// vehicle, GPS speed, heading, trip and destinations), an always-visible
-/// media panel, and a small area of user tiles, arranged differently for
-/// wide and short head units, phones, tablets and desktops.
+/// Composition (see [HomeLayout]): a fixed hero (vehicle, GPS speed,
+/// heading, trip and destinations), an always-visible media panel, and
+/// weather and map cards (wide) or user tiles (other layouts), arranged
+/// differently for wide and short head units, phones, tablets and desktops.
 class HomeDashboardPage extends StatelessWidget {
   const HomeDashboardPage({super.key});
 
@@ -42,6 +47,8 @@ class HomeDashboardPage extends StatelessWidget {
       BlocProvider(create: (_) => getIt<PowerCubit>()..start()),
       BlocProvider(create: (_) => getIt<MediaPlayerCubit>()..start()),
       BlocProvider(create: (_) => getIt<VolumeCubit>()..start()),
+      // The player "Nothing playing" offers to open.
+      BlocProvider(create: (_) => getIt<MediaLibraryCubit>()..start()),
     ],
     child: const HomeDashboardView(),
   );
@@ -69,6 +76,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
       onResume: () {
         context.read<TelemetryCubit>().refresh();
         context.read<MediaPlayerCubit>().refresh();
+        unawaited(context.read<MediaLibraryCubit>().refreshApps());
         unawaited(context.read<MyVehicleCubit>().refresh());
       },
     );
@@ -99,14 +107,14 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
             return Scaffold(
               bottomNavigationBar: layout.usesRail ? null : const _BottomBar(),
               body: SafeArea(
-                child: ResponsiveBuilder(
-                  builder: (context, safe) => switch (layout) {
-                    HomeLayout.wide => _WideLayout(screen: safe),
-                    HomeLayout.compactLandscape => _CompactLandscapeLayout(screen: safe),
-                    HomeLayout.tabletPortrait => _TabletPortraitLayout(screen: safe),
-                    HomeLayout.phone => _PhoneLayout(screen: safe),
-                  },
-                ),
+                child: layout.usesRail
+                    ? _LandscapeShell(layout: layout, screen: screen)
+                    : ResponsiveBuilder(
+                        builder: (context, safe) => switch (layout) {
+                          HomeLayout.tabletPortrait => _TabletPortraitLayout(screen: safe),
+                          _ => _PhoneLayout(screen: safe),
+                        },
+                      ),
               ),
             );
           },
@@ -138,23 +146,79 @@ HeroActions _heroActions(BuildContext context) {
     onOpenGarage: () => _open(context, FeatureDestination.vehicle.path),
     onOpenDrivingMode: () => _open(context, FeatureDestination.drivingMode.path),
     onOpenNavigation: () => _open(context, FeatureDestination.navigation.path),
+    onOpenStatus: () => _open(context, FeatureDestination.connectivity.path),
+    onOpenVoice: () => _open(context, FeatureDestination.voiceAssistant.path),
   );
 }
 
-Widget _rail(BuildContext context, HomeLayout layout, ScreenInfo screen) {
-  final dock = context.select((DashboardCubit c) => c.state.dock);
-  return LauncherRail(
-    dock: resolveDock(dock),
-    labelled: HomeMetrics.railLabelled(layout, screen),
-    width: HomeMetrics.railWidth(layout, screen),
-    onOpen: (destination) => _open(context, destination.path),
-    onOpenSettings: () => _open(context, AppRoutes.settings),
-    onCustomize: () => editDock(context),
+void _openEntry(BuildContext context, RailEntry entry) {
+  if (entry != RailEntry.home) _open(context, entry.route);
+}
+
+/// Landscape layouts (mockups 02, 05, 25): the status bar across the top,
+/// then the fixed rail beside the layout.
+class _LandscapeShell extends StatelessWidget {
+  const _LandscapeShell({required this.layout, required this.screen});
+
+  final HomeLayout layout;
+
+  /// The whole screen, which decides whether the rail has labels.
+  final ScreenInfo screen;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _HomeStatusBar(compact: layout == HomeLayout.compactLandscape),
+      Expanded(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            LauncherRail(
+              labelled: HomeMetrics.railLabelled(layout, screen),
+              onOpen: (entry) => _openEntry(context, entry),
+            ),
+            Expanded(
+              child: ResponsiveBuilder(
+                builder: (context, content) => layout == HomeLayout.wide
+                    ? _WideLayout(screen: content)
+                    : _CompactLandscapeLayout(screen: content),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
   );
 }
 
-/// Wide head units, landscape tablets, POS, laptops and desktops:
-/// labelled rail │ chamfered hero │ media over tiles.
+/// The status bar with Home's clock setting (tap toggles 12/24-hour) and
+/// media volume. Its own widget, so only it rebuilds when they change.
+class _HomeStatusBar extends StatelessWidget {
+  const _HomeStatusBar({required this.compact});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final use24Hour = context.select((DashboardCubit c) => c.state.use24HourClock);
+    final audio = context.select((VolumeCubit c) => c.state.status);
+    return LauncherStatusBar(
+      compact: compact,
+      use24HourClock: use24Hour,
+      onToggleClock: () => saveDashboardChange(
+        context,
+        () => context.read<DashboardCubit>().setUse24HourClock(value: !use24Hour),
+      ),
+      volumePercent: audio?.percent,
+      volumeSilent: audio?.isSilent ?? false,
+    );
+  }
+}
+
+/// Wide head units, landscape tablets, POS, laptops and desktops, under
+/// the status bar and beside the rail (mockups 02 and 05): the chamfered
+/// hero │ media, weather and map cards.
 class _WideLayout extends StatelessWidget {
   const _WideLayout({required this.screen});
 
@@ -164,13 +228,16 @@ class _WideLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     final gap = HomeMetrics.gap(screen);
     final side = HomeMetrics.sideColumnWidth(screen.width);
-    final heroWidth =
-        screen.width - HomeMetrics.railWidth(HomeLayout.wide, screen) - side - gap * 4;
+    final heroWidth = screen.width - side - gap * 3;
     final speedFont = switch (heroWidth) {
       < 620 => 96.0,
-      < 1000 => 124.0,
+      < 1000 => 120.0,
       _ => 156.0,
     };
+    final units = context.select((DashboardCubit c) => c.state.units);
+    final mediaEmpty = context.select(
+      (MediaPlayerCubit c) => HomeMediaPanel.isEmpty(c.state.current),
+    );
     // Desktop monitors: cap the composition instead of stretching it. Wide
     // head units (≥ 2:1) always use the full width.
     final maxWidth = screen.isUltraWide ? double.infinity : 1880.0;
@@ -182,33 +249,42 @@ class _WideLayout extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _rail(context, HomeLayout.wide, screen),
-              SizedBox(width: gap),
               Expanded(
                 child: HeroPanel(
                   actions: _heroActions(context),
+                  showcase: true,
                   speedFontSize: speedFont,
-                  padding: EdgeInsets.all(screen.height < 640 ? 18 : 24),
+                  padding: screen.height < 640
+                      ? const EdgeInsets.all(AppSpacing.lg)
+                      : const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xl,
+                          vertical: AppSpacing.lg + AppSpacing.xs,
+                        ),
                 ),
               ),
               SizedBox(width: gap),
               SizedBox(
                 width: side,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      flex: 5,
-                      child: HomeMediaPanel(
-                        onOpenMedia: () => _open(context, FeatureDestination.media.path),
+                child: LayoutBuilder(
+                  builder: (context, column) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        height: HomeMetrics.mediaHeight(column.maxHeight, empty: mediaEmpty),
+                        child: HomeMediaPanel(
+                          onOpenMedia: () => _open(context, FeatureDestination.media.path),
+                        ),
                       ),
-                    ),
-                    SizedBox(height: gap),
-                    Expanded(
-                      flex: 4,
-                      child: TileArea(onOpenRoute: (route) => _open(context, route)),
-                    ),
-                  ],
+                      SizedBox(height: gap),
+                      HomeWeatherCard(units: units),
+                      SizedBox(height: gap),
+                      Expanded(
+                        child: HomeMapCard(
+                          onOpenMaps: () => _open(context, FeatureDestination.navigation.path),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -219,8 +295,9 @@ class _WideLayout extends StatelessWidget {
   }
 }
 
-/// Short landscape (1280×480, 800×480 units; phones on their side):
-/// icon rail │ status line over hero + narrow media, chip strip below.
+/// Short landscape (1280×480, 800×480 units; phones on their side), under
+/// the compact status bar and beside the icon rail: hero + narrow media,
+/// chip strip below.
 class _CompactLandscapeLayout extends StatelessWidget {
   const _CompactLandscapeLayout({required this.screen});
 
@@ -229,63 +306,38 @@ class _CompactLandscapeLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gap = HomeMetrics.gap(screen);
-    final state = context.watch<DashboardCubit>().state;
-    final cubit = context.read<DashboardCubit>();
     return Padding(
       padding: EdgeInsets.all(gap),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _rail(context, HomeLayout.compactLandscape, screen),
-          SizedBox(width: gap),
           Expanded(
-            child: Column(
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(
-                  height: 44,
-                  child: HeroHeader(
-                    compact: true,
-                    units: state.units,
-                    use24Hour: state.use24HourClock,
-                    showWeather: false, // a chip in the strip below
-                    onToggleClock: () => saveDashboardChange(
-                      context,
-                      () => cubit.setUse24HourClock(value: !state.use24HourClock),
-                    ),
-                  ),
-                ),
-                SizedBox(height: gap),
                 Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: HeroPanel(
-                          actions: _heroActions(context),
-                          showHeader: false,
-                          speedFontSize: 84,
-                          destinationHeight: 48,
-                          padding: const EdgeInsets.all(14),
-                        ),
-                      ),
-                      SizedBox(width: gap),
-                      SizedBox(
-                        width: HomeMetrics.compactMediaWidth(screen.width),
-                        child: HomeMediaPanel(
-                          onOpenMedia: () => _open(context, FeatureDestination.media.path),
-                        ),
-                      ),
-                    ],
+                  child: HeroPanel(
+                    actions: _heroActions(context),
+                    showHeader: false,
+                    speedFontSize: 84,
+                    destinationHeight: 48,
+                    padding: const EdgeInsets.all(14),
                   ),
                 ),
-                SizedBox(height: gap),
+                SizedBox(width: gap),
                 SizedBox(
-                  height: 52,
-                  child: TileChipStrip(columns: 2, onOpenRoute: (route) => _open(context, route)),
+                  width: HomeMetrics.compactMediaWidth(screen.width),
+                  child: HomeMediaPanel(
+                    onOpenMedia: () => _open(context, FeatureDestination.media.path),
+                  ),
                 ),
               ],
             ),
+          ),
+          SizedBox(height: gap),
+          SizedBox(
+            height: 52,
+            child: TileChipStrip(columns: 2, onOpenRoute: (route) => _open(context, route)),
           ),
         ],
       ),
@@ -395,12 +447,6 @@ class _BottomBar extends StatelessWidget {
   const _BottomBar();
 
   @override
-  Widget build(BuildContext context) {
-    final dock = context.select((DashboardCubit c) => c.state.dock);
-    return LauncherBottomBar(
-      dock: resolveDock(dock),
-      onOpen: (destination) => _open(context, destination.path),
-      onOpenSettings: () => _open(context, AppRoutes.settings),
-    );
-  }
+  Widget build(BuildContext context) =>
+      LauncherBottomBar(onOpen: (entry) => _openEntry(context, entry));
 }

@@ -5,7 +5,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/extensions/context_extensions.dart';
+import '../../../media/domain/entities/media_app.dart';
 import '../../../media/domain/entities/media_session.dart';
+import '../../../media/domain/media_catalog.dart';
+import '../../../media/presentation/bloc/media_library_cubit.dart';
 import '../../../media/presentation/bloc/media_player_cubit.dart';
 import '../../../media/presentation/bloc/volume_cubit.dart';
 import '../../../media/presentation/formatting/media_format.dart';
@@ -23,25 +26,32 @@ class HomeMediaPanel extends StatelessWidget {
 
   final VoidCallback onOpenMedia;
 
+  /// Nothing to show or control: the empty state, without controls.
+  static bool isEmpty(MediaSession? session) =>
+      session == null || !session.hasTrack && !session.isPlaying;
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<MediaPlayerCubit>().state;
     final session = state.current;
+    final empty = session == null || isEmpty(session);
     return DashboardPanel(
       // Tapping outside the controls opens the full Media Center.
       onTap: onOpenMedia,
-      semanticLabel: session == null
-          ? 'Media'
+      // Waiting for a player: a dashed outline (mockup 05).
+      dashed: empty,
+      semanticLabel: empty
+          ? 'Media. Open Media'
           : 'Now playing ${session.title ?? session.appName}'
-                '${session.artist == null ? '' : ' by ${session.artist}'}',
+                '${session.artist == null ? '' : ' by ${session.artist}'}. Open Media',
       child: LayoutBuilder(
         builder: (context, constraints) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Header(session: session, onOpenMedia: onOpenMedia),
-            const SizedBox(height: AppSpacing.sm),
+            _Header(session: empty ? null : session),
+            const SizedBox(height: AppSpacing.md),
             Expanded(
-              child: session == null || !session.hasTrack && !session.isPlaying
+              child: empty
                   ? _EmptyState(access: state.access, onOpenMedia: onOpenMedia)
                   : _NowPlaying(session: session, height: constraints.maxHeight),
             ),
@@ -52,47 +62,55 @@ class HomeMediaPanel extends StatelessWidget {
   }
 }
 
+/// "LIVE RADIO" for a tuner, "NOW PLAYING · app" otherwise, "MEDIA" with
+/// nothing to show (mockups 02 and 05).
 class _Header extends StatelessWidget {
-  const _Header({required this.session, required this.onOpenMedia});
+  const _Header({required this.session});
 
   final MediaSession? session;
-  final VoidCallback onOpenMedia;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Icon(Icons.graphic_eq_rounded, size: 18, color: context.colors.primary),
-      const SizedBox(width: AppSpacing.sm),
-      // One run, so the source app is what gets cut short, not the label.
-      Expanded(
-        child: Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(
-                text: 'NOW PLAYING',
-                style: context.textStyles.labelSmall?.copyWith(letterSpacing: 1.6),
-              ),
-              if (session case final playing?)
-                TextSpan(text: '  ·  ${playing.appName}', style: context.textStyles.labelSmall),
-            ],
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final session = this.session;
+    final label = context.textStyles.labelSmall?.copyWith(letterSpacing: 1.8);
+    return Row(
+      children: [
+        // One run, so the source app is what gets cut short, not the label.
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              children: switch (session) {
+                null => [TextSpan(text: 'MEDIA', style: label)],
+                _ when session.sourceKind == MediaSourceKind.radio => [
+                  TextSpan(
+                    text: 'LIVE RADIO',
+                    style: label?.copyWith(color: colors.primary),
+                  ),
+                ],
+                _ => [
+                  TextSpan(
+                    text: 'NOW PLAYING',
+                    style: label?.copyWith(color: colors.primary),
+                  ),
+                  TextSpan(text: '  ·  ${session.appName}', style: label),
+                ],
+              },
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
         ),
-      ),
-      const DemoBadge(),
-      SizedBox.square(
-        dimension: 40,
-        child: IconButton(
-          tooltip: 'Open media',
-          padding: EdgeInsets.zero,
-          iconSize: 22,
-          icon: const Icon(Icons.open_in_full_rounded),
-          onPressed: onOpenMedia,
-        ),
-      ),
-    ],
-  );
+        const DemoBadge(),
+        if (session != null && session.isPlaying) ...[
+          const SizedBox(width: AppSpacing.sm),
+          ExcludeSemantics(
+            child: Icon(Icons.graphic_eq_rounded, size: 18, color: colors.onSurfaceVariant),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 class _NowPlaying extends StatelessWidget {
@@ -101,28 +119,37 @@ class _NowPlaying extends StatelessWidget {
   final MediaSession session;
   final double height;
 
+  /// Mockup 02: 76 px artwork beside the title.
+  static const double artSize = 76;
+
+  /// Below this the artwork and title get no more room, so the controls
+  /// drop to their smaller size.
+  static const double _minInfoHeight = 48;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final showProgress = !session.isLive && session.position != null;
-      final controlsHeight = constraints.maxHeight >= 200 ? 80.0 : 64.0;
-      // Bar plus one line of times, at the user's text size.
-      final progressHeight = showProgress
-          ? 14 +
-                MediaQuery.textScalerOf(
-                      context,
-                    ).scale(context.textStyles.labelSmall?.fontSize ?? 12) *
-                    1.4
-          : 0.0;
-      final infoHeight = constraints.maxHeight - controlsHeight - progressHeight;
-      final art = math.min(infoHeight, constraints.maxWidth * 0.38);
-      final stacked = infoHeight >= 220 && constraints.maxWidth >= 260;
       final text = context.textStyles;
       // Line budget at the user's text size, so large text drops the
       // second title line and then the artist instead of clipping.
       final scaler = MediaQuery.textScalerOf(context);
       final titleLine = scaler.scale(text.titleLarge?.fontSize ?? 22) * 1.35;
       final artistLine = scaler.scale(text.bodyMedium?.fontSize ?? 16) * 1.5;
+      // Bar plus one line of times, at the user's text size. Dropped when
+      // it would leave no line for the title.
+      final barHeight = 14 + scaler.scale(context.textStyles.labelSmall?.fontSize ?? 12) * 1.4;
+      final showProgress =
+          !session.isLive &&
+          session.position != null &&
+          constraints.maxHeight - _Controls.playSmall - barHeight - AppSpacing.md >= titleLine;
+      final progressHeight = showProgress ? barHeight : 0.0;
+      final large =
+          constraints.maxHeight - _Controls.playLarge - progressHeight - AppSpacing.md >=
+          _minInfoHeight;
+      final controlsHeight = large ? _Controls.playLarge : _Controls.playSmall;
+      final infoHeight = constraints.maxHeight - controlsHeight - progressHeight - AppSpacing.md;
+      final stacked = infoHeight >= 220 && constraints.maxWidth >= 260;
+      final art = math.min(math.min(infoHeight, constraints.maxWidth * 0.38), artSize);
       final titleLines = stacked || infoHeight >= titleLine * 2 + artistLine ? 2 : 1;
       final showArtist = infoHeight >= titleLine * titleLines + artistLine;
       final titles = Column(
@@ -167,7 +194,7 @@ class _NowPlaying extends StatelessWidget {
                           dimension: art,
                           child: MediaArtwork(session: session),
                         ),
-                        const SizedBox(width: AppSpacing.md),
+                        const SizedBox(width: AppSpacing.md + AppSpacing.xxs),
                       ],
                       Expanded(child: titles),
                     ],
@@ -178,9 +205,10 @@ class _NowPlaying extends StatelessWidget {
               height: progressHeight,
               child: _Progress(session: session),
             ),
+          const SizedBox(height: AppSpacing.md),
           SizedBox(
             height: controlsHeight,
-            child: _Controls(session: session, large: controlsHeight >= 80),
+            child: _Controls(session: session, large: large),
           ),
         ],
       );
@@ -223,46 +251,136 @@ class _Progress extends StatelessWidget {
   );
 }
 
+/// Mockup `.cb` buttons: s3 rounded squares beside a larger Ion Play,
+/// spread across the panel. They shrink to the touch minimum before the
+/// row scales down.
 class _Controls extends StatelessWidget {
   const _Controls({required this.session, required this.large});
 
   final MediaSession session;
   final bool large;
 
+  /// Mockup 02: 74 px Play, 60 px side buttons.
+  static const double playLarge = 74;
+  static const double playSmall = 60;
+  static const double sideLarge = 60;
+  static const double sideSmall = AppSpacing.minTouchTarget;
+
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<MediaPlayerCubit>();
+    final volume = context.select((VolumeCubit c) => c.state.status);
+    final hasVolume = volume != null && volume.adjustable;
     final playing = session.isPlaying;
-    final side = large ? 36.0 : 30.0;
-    return FittedBox(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final sideCount = hasVolume ? 3 : 2;
+        var play = large ? playLarge : playSmall;
+        var side = large ? sideLarge : sideSmall;
+        if (play + side * sideCount > constraints.maxWidth) {
+          play = playSmall;
+          side = sideSmall;
+        }
+        final buttons = [
+          _SideButton(
+            size: side,
             tooltip: 'Previous',
-            iconSize: side,
-            icon: const Icon(Icons.skip_previous_rounded),
+            icon: Icons.skip_previous_rounded,
             onPressed: session.can(MediaControl.previous) ? cubit.skipPrevious : null,
           ),
-          const SizedBox(width: AppSpacing.md),
-          SizedBox.square(
-            dimension: large ? 72 : 60,
-            child: IconButton.filled(
-              tooltip: playing ? 'Pause' : 'Play',
-              iconSize: large ? 40 : 34,
-              icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
-              onPressed: session.canTogglePlayback ? cubit.togglePlayPause : null,
-            ),
+          _PlayButton(
+            size: play,
+            playing: playing,
+            onPressed: session.canTogglePlayback ? cubit.togglePlayPause : null,
           ),
-          const SizedBox(width: AppSpacing.md),
-          IconButton(
+          _SideButton(
+            size: side,
             tooltip: 'Next',
-            iconSize: side,
-            icon: const Icon(Icons.skip_next_rounded),
+            icon: Icons.skip_next_rounded,
             onPressed: session.can(MediaControl.next) ? cubit.skipNext : null,
           ),
-          const _VolumeButton(),
+          if (hasVolume) _VolumeButton(size: side),
+        ];
+        final fits = play + side * sideCount <= constraints.maxWidth;
+        return fits
+            ? Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: buttons)
+            : FittedBox(
+                child: Row(mainAxisSize: MainAxisSize.min, children: buttons),
+              );
+      },
+    );
+  }
+}
+
+/// Mockup `.cb`: an s3 square with 18 px corners.
+const BorderRadius _sideRadius = BorderRadius.all(Radius.circular(18));
+
+ButtonStyle _sideStyle(BuildContext context, double size) {
+  final colors = context.colors;
+  return IconButton.styleFrom(
+    fixedSize: Size.square(size),
+    minimumSize: Size.square(size),
+    backgroundColor: colors.surfaceContainerHigh,
+    foregroundColor: colors.onSurface,
+    disabledBackgroundColor: colors.surfaceContainerHigh.withValues(alpha: 0.5),
+    shape: const RoundedRectangleBorder(borderRadius: _sideRadius),
+    iconSize: 26,
+  );
+}
+
+class _SideButton extends StatelessWidget {
+  const _SideButton({
+    required this.size,
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final double size;
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: tooltip,
+    style: _sideStyle(context, size),
+    icon: Icon(icon),
+    onPressed: onPressed,
+  );
+}
+
+/// Mockup `.cb.play`: an Ion square with 24 px corners and a soft glow.
+class _PlayButton extends StatelessWidget {
+  const _PlayButton({required this.size, required this.playing, required this.onPressed});
+
+  final double size;
+  final bool playing;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: AppRadius.xlAll,
+        boxShadow: [
+          if (onPressed != null)
+            BoxShadow(color: context.semanticColors.accentGlow, blurRadius: 26),
         ],
+      ),
+      child: IconButton.filled(
+        tooltip: playing ? 'Pause' : 'Play',
+        style: IconButton.styleFrom(
+          fixedSize: Size.square(size),
+          minimumSize: Size.square(size),
+          backgroundColor: colors.primary,
+          foregroundColor: colors.onPrimary,
+          shape: const RoundedRectangleBorder(borderRadius: AppRadius.xlAll),
+          iconSize: size * 0.48,
+        ),
+        icon: Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+        onPressed: onPressed,
       ),
     );
   }
@@ -270,63 +388,65 @@ class _Controls extends StatelessWidget {
 
 /// Media volume, only where the platform lets VELTRIX change it.
 class _VolumeButton extends StatelessWidget {
-  const _VolumeButton();
+  const _VolumeButton({required this.size});
+
+  final double size;
 
   @override
   Widget build(BuildContext context) {
     final volume = context.watch<VolumeCubit>();
     final status = volume.state.status;
     if (status == null || !status.adjustable) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(left: AppSpacing.md),
-      child: MenuAnchor(
-        alignmentOffset: const Offset(-160, 0),
-        menuChildren: [
-          BlocBuilder<VolumeCubit, VolumeState>(
-            bloc: volume,
-            builder: (context, state) {
-              final current = state.status;
-              if (current == null) return const SizedBox.shrink();
-              return SizedBox(
-                width: 260,
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip: current.muted ? 'Unmute' : 'Mute',
-                      icon: Icon(
-                        current.muted ? Icons.volume_off_rounded : Icons.volume_down_rounded,
-                      ),
-                      onPressed: volume.toggleMute,
+    return MenuAnchor(
+      alignmentOffset: const Offset(-160, 0),
+      menuChildren: [
+        BlocBuilder<VolumeCubit, VolumeState>(
+          bloc: volume,
+          builder: (context, state) {
+            final current = state.status;
+            if (current == null) return const SizedBox.shrink();
+            return SizedBox(
+              width: 260,
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: current.muted ? 'Unmute' : 'Mute',
+                    icon: Icon(
+                      current.muted ? Icons.volume_off_rounded : Icons.volume_down_rounded,
                     ),
-                    Expanded(
-                      child: Slider(
-                        value: current.volume.toDouble().clamp(
-                          current.minVolume.toDouble(),
-                          current.maxVolume.toDouble(),
-                        ),
-                        min: current.minVolume.toDouble(),
-                        max: math.max(current.maxVolume, current.minVolume + 1).toDouble(),
-                        label: '${current.volume}',
-                        onChanged: (value) => volume.setVolume(value.round()),
+                    onPressed: volume.toggleMute,
+                  ),
+                  Expanded(
+                    child: Slider(
+                      value: current.volume.toDouble().clamp(
+                        current.minVolume.toDouble(),
+                        current.maxVolume.toDouble(),
                       ),
+                      min: current.minVolume.toDouble(),
+                      max: math.max(current.maxVolume, current.minVolume + 1).toDouble(),
+                      label: '${current.volume}',
+                      onChanged: (value) => volume.setVolume(value.round()),
                     ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ],
-        builder: (context, controller, _) => IconButton(
-          tooltip: 'Volume',
-          iconSize: 28,
-          icon: Icon(status.muted ? Icons.volume_off_rounded : Icons.volume_up_rounded),
-          onPressed: () => controller.isOpen ? controller.close() : controller.open(),
+                  ),
+                ],
+              ),
+            );
+          },
         ),
+      ],
+      builder: (context, controller, _) => IconButton(
+        tooltip: 'Volume',
+        style: _sideStyle(context, size),
+        icon: Icon(status.muted ? Icons.volume_off_rounded : Icons.volume_up_rounded),
+        onPressed: () => controller.isOpen ? controller.close() : controller.open(),
       ),
     );
   }
 }
 
+/// Nothing to control: say why, offer the one action that helps, and show
+/// no transport controls (mockup 05: "Nothing playing · No controls until
+/// a player is active · Open Spotify").
 class _EmptyState extends StatelessWidget {
   const _EmptyState({required this.access, required this.onOpenMedia});
 
@@ -335,63 +455,89 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (icon, title, body, action, onAction) = switch (access) {
-      null => (Icons.hourglass_empty_rounded, 'Checking media…', null, null, null),
+    final library = context.watch<MediaLibraryCubit>().state;
+    final player = library.supported ? library.defaultPlayer : null;
+    final (title, body, action, onAction) = switch (access) {
+      null => ('Checking media…', null, null, null),
       MediaAccess.needsPermission => (
-        Icons.notifications_active_rounded,
         'Connect your music',
         'Allow notification access so VELTRIX can show and control what is playing.',
         'Allow access',
         context.read<MediaPlayerCubit>().openAccessSettings,
       ),
       MediaAccess.unsupported => (
-        Icons.music_off_rounded,
         'Media control unavailable',
         'This device does not share other apps’ playback.',
         'Open Media',
         onOpenMedia,
       ),
       MediaAccess.granted => (
-        Icons.music_note_rounded,
         'Nothing playing',
-        'Start music in your player app.',
-        'Open Media',
-        onOpenMedia,
+        'No controls until a player is active.',
+        player == null ? 'Open Media' : 'Open ${player.label}',
+        player == null ? onOpenMedia : () => _openPlayer(context, player),
       ),
     };
+    final text = context.textStyles;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final roomy = constraints.maxHeight >= 150;
-        return Center(
-          child: SingleChildScrollView(
-            physics: const NeverScrollableScrollPhysics(),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (roomy) ...[
-                  Icon(icon, size: 40, color: context.colors.onSurfaceVariant),
-                  const SizedBox(height: AppSpacing.sm),
-                ],
-                Text(title, textAlign: TextAlign.center, style: context.textStyles.titleMedium),
-                if (body != null && roomy) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    body,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.textStyles.bodySmall,
-                  ),
-                ],
-                if (action != null && constraints.maxHeight >= 96) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  FilledButton.tonal(onPressed: () => onAction?.call(), child: Text(action)),
-                ],
+        final scaler = MediaQuery.textScalerOf(context);
+        final titleHeight = scaler.scale(text.titleLarge?.fontSize ?? 22) * 1.35;
+        final bodyHeight = scaler.scale(text.bodyMedium?.fontSize ?? 16) * 1.5;
+        final showAction =
+            action != null &&
+            constraints.maxHeight >= titleHeight + AppSpacing.md + AppSpacing.minTouchTarget;
+        final showBody =
+            body != null &&
+            constraints.maxHeight >=
+                titleHeight +
+                    AppSpacing.sm +
+                    bodyHeight +
+                    (showAction ? AppSpacing.md + AppSpacing.minTouchTarget : 0);
+        return SingleChildScrollView(
+          physics: const NeverScrollableScrollPhysics(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+              ),
+              if (showBody) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  body,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.bodyMedium?.copyWith(color: context.colors.onSurfaceVariant),
+                ),
               ],
-            ),
+              if (showAction) ...[
+                const SizedBox(height: AppSpacing.md),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, AppSpacing.minTouchTarget),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg + AppSpacing.xxs),
+                    shape: const StadiumBorder(),
+                  ),
+                  onPressed: () => onAction?.call(),
+                  child: Text(action, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ],
+            ],
           ),
         );
       },
     );
+  }
+
+  Future<void> _openPlayer(BuildContext context, MediaApp app) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await context.read<MediaLibraryCubit>().open(app.packageName)) {
+      messenger.showSnackBar(SnackBar(content: Text("Couldn't open ${app.label}")));
+    }
   }
 }

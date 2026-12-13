@@ -10,7 +10,6 @@ final class DashboardState extends Equatable {
     this.showSeconds = false,
     this.units = UnitSystem.metric,
     this.editing = false,
-    this.dock = DashboardCatalog.defaultDock,
     this.homeStyle = HomeStyle.hero,
   });
 
@@ -35,9 +34,6 @@ final class DashboardState extends Equatable {
   final UnitSystem units;
   final bool editing;
 
-  /// Modules pinned to the rail / bottom bar, by `FeatureDestination` name.
-  final List<String> dock;
-
   /// The chosen Home arrangement (only wide and short landscape use it).
   final HomeStyle homeStyle;
 
@@ -56,7 +52,6 @@ final class DashboardState extends Equatable {
     List<String>? favoriteIds,
     bool? use24HourClock,
     bool? editing,
-    List<String>? dock,
     HomeStyle? homeStyle,
   }) => DashboardState(
     loaded: loaded,
@@ -67,7 +62,6 @@ final class DashboardState extends Equatable {
     showSeconds: showSeconds,
     units: units,
     editing: editing ?? this.editing,
-    dock: dock ?? this.dock,
     homeStyle: homeStyle ?? this.homeStyle,
   );
 
@@ -81,7 +75,6 @@ final class DashboardState extends Equatable {
     showSeconds,
     units,
     editing,
-    dock,
     homeStyle,
   ];
 }

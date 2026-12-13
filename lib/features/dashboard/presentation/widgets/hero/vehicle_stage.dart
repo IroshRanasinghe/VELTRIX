@@ -16,10 +16,28 @@ import '../home_common.dart';
 /// illustration and says so, rather than implying it is the driver's car.
 /// Tapping opens the Garage.
 class VehicleStage extends StatelessWidget {
-  const VehicleStage({required this.onOpenGarage, this.showCaption = true, super.key});
+  const VehicleStage({
+    required this.onOpenGarage,
+    this.showCaption = true,
+    this.captionForSavedVehicle = true,
+    this.showPlatform = true,
+    this.carScale = 1,
+    super.key,
+  });
 
   final VoidCallback onOpenGarage;
   final bool showCaption;
+
+  /// Off on the wide hero (mockup 02 draws the saved car bare). The generic
+  /// illustration always says what it is, so it keeps its caption.
+  final bool captionForSavedVehicle;
+
+  /// The artwork's own turntable. Off where the screen draws its own rings
+  /// (the wide hero, mockup 02).
+  final bool showPlatform;
+
+  /// See [VehiclePreview.carScale].
+  final double carScale;
 
   @override
   Widget build(BuildContext context) {
@@ -45,10 +63,16 @@ class VehicleStage extends StatelessWidget {
                   ? const SizedBox.expand()
                   : VehiclePreview(
                       vehicle: vehicle,
-                      placeholder: const VehicleArtwork(bodyStyle: VehicleBodyStyle.hatchback),
+                      showPlatform: showPlatform,
+                      carScale: carScale,
+                      placeholder: VehicleArtwork(
+                        bodyStyle: VehicleBodyStyle.hatchback,
+                        showPlatform: showPlatform,
+                        carScale: carScale,
+                      ),
                     ),
             ),
-            if (showCaption) ...[
+            if (showCaption && (vehicle == null || captionForSavedVehicle)) ...[
               const SizedBox(height: AppSpacing.xs),
               Eyebrow(
                 vehicle == null
@@ -68,10 +92,13 @@ class VehicleStage extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
-                  Text(
-                    vehicle == null ? 'Open Garage ›' : 'Garage ›',
-                    maxLines: 1,
-                    style: context.textStyles.bodySmall?.copyWith(color: colors.primary),
+                  Flexible(
+                    child: Text(
+                      vehicle == null ? 'Open Garage ›' : 'Garage ›',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.textStyles.bodySmall?.copyWith(color: colors.primary),
+                    ),
                   ),
                 ],
               ),

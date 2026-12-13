@@ -17,17 +17,24 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:veltrix/app/router/app_routes.dart';
 import 'package:veltrix/core/di/injection.dart';
+import 'package:veltrix/core/errors/failures.dart';
 import 'package:veltrix/core/utils/result.dart';
+import 'package:veltrix/features/connectivity/domain/repositories/network_repository.dart';
 import 'package:veltrix/features/dashboard/domain/entities/power_status.dart';
+import 'package:veltrix/features/dashboard/presentation/bloc/weather_cubit.dart';
+import 'package:veltrix/features/dashboard/presentation/pages/home_dashboard_page.dart';
+import 'package:veltrix/features/media/domain/entities/media_session.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/settings_routes.dart';
 import 'package:veltrix/features/vehicle/domain/entities/vehicle_profile.dart';
 import 'package:veltrix/features/vehicle/presentation/widgets/vehicle_artwork.dart';
 import 'package:veltrix/shared/models/theme_options.dart';
 
+import '../../test/helpers/connectivity_fakes.dart';
 import '../../test/helpers/dashboard_fakes.dart';
 import '../../test/helpers/media_fakes.dart';
 import '../../test/helpers/pump_app.dart';
@@ -52,6 +59,9 @@ void main() {
   tearDown(getIt.reset);
 
   _render('02-home-hero', _hd, AppRoutes.home);
+  // Mockup 05: no GPS fix, no internet (weather paused after an earlier
+  // reading), nothing playing.
+  _render('05-home-nothing', _hd, AppRoutes.home, nothing: true, offline: true);
   _render('25-home-short', const Size(1280, 480), AppRoutes.home);
   _render('26-home-phone', const Size(390, 844), AppRoutes.home);
   _render('06-garage', _hd, FeatureDestination.vehicle.path);
@@ -62,11 +72,31 @@ void main() {
   // Mockups 20 and 23 are drawn in daylight.
   _render('20-settings-my-vehicle', _hd, SettingsGroup.myVehicle.path, stored: _daylight);
   _render('23-settings-about', _hd, SettingsGroup.about.path, stored: _daylight);
+  // Mockup 11's mix: a live fix moving at 43 km/h heading NE (15 of 27
+  // satellites), network offline, OBD-II not set up.
+  _render(
+    '11-status',
+    _hd,
+    FeatureDestination.connectivity.path,
+    offline: true,
+    speedMps: 12,
+    heading: 42,
+  );
+  _render('12-gps-status', _hd, AppRoutes.gpsStatus, offline: true);
 }
 
 const _daylight = AppSettings(theme: ThemePreferences(dayNight: DayNightMode.alwaysDay));
 
-void _render(String name, Size size, String location, {AppSettings stored = const AppSettings()}) {
+void _render(
+  String name,
+  Size size,
+  String location, {
+  AppSettings stored = const AppSettings(),
+  bool offline = false,
+  bool nothing = false,
+  double speedMps = 0,
+  double heading = 45,
+}) {
   testWidgets('render $name', (tester) async {
     debugDisableShadows = false;
     tester.view
@@ -79,12 +109,28 @@ void _render(String name, Size size, String location, {AppSettings stored = cons
       stored: stored,
       weather: FakeWeatherRepository(result: Success(sampleWeather)),
       power: FakePowerRepository(device: const DeviceBattery(levelPercent: 82, charging: false)),
-      media: FakeMediaSessionRepository(samplePlaying),
+      media: nothing
+          ? FakeMediaSessionRepository(const MediaSessionsSnapshot(access: MediaAccess.granted))
+          : FakeMediaSessionRepository(samplePlaying),
       vehicleProfiles: FakeVehicleProfileRepository(_aqua),
+      network: FakeNetworkRepository(offline ? NetworkKind.none : NetworkKind.wifi),
+      gnss: FakeGnssRepository(initial: sampleSatellites()),
     );
     await app.pump(tester, initialLocation: location);
-    // A live, stationary GPS fix (mockup 02 shows 0 km/h).
-    app.locationRepository.emit(fixAt(DateTime.now(), speedMps: 0, heading: 45));
+    if (nothing) {
+      // An earlier reading, then the connection drops; GPS never fixes.
+      final weather = tester.element(find.byType(HomeDashboardView)).read<WeatherCubit>();
+      await weather.updateLocation(6.9271, 79.8612);
+      app.weatherRepository.result = const Failed(
+        NetworkFailure(NetworkFailureReason.noConnection),
+      );
+      await weather.refresh();
+    } else {
+      // A live, stationary GPS fix (mockup 02 shows 0 km/h).
+      app.locationRepository.emit(
+        fixAt(DateTime.now(), speedMps: speedMps, heading: heading, accuracy: 3),
+      );
+    }
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 

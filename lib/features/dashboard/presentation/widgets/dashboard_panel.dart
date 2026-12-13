@@ -23,14 +23,15 @@ enum TileDensity {
   bool get isRoomy => this == roomy;
 }
 
-/// Surface every dashboard widget sits on: layered gradient, hairline
-/// border and large radius, tappable as a whole.
+/// Surface every dashboard widget sits on (mockup `.panel`: s2 fill,
+/// hairline border, 20 px corners), tappable as a whole.
 class DashboardPanel extends StatelessWidget {
   const DashboardPanel({
     required this.child,
     this.onTap,
     this.semanticLabel,
     this.highlight = false,
+    this.dashed = false,
     this.padding,
     super.key,
   });
@@ -41,63 +42,103 @@ class DashboardPanel extends StatelessWidget {
 
   /// Accent-tinted surface for primary actions (e.g. Navigation).
   final bool highlight;
+
+  /// Dashed border: a panel waiting for something to show (mockup 05's
+  /// "Nothing playing").
+  final bool dashed;
   final EdgeInsetsGeometry? padding;
 
-  static const BorderRadius radius = AppRadius.xlAll;
+  static const BorderRadius radius = AppRadius.panelAll;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final gradient = highlight
-        ? LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color.alphaBlend(scheme.primary.withValues(alpha: 0.28), scheme.surfaceContainerHigh),
-              Color.alphaBlend(scheme.primary.withValues(alpha: 0.08), scheme.surfaceContainer),
-            ],
-          )
-        : LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [scheme.surfaceContainerHigh, scheme.surfaceContainer],
-          );
-    return Semantics(
-      container: true,
-      button: onTap != null,
-      label: semanticLabel,
-      child: Material(
-        type: MaterialType.transparency,
-        child: Ink(
-          decoration: BoxDecoration(
-            gradient: gradient,
-            borderRadius: radius,
-            border: Border.all(
-              color: highlight ? scheme.primary.withValues(alpha: 0.45) : scheme.outlineVariant,
-            ),
-          ),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: radius,
-            // Tighter padding on small tiles (short head units) leaves room
-            // for content instead of empty margin.
-            child: LayoutBuilder(
-              builder: (context, constraints) => Padding(
-                padding:
-                    padding ??
-                    EdgeInsets.all(
-                      constraints.maxHeight < 110 || constraints.maxWidth < 140
-                          ? AppSpacing.md
-                          : AppSpacing.lg,
+    final borderColor = highlight ? scheme.primary.withValues(alpha: 0.45) : scheme.outlineVariant;
+    final panel = Material(
+      type: MaterialType.transparency,
+      child: Ink(
+        decoration: BoxDecoration(
+          color: highlight ? null : scheme.surfaceContainer,
+          gradient: highlight
+              ? LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color.alphaBlend(
+                      scheme.primary.withValues(alpha: 0.28),
+                      scheme.surfaceContainerHigh,
                     ),
-                child: child,
-              ),
+                    Color.alphaBlend(
+                      scheme.primary.withValues(alpha: 0.08),
+                      scheme.surfaceContainer,
+                    ),
+                  ],
+                )
+              : null,
+          borderRadius: radius,
+          border: dashed ? null : Border.all(color: borderColor),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          // Tighter padding on small tiles (short head units) leaves room
+          // for content instead of empty margin.
+          child: LayoutBuilder(
+            builder: (context, constraints) => Padding(
+              padding:
+                  padding ??
+                  EdgeInsets.all(
+                    constraints.maxHeight < 110 || constraints.maxWidth < 140
+                        ? AppSpacing.md
+                        : AppSpacing.lg,
+                  ),
+              child: child,
             ),
           ),
         ),
       ),
     );
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      label: semanticLabel,
+      child: dashed
+          ? CustomPaint(
+              foregroundPainter: _DashedBorderPainter(color: borderColor, radius: radius),
+              child: panel,
+            )
+          : panel,
+    );
   }
+}
+
+/// A 1 px dashed rounded-rectangle outline (CSS `border-style: dashed`).
+class _DashedBorderPainter extends CustomPainter {
+  const _DashedBorderPainter({required this.color, required this.radius});
+
+  final Color color;
+  final BorderRadius radius;
+
+  /// Dash and gap lengths, as browsers draw a 1 px dashed border.
+  static const double _dash = 4;
+  static const double _gap = 3;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outline = Path()..addRRect(radius.toRRect(Offset.zero & size).deflate(0.5));
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    for (final metric in outline.computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += _dash + _gap) {
+        canvas.drawPath(metric.extractPath(d, d + _dash), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorderPainter old) => old.color != color || old.radius != radius;
 }
 
 /// Small uppercase caption with an icon, at the top of a tile.

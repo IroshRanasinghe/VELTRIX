@@ -20,6 +20,7 @@ import 'package:veltrix/features/dashboard/presentation/widgets/cockpit/speed_ga
 import 'package:veltrix/features/dashboard/presentation/widgets/media_panel.dart';
 import 'package:veltrix/features/dashboard/presentation/widgets/tile_area.dart';
 import 'package:veltrix/features/media/domain/entities/audio_status.dart';
+import 'package:veltrix/features/media/presentation/bloc/media_library_cubit.dart';
 import 'package:veltrix/features/media/presentation/bloc/media_player_cubit.dart';
 import 'package:veltrix/features/media/presentation/bloc/volume_cubit.dart';
 import 'package:veltrix/features/media/presentation/widgets/player_controls.dart';
@@ -90,7 +91,15 @@ class _Rig {
     this.weather = WeatherCubit(
       FakeWeatherRepository(result: weather ? Success(sampleWeather) : null),
     );
-    media = MediaPlayerCubit(FakeMediaSessionRepository(playing ? samplePlaying : null));
+    final sessions = FakeMediaSessionRepository(playing ? samplePlaying : null);
+    media = MediaPlayerCubit(sessions);
+    // The media panel's empty state lists players (phase 1 task 10).
+    library = MediaLibraryCubit(
+      FakeMediaAppsRepository(),
+      sessions,
+      FakeRecentTracksRepository(),
+      FakeMediaPreferencesRepository(),
+    );
     volume = VolumeCubit(audioRepository);
     vehicle = MyVehicleCubit(FakeVehicleCatalogueRepository(), FakeVehicleProfileRepository(_aqua));
     places = PlacesCubit(FakePlacesRepository(savedPlaces));
@@ -107,6 +116,7 @@ class _Rig {
   late final TelemetryCubit telemetry;
   late final WeatherCubit weather;
   late final MediaPlayerCubit media;
+  late final MediaLibraryCubit library;
   late final VolumeCubit volume;
   late final MyVehicleCubit vehicle;
   late final PlacesCubit places;
@@ -137,12 +147,13 @@ class _Rig {
     addTearDown(router.dispose);
     await tester.pumpWidget(
       _ClosesOnDispose(
-        cubits: [telemetry, weather, media, volume, vehicle, places, general, ui],
+        cubits: [telemetry, weather, media, library, volume, vehicle, places, general, ui],
         child: MultiBlocProvider(
           providers: [
             BlocProvider.value(value: telemetry),
             BlocProvider.value(value: weather),
             BlocProvider.value(value: media),
+            BlocProvider.value(value: library),
             BlocProvider.value(value: volume),
             BlocProvider.value(value: vehicle),
             BlocProvider.value(value: places),
@@ -271,9 +282,7 @@ void main() {
     });
 
     testWidgets('a one-word address is never broken mid-word', (tester) async {
-      final rig = _Rig(
-        savedPlaces: {PlaceSlot.home: const SavedPlace(PlaceSlot.home, 'Negombo')},
-      );
+      final rig = _Rig(savedPlaces: {PlaceSlot.home: const SavedPlace(PlaceSlot.home, 'Negombo')});
       await rig.pump(tester, _atlas());
       final address = find.text('Negombo');
       expect(address, findsOneWidget);

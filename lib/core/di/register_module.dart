@@ -1,3 +1,4 @@
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -26,6 +27,10 @@ abstract class RegisterModule {
   /// Bundled assets (the vehicle catalogue). Swappable in tests.
   @lazySingleton
   AssetBundle get assetBundle => rootBundle;
+
+  /// Network link changes for the Status screen.
+  @lazySingleton
+  Connectivity get connectivity => Connectivity();
 
   @lazySingleton
   FlutterSecureStorage get flutterSecureStorage => const FlutterSecureStorage();
