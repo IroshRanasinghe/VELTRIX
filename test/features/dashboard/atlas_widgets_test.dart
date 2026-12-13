@@ -228,6 +228,63 @@ void main() {
       expect(opened, 1);
     });
 
+    testWidgets('a tap after the car moved opens maps at the live fix', (tester) async {
+      final h = Harness();
+      final provider = LoadedTileProvider(await _tileImage(tester));
+      await h.pump(tester, (l) => MapCard(onOpenMaps: () {}, tileProvider: provider, launcher: l));
+      await h.giveFix(tester);
+      await tester.pumpAndSettle();
+      h.location.emit(
+        LocationFix(latitude: 6.95, longitude: 79.9, timestamp: DateTime.utc(2026, 12, 12, 1)),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.descendant(of: find.byType(MapCard), matching: find.byType(InkWell)));
+      await tester.pump();
+      expect(h.launcher.calls, ['showLocation 6.95 79.9 googleMaps']);
+    });
+
+    testWidgets('a card showing only two tiles that both fail says needs internet', (tester) async {
+      final h = Harness();
+      await h.pump(
+        tester,
+        (l) => SizedBox(
+          width: 256,
+          height: 256,
+          child: MapCard(onOpenMaps: () {}, tileProvider: ThrowingTileProvider()),
+        ),
+        size: const Size(300, 300),
+      );
+      await h.giveFix(tester);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Map needs internet'), findsOneWidget);
+    });
+
+    testWidgets('a fix inside the follow window is applied when it ends', (tester) async {
+      var clock = DateTime.utc(2026, 12, 12, 8);
+      final h = Harness();
+      final provider = LoadedTileProvider(await _tileImage(tester));
+      await h.pump(
+        tester,
+        (l) => MapCard(onOpenMaps: () {}, tileProvider: provider, now: () => clock),
+      );
+      await h.giveFix(tester);
+      await tester.pumpAndSettle();
+      final controller = MapController.maybeOf(tester.element(find.byType(MarkerLayer)))!;
+      clock = clock.add(const Duration(seconds: 2));
+      h.location.emit(
+        LocationFix(latitude: 6.95, longitude: 79.8612, timestamp: DateTime.utc(2026, 12, 12)),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(controller.camera.center.latitude, fix.latitude, reason: 'too soon');
+      clock = clock.add(const Duration(seconds: 3));
+      await tester.pump(const Duration(seconds: 3));
+      expect(controller.camera.center.latitude, 6.95);
+    });
+
     testWidgets('a failed hand-off says so and does not report opened', (tester) async {
       final h = Harness();
       h.launcher.result = MapsHandoff.failed;

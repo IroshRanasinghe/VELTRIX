@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -83,6 +85,9 @@ class _MapCardState extends State<MapCard> {
   var _failures = 0;
   var _loaded = false;
   var _attempt = 0;
+  final _requested = <TileCoordinates>{};
+  final _failed = <TileCoordinates>{};
+  Timer? _trailing;
   late DateTime _lastRecentre;
 
   @override
@@ -96,13 +101,19 @@ class _MapCardState extends State<MapCard> {
 
   @override
   void dispose() {
+    _trailing?.cancel();
     _controller.dispose();
     // An injected provider belongs to its owner.
     if (widget.tileProvider == null) _provider.dispose();
     super.dispose();
   }
 
-  bool get _needsInternet => _failures >= MapCard.failureLimit && !_loaded;
+  /// Tiles cannot load: 3 failures, or every tile the card asked for has
+  /// failed (a small card shows only one or two), and none has loaded.
+  bool get _needsInternet =>
+      !_loaded &&
+      (_failures >= MapCard.failureLimit ||
+          (_requested.isNotEmpty && _failed.containsAll(_requested)));
 
   String get _tileUrl =>
       widget.tileUrl ??
@@ -110,9 +121,12 @@ class _MapCardState extends State<MapCard> {
           ? getIt<AppConfig>().mapTileUrl
           : AppConfig.defaultMapTileUrl);
 
-  void _tileFailed() {
+  void _tileFailed(TileCoordinates coordinates) {
     if (!mounted || _loaded) return;
-    setState(() => _failures++);
+    setState(() {
+      _failures++;
+      _failed.add(coordinates);
+    });
   }
 
   void _tileLoaded() {
@@ -127,18 +141,40 @@ class _MapCardState extends State<MapCard> {
     _failures = 0;
     _loaded = false;
     _mapReady = false;
+    _requested.clear();
+    _failed.clear();
+    _trailing?.cancel();
     _attempt++;
   });
 
-  void _follow(LocationFix fix) {
+  void _follow() {
     if (!_mapReady) return;
-    final now = widget.now();
-    if (now.difference(_lastRecentre) < widget.followInterval) return;
-    _lastRecentre = now;
+    final elapsed = widget.now().difference(_lastRecentre);
+    if (elapsed >= widget.followInterval) {
+      _trailing?.cancel();
+      _trailing = null;
+      return _recentre();
+    }
+    if (_trailing != null) return;
+    // Too soon: recentre once the interval is up, on whatever fix is latest
+    // by then, so the camera always ends on the newest position.
+    _trailing = Timer(widget.followInterval - elapsed, () {
+      _trailing = null;
+      if (mounted) _recentre();
+    });
+  }
+
+  void _recentre() {
+    final fix = context.read<TelemetryCubit>().state.fix;
+    if (fix == null || !_mapReady) return;
+    _lastRecentre = widget.now();
     _controller.move(LatLng(fix.latitude, fix.longitude), MapCard.zoom);
   }
 
-  Future<void> _openMaps(LocationFix fix) async {
+  Future<void> _openMaps() async {
+    // The live fix at tap time, not the one this build saw.
+    final fix = context.read<TelemetryCubit>().state.fix;
+    if (fix == null) return;
     final opened = await handOffToMaps(
       context,
       (l, app) => l.showLocation(fix.latitude, fix.longitude, preferred: app),
@@ -153,7 +189,7 @@ class _MapCardState extends State<MapCard> {
     final light = Theme.of(context).brightness == Brightness.light;
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: AppRadius.xlAll,
+        borderRadius: _radius,
         border: Border.all(color: colors.outlineVariant),
         color: colors.surfaceContainer,
         boxShadow: light
@@ -167,7 +203,7 @@ class _MapCardState extends State<MapCard> {
             : null,
       ),
       child: ClipRRect(
-        borderRadius: AppRadius.xlAll,
+        borderRadius: _radius,
         child: BlocSelector<TelemetryCubit, TelemetryState, bool>(
           selector: (state) => state.fix != null,
           builder: (context, hasFix) {
@@ -196,15 +232,16 @@ class _MapCardState extends State<MapCard> {
       userAgentPackageName: AppConstants.appName.toLowerCase(),
       tileProvider: _provider,
       maxNativeZoom: 19,
-      errorTileCallback: (_, _, _) => _tileFailed(),
+      errorTileCallback: (tile, _, _) => _tileFailed(tile.coordinates),
       tileBuilder: (context, tileWidget, tile) {
+        _requested.add(tile.coordinates);
         if (tile.loadFinishedAt != null && !tile.loadError) _tileLoaded();
         return tileWidget;
       },
     );
     return BlocListener<TelemetryCubit, TelemetryState>(
       listenWhen: (a, b) => a.fix != b.fix && b.fix != null,
-      listener: (context, state) => _follow(state.fix!),
+      listener: (context, state) => _follow(),
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -265,7 +302,7 @@ class _MapCardState extends State<MapCard> {
               excludeSemantics: true,
               child: Material(
                 type: MaterialType.transparency,
-                child: InkWell(onTap: () => _openMaps(fix)),
+                child: InkWell(onTap: _openMaps),
               ),
             ),
           ),
@@ -288,6 +325,9 @@ class _MapCardState extends State<MapCard> {
       ),
     );
   }
+
+  /// The mockup's panel radius (20), between `AppRadius.lg` and `xl`.
+  static const BorderRadius _radius = BorderRadius.all(Radius.circular(20));
 
   static const double _dotBox = 22;
 

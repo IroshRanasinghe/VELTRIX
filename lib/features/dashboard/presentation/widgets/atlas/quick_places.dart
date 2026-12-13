@@ -156,7 +156,7 @@ class _PlaceTile extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: QuickPlaces._tileHeight),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm + AppSpacing.xxs),
               child: Row(
                 children: [
                   Container(
@@ -168,7 +168,7 @@ class _PlaceTile extends StatelessWidget {
                     ),
                     child: Icon(icon, size: 20, color: colors.primary),
                   ),
-                  const SizedBox(width: AppSpacing.sm + AppSpacing.xxs),
+                  const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -186,10 +186,10 @@ class _PlaceTile extends StatelessWidget {
                         ),
                         Text(
                           subtitle,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: context.textStyles.bodySmall?.copyWith(
-                            fontSize: 12,
+                            fontSize: 11,
                             color: colors.onSurfaceVariant,
                           ),
                         ),
