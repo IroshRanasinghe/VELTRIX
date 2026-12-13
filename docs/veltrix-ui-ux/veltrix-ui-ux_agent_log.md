@@ -3715,3 +3715,530 @@ _Agent ID: a8641f72246bd078e_
 > **Fix round:** All findings addressed, no new Critical/Important breakage.
 
 _Agent ID: a362f295f90030b73_
+
+## Session 30 — 2026-12-13 — Phase 1 Task 8: implement Device status and GPS status (implementer)
+
+**You (dispatching `flutter-feature-developer-agent`):**
+
+> You are implementing Task 8: Device status and GPS status (mockups 11, 12) — part of the VELTRIX phase 1 plan (Flutter automotive launcher).
+>
+> ## Task Description
+> Read your task brief first — it is your requirements, with the exact values to use verbatim:
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-8-brief.md
+> Then read the binding global constraints: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/global-constraints.md
+>
+> ## Context
+> - Done so far: Tasks 1–7 (Garage with real car photos, preferences, DayNightCubit, DrivingStateCubit, Settings shell + Appearance/Driving/My vehicle/About). By owner decision nothing in Settings/Garage locks while moving (`moving_lock.dart` was deleted). App-wide cubits are passed into `VeltrixApp` as constructor params and provided above the router in `lib/app/app.dart`, with bootstrap wiring and `TestApp` (test/helpers/pump_app.dart) building/closing them via its keyed dispose wrapper — add `DeviceStatusCubit` the same way (controller ruling: it is app-wide, Task 9's status bar consumes it).
+> - `GeolocatorLocationRepository.watch()` is shared through `SharedLatestStream` (replay, completion propagates) — just call `watch()`. Use the same `SharedLatestStream` for the GNSS and Bluetooth channels (one native listener each).
+> - The owner insists the UI match the mockups literally. Targets (Read them): `/Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/mockup-shots/11-status.jpg` and `12-gps-status.jpg`. Match the 3×2 card grid, LIVE/OFFLINE/NOT SET UP pills, the "n of 6 sources available" header pill, the GPS page's stat tiles and per-satellite bar chart (used = Ion gradient, heard = muted), legend, and the green health note.
+> - Honest-data exceptions to the mockup (binding, CLAUDE.md honest-data rule wins): no "Restart GPS" button (the brief forbids it); drop "restarts 0" and "time to first fix" unless you have a real value; Bluetooth card shows only what the adapter state honestly tells you (on/off/unavailable) — no "Phone connected · Galaxy" unless you can really read it; Compass shows "—" unless a real heading (GPS course while moving) exists. Wherever you deviate from the mockup for honesty, say so in your report.
+> - Visual acceptance: extend `tool/render_screens/render_screens_test.dart` to render `11-status.png` and `12-gps-status.png` at 1280×720 (with fake data: live fix, 15 used / 27 heard satellites, network offline, OBD not set up) into `/Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/renders/`, Read them next to the mockup shots, fix every visible difference that isn't an honesty exception, and list what remains.
+> - Android-only native work: verify with `flutter build apk --debug` and `flutter build macos --debug` as the brief says.
+> - Task 7b (951dc75) retuned the palettes to spec §3.1 and made Settings rows/pills match the mockups — reuse those shared widgets and tokens for the Status cards and pills.
+> ## Before You Begin
+> If anything in the requirements is unclear, ask now.
+>
+> ## Your Job
+> 1. Implement exactly what the task specifies (TDD: run failing tests first, record RED output).
+> 2. Verify: `flutter analyze` → No issues found! Run the full `flutter test` once before committing.
+> 3. Commit with the message in the brief, ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+> 4. Self-review your diff (completeness, quality, YAGNI, test quality), fix issues, then report.
+>
+> Work from: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX (branch dev; commit there).
+>
+> ## You Do Not Dispatch Subagents
+> Do all the work yourself. Never spawn subagents or reviewers; review is scheduled by the controller after you report.
+>
+> ## Code Organization
+> Follow the plan's file structure; follow existing patterns; if a file grows beyond intent, report DONE_WITH_CONCERNS rather than restructuring. If over your head, report BLOCKED/NEEDS_CONTEXT with specifics.
+>
+> ## After Review Findings
+> If resumed with findings: fix, re-run covering tests, append a fix report (changes, command, output) to your report file, reply with the same short status contract.
+>
+> ## Report Format
+> Write your full report to: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-8-report.md
+> (what you implemented, tests + results, TDD evidence RED/GREEN with commands and output, files changed, self-review findings, concerns, and any mockup gaps where the mockup was silent).
+> Then reply with ONLY (under 15 lines): Status (DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT), commits (short SHA + subject), one-line test summary, concerns, report path.
+> IMPORTANT (required, often missed): append that short reply, verbatim, to the end of your report file under a heading `## Final reply` (and do the same after any fix round).
+
+**`flutter-feature-developer-agent`:**
+
+>
+> Status: DONE_WITH_CONCERNS
+> Commit: 9903cb8 feat(status): device status and GPS status with Android GNSS and Bluetooth channels
+> Tests: analyze clean; full suite 1038 passed (169 new connectivity tests); APK and macOS debug builds succeed; renders 11 and 12 written and compared.
+> Concerns: Kotlin GNSS/Bluetooth/settings plugins compiled but not run on hardware; with only coarse location granted, the GNSS stream re-listens every second; implementation was written before the tests (RED was taken afterwards by removing the feature).
+> Report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-8-report.md
+
+_Agent ID: a48527231f0aa83b5_
+
+## Session 31 — 2026-12-13 — Phase 1 Task 8: task review (spec + quality, with mockup check)
+
+**You (dispatching `general-purpose`):**
+
+> You are reviewing one task's implementation: first whether it matches its
+> requirements, then whether it is well-built. This is a task-scoped gate,
+> not a merge review — a broad whole-branch review happens separately after
+> all tasks are complete.
+>
+> ## What Was Requested
+>
+> Read the task brief: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-8-brief.md
+>
+> Global constraints from the spec/design that bind this task:
+> Read: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/global-constraints.md (and the numbered mockup(s) named in the brief, in .superpowers/mockups/, when judging UI fidelity).
+>
+> ## What the Implementer Claims They Built
+>
+> Read the implementer's report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-8-report.md
+>
+> ## Diff Under Review
+>
+> **Base:** b264645
+> **Head:** 9903cb8
+> **Diff file:** .superpowers/sdd/2026-12-12-veltrix-phase-1/review-b264645..9903cb8.diff
+>
+> Read the diff file once — it contains the commit list, a stat summary,
+> and the full diff with surrounding context, and it is your view of the
+> change. The diff's context lines ARE the changed files: do not Read a
+> changed file separately unless a hunk you must judge is cut off
+> mid-function — and say so in your report. Do not re-run git commands.
+> If the diff file is missing, fetch the diff yourself:
+> `git diff --stat b264645..9903cb8` and `git diff b264645..9903cb8`.
+> Do not crawl the broader codebase. Inspect code outside the diff only
+> to evaluate a concrete risk you can name — one focused check per named
+> risk, and name both the risk and what you checked in your report.
+> Cross-cutting changes are legitimate named risks: if the diff changes
+> lock ordering, a function or API contract, or shared mutable state,
+> checking the call sites is the right method.
+>
+> Your review is read-only on this checkout. Do not mutate the working
+> tree, the index, HEAD, or branch state in any way.
+>
+> ## You Do Not Dispatch Subagents
+>
+> Do all of this review yourself. Never spawn a subagent to review part
+> of the diff, and never spawn another reviewer for a second opinion.
+> This process already provides every review seat the work gets; a
+> reviewer you spawn duplicates one of them at full cost, and its
+> verdict counts for nothing. If the diff feels too large for one
+> pass, review it in passes yourself and say so in your report.
+>
+> ## Do Not Trust the Report
+>
+> Treat the implementer's report as unverified claims about the code. It
+> may be incomplete, inaccurate, or optimistic. Verify the claims against
+> the diff. Design rationales in the report are claims too: "left it per
+> YAGNI," "kept it simple deliberately," or any other justification is the
+> implementer grading their own work. Judge the code on its merits — a
+> stated rationale never downgrades a finding's severity.
+>
+> ## Tests
+>
+> The implementer already ran the tests and reported results with TDD
+> evidence for exactly this code. Do not re-run the suite to confirm their
+> report. Run a test only when reading the code raises a specific doubt
+> that no existing run answers — and then a focused test, never a
+> package-wide suite, race detector run, or repeated/high-count loop. If
+> heavy validation seems warranted, recommend it in your report instead of
+> running it. If you cannot run commands in this environment, name the
+> test you would run.
+>
+> Warnings or other noise in the implementer's reported test output are
+> findings — test output should be pristine.
+>
+> Evidence you cannot see is not evidence that doesn't exist. If the
+> report or its test evidence looks truncated, or you cannot locate the
+> results it claims, re-read the file at its stated path — and if it is
+> genuinely missing or garbled, report that as a gap for the controller.
+> Re-running the suite to regenerate what you failed to read is not
+> verification; illegibility of the evidence is not invalidation of it.
+>
+> ## Part 1: Spec Compliance
+>
+> Compare the diff against What Was Requested:
+>
+> - **Missing:** requirements they skipped, missed, or claimed without
+>   implementing
+> - **Extra:** features that weren't requested, over-engineering, unneeded
+>   "nice to haves"
+> - **Misunderstood:** right feature built the wrong way, wrong problem
+>   solved
+>
+> If the brief lists several files each with its own change (a batched
+> dispatch), check the diff against that list file by file: every listed
+> file must have its corresponding hunk. A listed file the diff never
+> touches is a Missing finding, no matter how clean the rest of the
+> batch looks.
+>
+> If a requirement cannot be verified from this diff alone (it lives in
+> unchanged code or spans tasks), report it as a ⚠️ item instead of
+> broadening your search.
+>
+> ## Part 2: Code Quality
+>
+> **Code quality:**
+> - Clean separation of concerns?
+> - Proper error handling?
+> - DRY without premature abstraction?
+> - Edge cases handled?
+>
+> **Tests:**
+> - Do the new and changed tests verify real behavior, not mocks?
+> - Are the task's edge cases covered?
+>
+> **Structure:**
+> - Does each file have one clear responsibility with a well-defined interface?
+> - Are units decomposed so they can be understood and tested independently?
+> - Is the implementation following the file structure from the plan?
+> - Did this change create new files that are already large, or
+>   significantly grow existing files? (Don't flag pre-existing file
+>   sizes — focus on what this change contributed.)
+>
+> Your report should point at evidence: file:line references for every
+> finding and for any check you would otherwise answer with a bare
+> "yes." A tight report that cites lines gives the controller everything
+> it needs.
+>
+> Your final message is the report itself: begin directly with the
+> spec-compliance verdict. Every line is a verdict, a finding with
+> file:line, or a check you ran — no preamble, no process narration,
+> no closing summary.
+>
+> ## Calibration
+>
+> Categorize issues by actual severity. Not everything is Critical.
+> Important means this task cannot be trusted until it is fixed: incorrect
+> or fragile behavior, a missed requirement, or maintainability damage you
+> would block a merge over — verbatim duplication of a logic block,
+> swallowed errors, tests that assert nothing. "Coverage could be broader"
+> and polish suggestions are Minor.
+> If the plan or brief explicitly mandates something this rubric calls a
+> defect (a test that asserts nothing, verbatim duplication of a logic
+> block), that IS a finding — report it as Important, labeled
+> plan-mandated. The plan's authorship does not grade its own work; the
+> human decides.
+> Acknowledge what was done well before listing issues — accurate praise
+> helps the implementer trust the rest of the feedback.
+>
+> ## Output Format
+>
+> ### Spec Compliance
+>
+> - ✅ Spec compliant | ❌ Issues found: [what's missing/extra/misunderstood,
+>   with file:line references]
+> - ⚠️ Cannot verify from diff: [requirements you could not verify from the
+>   diff alone, and what the controller should check — report alongside the
+>   ✅/❌ verdict for everything you could verify]
+>
+> ### Strengths
+> [What's well done? Be specific.]
+>
+> ### Issues
+>
+> #### Critical (Must Fix)
+> #### Important (Should Fix)
+> #### Minor (Nice to Have)
+>
+> For each issue: file:line, what's wrong, why it matters, how to fix
+> (if not obvious).
+>
+> ### Assessment
+>
+> **Task quality:** [Approved | Needs fixes]
+>
+> **Reasoning:** [1-2 sentence technical assessment]
+>
+> ## Report file
+> Also write your complete final report, verbatim, to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-8-review.md before replying with it.
+>
+> ## Visual check and honesty rules (binding)
+> The owner wants the mockups followed literally, except where honest data forbids it (CLAUDE.md). Read /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/mockup-shots/11-status.jpg and 12-gps-status.jpg against /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/renders/11-status.png and 12-gps-status.png; list differences. Accepted honesty deviations (do not flag): no Restart GPS button; no restarts/time-to-first-fix; Bluetooth shows adapter state only; Power shows device battery; Compass needs a real heading. Settings never lock while driving (owner decision). Pay special attention to the Kotlin plugins (lifecycle, unregistering callbacks, permissions, SDK-level guards) and SharedLatestStream use.
+
+**`general-purpose`:**
+
+> ### Spec Compliance
+>
+> - ✅ Spec compliant. Every file the brief lists is in the diff:
+>   - Domain: `source_status.dart`, `satellite_signal.dart` and the three repositories.
+>   - Data: the three repositories plus `connectivity_platform_channel.dart`.
+>   - Presentation: both cubits, both pages and `connectivity_routes.dart`.
+>   - Android: `GnssStatusPlugin.kt` and `BluetoothStatePlugin.kt`.
+>   - Modified: `pubspec.yaml:3720`, `platform_capabilities.dart:1111-1120`, `MainActivity.kt:285-287`, `AndroidManifest.xml:256` (`BLUETOOTH` with `maxSdkVersion="30"`) and `app_router.dart:759-784` (connectivity moved into `implementedModules`).
+>   - Tests: all four test files.
+> - Brief rules, each checked:
+>   - OBD is always `notSetUp` (diff 1738-1743).
+>   - Network `none` is `offline` with the reason "Weather and radio are paused." (1884-1890).
+>   - Denied location is `denied` (1759-1764), with a "Location settings ›" pill on the GPS card (status_page 2893-2897).
+>   - An unsupported platform is `unavailable` with "Not available on this device" (1753-1758, 1841-1848).
+>   - The GPS chart is replaced off Android (gps_status_page 2665-2670).
+>   - There is no Restart GPS button (asserted in tests 4437 and 4582).
+>   - The GNSS and Bluetooth channels each share one native listener through `SharedLatestStream` (1299-1301, 1344-1346).
+> - Every brief-named test exists:
+>   - `device_status_test.dart`: 4174, 4182, 4194, 4206, 4228.
+>   - `connectivity_platform_test.dart`: 3893 (uses `TestDefaultBinaryMessenger`).
+>   - `gps_status_test.dart`: 4442 and the 4465 group.
+>   - `status_page_test.dart`: the 4624 group.
+> - Extras beyond the brief. All are justified by mockup 11/12 or honesty, and none is gold-plating:
+>   - `ConnectivitySettingsPlugin.kt` and the `canOpenConnectivitySettings` flag, for the mockup's Bluetooth and Wi-Fi settings pills.
+>   - `GnssRepository.isSupported`. `GpsStatusCubit` has no capabilities object per the brief, so the repository says whether satellites can exist.
+>   - `openSettings()` on the Bluetooth and Network repositories.
+>   - `SourceStatus.unit` and `numeric`, for the mockup's two headline styles.
+>   - `lastFixAt`, `locationAvailability`, `speedMps` and `availability` in state.
+>   - `status_format.dart`, `satellite_chart.dart`, `status_card.dart` and `status_common.dart`.
+> - ⚠️ Cannot verify from the diff:
+>   - The Kotlin plugins have not run on hardware. The GNSS callback, the Bluetooth broadcast and the settings intents need a device or head-unit smoke test.
+>   - The implementer's test and build output (169 new tests, 1038 total, analyze clean, APK and macOS builds) was not re-run, per instructions.
+>   - The status bar's use of `DeviceStatusCubit` belongs to Task 9.
+>
+> ### Visual check (mockup-shots vs renders)
+>
+> **11 Status:** the layout, 3×2 grid, header chip ("● 4 of 6 sources available", amber dot), amber OFFLINE border, dashed OBD-II border, pinned pills and bottom action pills all match.
+>
+> Differences, excluding the accepted honesty items (Bluetooth adapter state, device battery in Power, compass needing a real heading):
+> 1. **Gap under the reading.** The mockup's muted line sits about 16 px lower: "Fix 1 s ago" is at y≈216 in the mockup and y≈200 in the render, and "From GPS course while moving" moves the same way.
+>    - The mockup gap is also 8 px, but its 40 px `.num` line box is taller (CSS line-height ≈ 1.2). The render's numeral line is tighter.
+>    - Fix: add height to the numeral `TextStyle` (about 1.2), or add 8 px below the headline.
+> 2. **Unit suffix.** The mockup's "satellites · ± 3 m" and "42°" are smaller and lighter than the render's 18 px w600 suffix. "NE42°" in the render reads almost joined.
+> 3. **Pills.** The render uses bold 14 px text (the shared `StatusPill`). The mockup `.chip` uses regular 13 px. The report discloses this.
+> 4. **OBD-II has no "Set up adapter ›" pill.** The mockup has one. Leaving it out is defensible: there is no setup flow, and a dead button would not be honest. It is not on the accepted-deviation list, though, so the owner should confirm it. An alternative is a pill that opens the OBD placeholder route.
+> 5. **Icons.** Material icons replace the mockup's Unicode glyphs (◎ ⌖ ᛒ ⌔ ⚙ ⚡). This is cosmetic and disclosed.
+>
+> **12 GPS status:** a close match. The two-panel split, tile grid, "Working · 15 satellites used" chip, green health note, chart bar gradient, heard-bar tone, value labels and legend all match.
+>
+> Differences, excluding the accepted ones (no Restart GPS, no time to first fix or restarts):
+> 1. **Tile labels.** The mockup's labels are smaller (about 11 px) and more widely letter-spaced. The render's "ACCURACY" and similar labels (the shared `SettingsSectionLabel`) are visibly larger.
+> 2. **Location settings.** It sits alone at the bottom left. This is correct given that Restart GPS was removed.
+> 3. **Bar ids** come from the fake data (C1, G2…). This is expected.
+>
+> ### Strengths
+>
+> - **Kotlin lifecycle is clean:**
+>   - Both stream plugins unregister on `onCancel` and on `onDetachedFromEngine` (`stop()` at 370-380 and 536-543), and null the handler.
+>   - The Bluetooth receiver uses `RECEIVER_NOT_EXPORTED` on API 33+ with a guard (362-366), and `unregisterReceiver` is wrapped in a try/catch.
+>   - GNSS checks `ACCESS_FINE_LOCATION` before registering, catches `SecurityException`, and runs callbacks on a main-looper `Handler` (487, 510-533).
+>   - `registerGnssStatusCallback(Callback, Handler)` and `getCn0DbHz` are both API 24, which matches Flutter's default `minSdk` of 24. I checked `FlutterExtension.kt:26`.
+>   - The Bluetooth plugin degrades to `null` on a `SecurityException` (344-350) and sends `null` with no adapter.
+> - **Shared streams are correct.** GNSS and Bluetooth each wrap the channel in a `late final SharedLatestStream`. The test at 4018-4054 proves one native listen, replay to a late listener, and cancel only after the last listener. The error-then-end path is tested at 4056-4073.
+> - **Payload parsing is strict:**
+>   - `parseSatellites` (1182-1197) pattern-matches `svid` as an int and `cn0` as a number, drops cn0 ≤ 0 (almanac-only satellites), and defaults an unknown constellation.
+>   - The test covers wrong types, missing fields, garbage and null (3893-3911).
+> - **Honest-data rules are respected throughout:**
+>   - A fix older than 10 s stops being live (1732, 1781-1790).
+>   - The compass shows only a real GPS course (1820-1829).
+>   - The GPS tiles show "—" when the fix is stale (2436, 2476-2478).
+>   - The network's "Connected" detail does not claim internet reachability, and the interface doc says so (1494-1495).
+> - **Few rebuilds.** `DeviceStatusState` excludes the raw satellite list from its props (1556), so changing cn0 values don't rebuild the Status page every second. Only the used count does.
+> - **Good reuse instead of copies:** `StatusPill`, `SettingsPillButton`, `DemoBadge` and `DashboardFormat.cardinal`. The fit matrices run in all three themes at 1.3× text, plus denied and unsupported runs (4465-4494, 4624-4651).
+>
+> ### Issues
+>
+> #### Critical (Must Fix)
+>
+> None.
+>
+> #### Important (Should Fix)
+>
+> None.
+>
+> #### Minor (Nice to Have)
+>
+> 1. **`device_status_cubit.dart:1630-1675`: an app-wide 1 Hz re-check loop that never backs off.**
+>    - **What's wrong:**
+>      - While location is denied or off, `_listenLocation` calls `_location.availability()` every second for the app's whole life, even in the background. That is two geolocator platform calls per second.
+>      - With coarse-only permission on Android, each tick also re-opens the GNSS EventChannel. The native side answers with `error` + `endOfStream` (510-516), and `_dropSatellites` runs again.
+>      - The implementer flagged this.
+>    - **Why it matters:** the behaviour is correct but needlessly chatty on a device that may run for hours.
+>    - **Fix:** re-check availability on app resume through the existing `AppLifecycleObserver`, or back off to about 10 s. After a `PlatformException(code: 'permission')` from GNSS, stop re-listening until availability or resume changes.
+> 2. **`device_status_cubit.dart:1608-1621, 1651, 2073, 2080`: errors are swallowed with no log.**
+>    - **What's wrong:**
+>      - An error on the network stream leaves the Wi-Fi card on "Checking…" (WAITING) for good.
+>      - A thrown `availability()` returns silently, so GPS stays "Searching".
+>      - The UI stays honest (never live), but the cause can't be diagnosed.
+>      - This matches existing app patterns (`power_cubit.dart:52`), so it is not blocking.
+>    - **Fix:** inject `AppLogger` and log a warning. Optionally map a network error to `unavailable`.
+> 3. **`gps_status_cubit.dart:2061-2083`: `start()` on resume doesn't clear old data when location becomes unavailable.**
+>    - **What's wrong:** if location turns off or is denied while the page is open, the existing subscriptions and the last satellite list stay. The note says "Location off", but the tiles and chart can still show the last satellites until GNSS `onStopped` sends `[]`.
+>    - **Fix:** on a non-available result, cancel `_fixes` and `_satellites` and emit `satellites: []`.
+> 4. **`gps_status_page.dart:2263-2285`: the whole page rebuilds every second.** The `SecondTicker` wraps the whole body, so the details panel and chart rebuild each second even when only "Last fix" changes. The `flutter-bloc-discipline` guidance is to narrow ticking rebuilds. Fix: tick only the Last fix tile, the health chip and the note.
+> 5. **`device_status_cubit.dart:1793-1800`: a live card can say "0 satellites".** A fresh fix while GNSS reports `[]` (`onStopped`, or a fused/network fix) shows LIVE "0 satellites · ± 30 m". That is true but reads as contradictory. Fix: when `used == 0`, fall back to the accuracy headline (the 1802-1808 branch).
+> 6. **`status_card.dart:3162-3191` / `gps_status_page.dart:2558-2612`: visual fidelity.** Numeral line height, suffix size and weight, and tile label size differ, as described under Visual check: 11 items 1-2 and 12 item 1.
+> 7. **`device_status_cubit.dart` is 471 lines.** About 210 of those are the pure `_derive*` mapping (1725-1932). Moving it into a pure mapper (for example `presentation/formatting/source_status_mapper.dart`) would make the cubit lifecycle-only and let the rules be tested without stream harnesses.
+> 8. **Tests: some timing paths in `DeviceStatusCubit` are untested.**
+>    - Staleness is tested by re-emitting an old fix (4281-4282), not through the 1 s ticker.
+>    - No test covers permission granted later and picked up by the ticker.
+>    - No test covers the GNSS stream ending and being re-listened.
+>    - No test covers `serviceDisabled` → GPS OFFLINE with the Location settings pill.
+>    - Fix: add `fake_async` cases.
+> 9. **Hard-coded values.** `Radius.circular(20)`, `blurRadius: 20` and font sizes 13/16/18/34/40 appear in widgets (3139, 2515, 2687). The colours all come from the theme, and a 20 px radius already has a precedent (`now_playing_panel.dart:213`). Still, a `panelRadius` token would stop this drifting.
+> 10. **Process.** The implementer says the code was written before the tests, and RED was taken afterwards by moving the feature aside. This is disclosed. The controller should note it against the plan's TDD rule.
+> 11. **Unrelated lockfile churn.** `macos/Podfile.lock:3579-3625` also adds `file_selector_macos`. It is harmless regeneration that catches up an earlier dependency, but it was not called out.
+>
+> Risks I checked outside the diff:
+> - `SharedLatestStream` semantics (`lib/core/utils/shared_latest_stream.dart`): it replays the latest value, and after upstream done it resets so the next listener reconnects. That makes the GNSS error→done→re-listen path work.
+> - `LocationRepository.watch()` is shared through `SharedLatestStream` (`geolocator_location_repository.dart:23`), so the extra `DeviceStatusCubit` and `GpsStatusCubit` listeners don't open more geolocator streams.
+> - `DevicePowerRepository.deviceBattery()` opens its own controller per call. battery_plus caches its state broadcast stream, so a second listener is safe.
+> - Flutter's default `minSdk` is 24 (`FlutterExtension.kt:26`).
+>
+> ### Assessment
+>
+> **Task quality:** Approved
+>
+> **Reasoning:** The diff does what the brief asks:
+> - The Kotlin plugins handle register/unregister, permissions and API-level guards correctly.
+> - Both channels share one native listener and are tested.
+> - Every source follows the honest-data rules.
+> - Both pages follow mockups 11 and 12 closely, apart from accepted honesty deviations and small typographic gaps.
+>
+> The open items are optimisations (the 1 Hz polling loop), logging, small fidelity fixes and test gaps, not defects.
+
+_Agent ID: a085ae292d0b2be95_
+
+## Session 32 — 2026-12-13 — Phase 1 Task 8: fix round 1 (implementer)
+
+**You (dispatching `flutter-feature-developer-agent`):**
+
+> Task 8 fix round 1. The review approved the task (read it verbatim: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-8-review.md), but the owner wants the mockups literal, so fix:
+> A. Visual (review "Visual check"): 11 items 1–3 — numeral line height (~1.2) so the muted line sits where the mockup's does; unit suffix ("satellites · ± 3 m", "42°") smaller and lighter as the mockup, with a visible gap ("NE 42°"); status/action pills regular 13 px as the mockup `.chip` — do this in the status cards (don't change the shared `StatusPill` used by Settings unless the mockups agree there too). 12 item 1 — tile labels ~11 px, wider letter-spacing.
+> B. Minor 1: stop the app-wide 1 Hz re-check loop — re-check availability on app resume (existing AppLifecycleObserver) and back off to ~10 s otherwise; after a GNSS `permission` error stop re-listening until availability/resume changes. Test with fake_async.
+> C. Minor 3: GpsStatusCubit clears subscriptions/satellites when location becomes unavailable. Test it.
+> D. Minor 5: a live GPS card never says "0 satellites" — fall back to the accuracy headline when used == 0. Test it.
+> E. Minor 2: log swallowed stream/availability errors via AppLogger (no UI change).
+> OBD-II "Set up adapter ›" pill stays omitted (no setup flow; honest) — controller ruling.
+> Re-render 11 and 12 and Read them next to the mockup shots; list what remains.
+> Covering tests: test/features/connectivity/; then full `flutter test` once and `flutter analyze`.
+> Commit (Co-Authored-By trailer; never stage CLAUDE.md). IMPORTANT (required): append a fix report (changes, covering tests, command, output) to your report file, then your short reply verbatim under `## Final reply (fix round 1)`. Reply with the same short status contract.
+
+**`flutter-feature-developer-agent`:**
+
+>
+> Status: DONE_WITH_CONCERNS
+> Commit: d734db7 fix(status): mockup typography, resume-driven location checks and honest GPS headline
+> Tests: analyze clean; connectivity 175 passed; full suite 1044 passed; renders 11 and 12 re-rendered and compared.
+> Concerns: the Kotlin plugins still haven't been run on hardware. What still differs from the mockups is only the agreed honesty exceptions and the Material icons.
+> Report: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-8-report.md
+
+_Agent ID: a48527231f0aa83b5_
+
+## Session 33 — 2026-12-13 — Phase 1 Task 8: re-review fix round 1
+
+**You (dispatching `general-purpose`):**
+
+> You are re-reviewing one task's fix round. A previous review produced
+> findings; an implementer has attempted to fix them. Your job is to
+> verdict each finding and inspect the fix diff — nothing else.
+>
+> ## The Task
+>
+> Read the task brief: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-8-brief.md
+>
+> ## The Findings Under Verification
+>
+> The controller's fix instructions /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/log/t8-fix1-prompt.md items A–E (drawn from the task review /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-8-review.md — read both verbatim):
+> A. Visual: numeral line height, smaller/lighter unit suffix with gap, regular 13 px pills on status cards, GPS tile labels ~11 px letter-spaced.
+> B. No app-wide 1 Hz re-check loop: resume-driven + ~10 s backoff; stop GNSS re-listen after permission error. fake_async tested.
+> C. GpsStatusCubit clears subscriptions/satellites when location becomes unavailable, tested.
+> D. Live GPS card never says "0 satellites", tested.
+> E. Swallowed errors logged via AppLogger.
+> Visual: Read /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/mockup-shots/11-status.jpg + 12-gps-status.jpg vs /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/renders/11-status.png + 12-gps-status.png. Accepted: honesty deviations, OBD pill omitted, Material icons.
+>
+> ## The Fix
+>
+> Read the implementer's report (fix reports are appended at the end):
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-8-report.md
+>
+> **Fix base:** 9903cb8 (the head the previous review saw)
+> **Head:** d734db7
+> **Diff file:** /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/review-9903cb8..d734db7.diff
+>
+> Read the diff file once — it contains the fix commits, a stat summary,
+> and the fix diff with surrounding context. Do not re-run git commands.
+> If the diff file is missing, fetch the diff yourself:
+> `git diff --stat 9903cb8..d734db7` and
+> `git diff 9903cb8..d734db7`.
+>
+> Your review is read-only on this checkout. Do not mutate the working
+> tree, the index, HEAD, or branch state in any way.
+>
+> ## You Do Not Dispatch Subagents
+>
+> Do all of this review yourself. Never spawn a subagent to review part
+> of the diff, and never spawn another reviewer for a second opinion.
+> This process already provides every review seat the work gets; a
+> reviewer you spawn duplicates one of them at full cost, and its
+> verdict counts for nothing. If the diff feels too large for one
+> pass, review it in passes yourself and say so in your report.
+>
+> ## Scope
+>
+> Your scope is the findings list and the fix diff. Verdict every finding.
+> Inspect the fix diff for new problems the fix itself introduced. Do NOT
+> re-review code the fix did not touch: if you notice an issue entirely
+> outside the fix diff, report it under Out-of-Scope Observations — it
+> does not block this task and does not extend the loop. A broad
+> whole-branch review happens after all tasks are complete.
+>
+> ## Tests
+>
+> The implementer re-ran the tests covering the amended code and appended
+> the results to the report file. Treat the report as unverified claims:
+> confirm the fix report names the covering tests and shows their output,
+> and verify the claims against the diff. Do not re-run the suite to
+> confirm their report. Run a test only when reading the code raises a
+> specific doubt that no existing run answers — and then a focused test,
+> never a package-wide suite.
+>
+> ## Output Format
+>
+> Your final message is the report itself: begin directly with the first
+> finding's verdict. Every line is a verdict, a finding with file:line,
+> or a check you ran — no preamble, no process narration.
+>
+> ### Finding Verdicts
+>
+> For each finding in The Findings Under Verification, in order:
+> - **[finding one-liner]** — ADDRESSED | NOT ADDRESSED, with file:line
+>   evidence. "Attempted" is not addressed: the specific defect must no
+>   longer exist.
+>
+> ### New Breakage in the Fix Diff
+>
+> Anything the fix itself broke or introduced, with severity
+> (Critical/Important/Minor) and file:line. "None" if clean.
+>
+> ### Out-of-Scope Observations
+>
+> Issues you noticed entirely outside the fix diff. Non-blocking; the
+> controller ledgers these for the final review. "None" if none.
+>
+> ### Verdict
+>
+> **Fix round:** [All findings addressed, no new Critical/Important
+> breakage | Findings remain open] — list the open ones.
+>
+> ## Report file
+> Also write your complete final report, verbatim, to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-8-rereview-1.md before replying with it.
+
+**`general-purpose`:**
+
+> ### Finding Verdicts
+>
+> - **A. Visual: numeral line height, smaller/lighter unit suffix with gap, regular 13 px pills on status cards, GPS tile labels ~11 px letter-spaced** — ADDRESSED. status_card.dart: `_numeralHeight = 1.2` on numeral and unit spans, extra `AppSpacing.sm` under numeric readings; unit 16 px w500 (was 18 w600), with the space moved into the 40 px numeral span ("NE 42°"); local `_StatePill` (13 px w400, 7x13 padding, s3 fill, line border) replaces the shared `StatusPill` in the card only (shared pill and `SettingsSectionLabel` untouched). status_common.dart: new `StatusLabel` (11 px, w400, 0.16 em tracking) used by `_StatTile` and the chart title (gps_status_page.dart). Re-read renders 11 and 12 against the mockup shots: muted lines sit at the mockup positions ("Fix" ~215 vs 216), suffix is smaller and lighter with a gap, pills read regular 13 px, GPS tile labels are ~11 px tracked. Remaining differences are only the accepted ones (honesty deviations, OBD pill omitted, Material icons, fake chart ids, Power showing battery).
+> - **B. No app-wide 1 Hz re-check loop; resume-driven + ~10 s backoff; stop GNSS re-listen after permission error; fake_async tested** — ADDRESSED. device_status_cubit.dart: the 1 s ticker now only calls `_update(_inputs)` (no platform calls); a separate `_recheck` timer runs `_listenLocation` every `recheckInterval` (10 s default, `@ignoreParam`); `_onLifecycle` re-checks on resume and clears `_gnssBlocked`. `GnssPermissionMissing` (new domain error, gnss_repository.dart) is mapped from `PlatformException('permission')` in platform_gnss_repository.dart; the cubit sets `_gnssBlocked` on it and `_wantsSatellites` stops the re-listen; `_gnssBlocked` also resets when availability changes. Timer and lifecycle listener are cancelled/removed in `close()`. Tests (device_status_test.dart, fake_async): checks stay at 1 after 9 s, 2 at 10 s, 3 on resume; refusal listens stay at 1 over 30 s and 2 after resume; stale-on-tick test. connectivity_platform_test.dart asserts `GnssPermissionMissing` arrives. The report shows connectivity 175 passed, analyze clean, full suite 1044 passed.
+> - **C. GpsStatusCubit clears subscriptions/satellites when location becomes unavailable, tested** — ADDRESSED. gps_status_cubit.dart: when availability != available, cancels both subscriptions, nulls them, emits `satellites: const []`, returns; the page calls `start()` on resume (gps_status_page.dart:54). gps_status_test.dart "location going away clears satellites and stops listening": satellites 27, then serviceDisabled gives empty, a later emit is ignored, then available gives a re-listen (6 satellites).
+> - **D. Live GPS card never says "0 satellites", tested** — ADDRESSED. device_status_cubit.dart `_gps`: the satellites headline needs `used != null && used > 0`; otherwise accuracy headline (or 'Fix' with no unit if accuracy is unknown). Test "a live fix with no satellites in it shows accuracy, not 0 satellites" asserts '± 3 m' / 'accuracy'.
+> - **E. Swallowed errors logged via AppLogger** — ADDRESSED. `AppLogger.warning` now used for battery, voltage, network, Bluetooth, location stream, GNSS, and the availability checks in both cubits (the expected GNSS permission refusal is deliberately not logged). DI regenerated (injection.config.dart passes lifecycle and logger); the test harness and TestApp updated (`MockAppLogger`, `FakeAppLifecycleObserver`). No UI change.
+>
+> ### New Breakage in the Fix Diff
+>
+> None. Minor notes, non-blocking: (1) with the GNSS block and a recheck every 10 s the cubit still re-evaluates availability, which is as intended; (2) device_status_test.dart casts `h.gnssRepository as FakeGnssRepository` in several places, which is slightly brittle but harmless.
+>
+> ### Out-of-Scope Observations
+>
+> None.
+>
+> ### Verdict
+>
+> **Fix round:** All findings addressed, no new Critical/Important breakage.
+
+_Agent ID: ada895b21b479d7b9_
