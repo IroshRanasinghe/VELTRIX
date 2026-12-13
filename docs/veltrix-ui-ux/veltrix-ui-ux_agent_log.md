@@ -4762,3 +4762,168 @@ _Agent ID: aaf795b3f7545ab2e_
 > **Fix round:** All findings addressed, no new Critical/Important breakage. No open findings. Findings 1-4 were confirmed visually by comparing `renders/02-home-hero.png` and `renders/05-home-nothing.png` against `mockup-shots/02-home-hero.jpg` and `05-home-nothing.jpg`. The fix report names the covering tests and shows RED then GREEN output. I did not re-run the suite.
 
 _Agent ID: a09cbe255fbdfebb5_
+
+## Session 42 — 2026-12-13 — Task 11 implementation (verification + README)
+
+**You (dispatching `flutter-feature-developer-agent`):**
+
+> You are implementing Task 11: Verification against the mockups, and README — part of the VELTRIX phase 1 plan (Flutter automotive launcher).
+>
+> ## Task Description
+> Read your task brief first — it is your requirements, with the exact values to use verbatim:
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-11-brief.md
+> Then read the binding global constraints: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/global-constraints.md
+>
+> ## Context
+> - Done so far: Tasks 1–10 incl. owner corrections. Read progress.md (this folder) for every ruling and the deferred minors; the README must reflect the rulings, not the plan's original text.
+> - Owner decisions that change the README "moving locks" table: Settings and the Garage NEVER lock while driving (MovingLock/MovingBanner were deleted in Task 6b). Document that; don't describe locks that no longer exist. The real car photos (assets/cars) show in debug/dev builds and are excluded from Android release builds (Task 2b).
+> - Step 2 (by eye): `flutter run -d macos` may be hard to size exactly; you may instead use the render harness (`flutter test tool/render_screens/render_screens_test.dart`, PNGs in renders/) and Read them next to mockup-shots/*.jpg, and also launch the macOS app once to confirm real fonts render (the harness shows some labels as boxes — confirm the "Open Spotify"/"Open <app>" pill text renders on macOS). Fix small, clear differences in phase-1 screens; record everything else as a known gap in the README. Do NOT redesign screens.
+> - Step 3 (Android): an emulator is running as `emulator-5554` (Samsung S22 Ultra AVD). Use `flutter run -d emulator-5554` / adb. Things an emulator cannot honestly show (real GNSS satellites, a Bluetooth adapter) — report exactly what you could and couldn't verify; don't claim it. You can send a fake location with `adb emu geo fix`, toggle airplane mode with `adb shell cmd connectivity airplane-mode enable|disable`.
+> - Step 4: the release APK check must print 0. Also report the count for the debug APK.
+> - Known deferred item to confirm while you're there: profile and non-Android release builds still bundle assets/cars — note it as a known gap in the README if still true.
+> - Never stage CLAUDE.md, docs/veltrix-ui-ux/veltrix-ui-ux_agent_log.md or assets/cars/*.
+> ## Before You Begin
+> If anything in the requirements is unclear, ask now.
+>
+> ## Your Job
+> 1. Implement exactly what the task specifies (TDD: run failing tests first, record RED output).
+> 2. Verify: `flutter analyze` → No issues found! Run the full `flutter test` once before committing.
+> 3. Commit with the message in the brief, ending with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+> 4. Self-review your diff (completeness, quality, YAGNI, test quality), fix issues, then report.
+>
+> Work from: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX (branch dev; commit there).
+>
+> ## You Do Not Dispatch Subagents
+> Do all the work yourself. Never spawn subagents or reviewers; review is scheduled by the controller after you report.
+>
+> ## Code Organization
+> Follow the plan's file structure; follow existing patterns; if a file grows beyond intent, report DONE_WITH_CONCERNS rather than restructuring. If over your head, report BLOCKED/NEEDS_CONTEXT with specifics.
+>
+> ## After Review Findings
+> If resumed with findings: fix, re-run covering tests, append a fix report (changes, command, output) to your report file, reply with the same short status contract.
+>
+> ## Report Format
+> Write your full report to: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-11-report.md
+> (what you implemented, tests + results, TDD evidence RED/GREEN with commands and output, files changed, self-review findings, concerns, and any mockup gaps where the mockup was silent).
+> Then reply with ONLY (under 15 lines): Status (DONE | DONE_WITH_CONCERNS | BLOCKED | NEEDS_CONTEXT), commits (short SHA + subject), one-line test summary, concerns, report path.
+> IMPORTANT (required, often missed): append that short reply, verbatim, to the end of your report file under a heading `## Final reply` (and do the same after any fix round).
+
+**`flutter-feature-developer-agent`:**
+
+>
+> Status: DONE_WITH_CONCERNS
+> Commits: 97522fa docs: phase 1 behaviour and test tables
+> Tests: flutter analyze clean; flutter test 1092/1092 pass (6 new: media pill never clipped); release APK assets/cars = 0 (debug = 10)
+> Concerns: fixed one by-eye bug (the Home media pill was clipped when its hint wrapped, seen on macOS). Android emulator verified full screen, live GNSS chart (simulated sats, none "used"), the Bluetooth pill/card following the adapter, airplane mode → OFFLINE. Real sky view and real BT hardware not verifiable. Known gaps in README: profile and non-Android release builds still bundle assets/cars; DrivingStateCubit has no UI consumer; emulator GPS shows "0 satellites used" with a fix.
+> Report: .superpowers/sdd/2026-12-12-veltrix-phase-1/task-11-report.md
+
+_Agent ID: a70831a3e8475b2d6_
+
+## Session 43 — 2026-12-13 — Task 11 review (spec + quality)
+
+**You (dispatching `general-purpose`):**
+
+> You are reviewing Task 11 of the VELTRIX phase 1 plan (Flutter). Work from /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX; the `flutter-code-review` skill has the project checklist. Ignore the uncommitted CLAUDE.md and agent-log edits. Your full instructions are in this file — read it first and follow it exactly (including the section at the end). Write your complete report VERBATIM (not condensed) to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-11-review.md:
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/log/t11-review-prompt.md
+
+**`general-purpose`:**
+
+> ### Spec Compliance
+>
+> - ✅ Spec compliant for what the diff shows. The README has the behaviour tables the brief asks for: day/night (kept, README:318-325), moving locks (README:247-257), status sources (README:259-267) and the testing table (README:~380-420). The Step 4 evidence is present (release APK `assets/cars` count = 0, debug = 10). The commit subject matches the brief.
+> - ❌ Minor spec drift: Step 2 asks for 1280×720, **800×480** and 390×844. The report and README name 1280×720, 1280×480 and 390×844 (README "Verification" bullet 2) and never say 800×480 was looked at. The Task 9 fit matrix (`rail fits 800x480 with 7 items`) covers it by test, but not "by eye".
+> - ⚠️ Cannot verify from the diff: Step 3 results (emulator behaviour) rest on the report text plus five screenshots whose names I confirmed exist in `renders/` (`android-gps-status.png`, `android-home-bt-off.png`, `android-home-playing.png`, `android-status-airplane.png`, `android-status-restored.png`) and `macos-05-home-unsupported-media.png`. I did not open them. The commit trailer (global-constraints say "Claude Opus 5.5") is not in the diff; the controller should check `git log -1`.
+> - ⚠️ Extra versus the brief ("Test: none new", only README modified): the commit also changes `media_panel.dart`, adds 6 tests and regenerates `app_settings.freezed.dart`. The panel fix is a real bug found by eye (Step 2 says "fix it or record it"), so this is acceptable. The freezed regeneration is a doc-comment-only change that matches the `dock` comment in source.
+>
+> ### Strengths
+>
+> - The by-eye pass found a real defect. The empty-state pill was clipped silently under `NeverScrollableScrollPhysics`, with no overflow error. The RED evidence is shown (`Actual: <276.0>` vs `<= 257.94`), and the fix, the test and the README sentence line up (`media_panel.dart` `_measure`, README:112).
+> - The fix measures with `TextPainter` using `DefaultTextStyle.merge`, the same `textScaler`, `maxLines` and `ellipsis` as the real `Text`. It disposes the painter. The degrade order (2 lines, then 1, then none; the pill always stays) is sensible and uses theme tokens only.
+> - The new test asserts real geometry (button bottom ≤ scroll viewport bottom) across 3 access states × 2 sizes, not a mock. An absent pill fails `findsOneWidget`, so the test can't pass vacuously.
+> - The README honours the ledger rulings:
+>   - No moving locks on Settings or the Garage (README:45, 257, "never locked" in the test table), with no Moving chip or banner.
+>   - Car photos are excluded from the **Android release** copy step only (README:~455), and Android profile and non-Android release builds are named as a known gap. This matches `android/app/build.gradle.kts:50`.
+>   - Honest-data deviations are tabulated: Bluetooth adapter-only, Power battery or voltage, no Set up adapter, no Restart GPS, the emulator "0 used" quirk, the map with no streets, and the "Not set" chips.
+>   - The compact 56 dp status bar and the muted Bluetooth/network pills are recorded.
+> - The README fixes a stale claim ("DrivingStateCubit stays for the status bar and Home"), and the Settings accent/mode migrations are described accurately.
+>
+> ### Issues
+>
+> #### Critical (Must Fix)
+> None.
+>
+> #### Important (Should Fix)
+> 1. **README is stale on wide Home against the Task 10 ruling.** The ruling says Customize, favourites and the battery tile became unreachable on wide Home, and it needs owner sign-off. README:118 (Favorites widget) and README:144-151 ("Customization: Tap **Customize**… Favorites pencil") are unqualified. The only trace is "the user tiles live on the other layouts" (README:131). The "Known gaps against the mockups" table has no row for it, although the brief says to list each visible difference or record it as a known gap, and the task checks that honest-data and ruling deviations are listed. Fix: add a table row ("Home 02/05: no Customize, favourites or battery tile on wide Home. The right column is media, weather and map. Customize is on short and portrait layouts") and qualify README:144 with which layouts offer Customize.
+>
+> #### Minor (Nice to Have)
+> 1. `media_panel.dart` (`_EmptyState`, `fits`/`showAction`): the pill height is assumed to be `AppSpacing.minTouchTarget` (56). A `FilledButton` with a large text scale could grow past that and clip a few px. The report admits this. A cheap hardening is to measure the label height too, or set `tapTargetSize` and a fixed height. Not reproduced at 1.3× in the existing fit tests.
+> 2. `_measure` ignores `DefaultTextHeightBehavior`, strut and locale, so it can differ from the real `Text` by a pixel or two on some fonts. A 0.5 dp slack in the test hides this. Acceptable, but the fit uses exact `>=` with no margin.
+> 3. The test never exercises the real-font two-line wrap that caused the bug. The Ahem font gives different wrapping, so the test guards the geometry, not the original trigger. Consider a narrow-width case where the hint is forced to wrap in Ahem.
+> 4. The README's "Verification" section is a dated one-off log inside a living reference doc. It will go stale; consider moving it to the progress ledger or a docs file. Same for the "Fixed during verification" bullet.
+> 5. The README does not list, as a known gap, that `DrivingStateCubit` has no UI consumer and polls every second (report "Concerns"). README:45 and 250 say it is "app-wide so later modules can use it", which is accurate, but a reader can't tell that it currently does nothing visible.
+> 6. Step 2 sizes: 800×480 was not rendered by eye (see Spec Compliance).
+>
+> ### Assessment
+>
+> **Task quality:** Approved (with one doc fix recommended)
+>
+> **Reasoning:** The code fix is correct, measured with the real text pipeline, and covered by a geometry test with RED evidence. The README matches the code and the ledger rulings (no Settings/Garage locks, car photos excluded only from the Android release, deviations listed), except that the wide-Home loss of Customize/favourites/battery tile is not recorded as a gap. Add that row and the task is clean.
+
+_Agent ID: a33639041e18c22d7_
+
+## Session 44 — 2026-12-13 — Task 11 fix round 1
+
+**You (dispatching `flutter-feature-developer-agent`):**
+
+> Fix round 1 for Task 11. Findings from the task review (full review: /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-11-review.md), with my rulings:
+>
+> 1. [Important] README is stale on wide Home against the Task 10 ruling: README:118 (Favorites widget) and README:144-151 (Customization: tap Customize…, Favorites pencil) are unqualified. Add a "Known gaps against the mockups" row ("Home 02/05: no Customize, favourites or battery tile on wide Home — right column is media → weather → map; Customize is on short and portrait layouts; pending owner sign-off") and qualify the Customization/Favorites rows with which layouts offer them.
+> 2. [Spec ❌] Step 2 asks for a by-eye check at 800×480; it wasn't done. Render (or run) Home and the other phase-1 screens at 800×480, Read them, fix small clear issues or record gaps, and update the README Verification bullet.
+> 3. [Minor → fix, doc only] Record as a known gap that DrivingStateCubit has no UI consumer yet (it runs app-wide for later modules).
+>
+> Run `flutter analyze` and `flutter test` if you change any Dart code. Commit on dev (never stage CLAUDE.md, docs/veltrix-ui-ux/veltrix-ui-ux_agent_log.md or assets/cars). Append a "## Fix round 1" section to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-11-report.md with what changed, what you looked at for 800×480 (file names) and the commands and output. Then append your verbatim final reply under "## Final reply (fix 1)" in that file and return: status, commits, one-line test summary, concerns. Do not dispatch subagents.
+
+**`flutter-feature-developer-agent`:**
+
+>
+> Status: DONE
+> Commits: a63c52e Check phase 1 screens at 800x480 and document the wide Home gaps
+> Tests: flutter analyze clean; flutter test 1094/1094 pass (2 new: short-unit stats keep a gap)
+> Concerns: none new. Fixed the 800×480 Home stats values running together. The other 800×480 differences (ellipsised labels, wrapped Appearance segment, sideways-scrolling chip strip and GPS chart) and the wide Home Customize/favourites gap (pending owner sign-off) are recorded in the README gaps table.
+
+_Agent ID: a70831a3e8475b2d6_
+
+## Session 45 — 2026-12-13 — Task 11 re-review round 1
+
+**You (dispatching `general-purpose`):**
+
+> You are doing a scoped re-review of Task 11 fix round 1 in the VELTRIX Flutter repo at /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX. Ignore the uncommitted CLAUDE.md and agent-log edits. Read your instructions in this file and follow them exactly. Write your complete report VERBATIM (not condensed) to /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/task-11-rereview-1.md:
+> /Users/iroshanaranasinghe/StudioProjects/My Projects/VELTRIX/.superpowers/sdd/2026-12-12-veltrix-phase-1/log/t11-rereview-1-prompt.md
+
+**`general-purpose`:**
+
+> ### Finding Verdicts
+>
+> 1. **[Important] README stale on wide Home vs Task 10 ruling** — ADDRESSED. README:118 (Favorites) and the Battery row now say short landscape / portrait only. README:146 opens the Customization section with which layouts offer it (short landscape under 520 dp via the Edit chip; portrait via the tile grid) and states wide Home has no Customize, Favorites or Battery tile. README:148 adds the Edit chip. README:304 is the new gaps-table row: right column is media, weather, map; Customize is on short and portrait layouts; "pending owner sign-off". README:153 (Favorites pencil) sits under the qualified intro, so it is no longer unqualified.
+>
+> 2. **[Spec ❌] 800x480 by-eye check not done** — ADDRESSED. The harness (`tool/render_screens/render_screens_test.dart`, diff lines 261-279) renders 9 screens at 800x480, and all 9 PNGs exist in `renders/` (`800x480-02`, `-05`, `-06`, `-11`, `-12`, `-17`, `-18`, `-20`, `-23`). The report records reading each. One clear defect was fixed: `speed_block.dart` `_Stats` Row now has `spacing: AppSpacing.sm`, with a RED/GREEN regression test at 800x480 and 1280x480 (`home_dashboard_page_test.dart`, diff lines 211-233; RED output shown in the report). The remaining differences are recorded in the README gaps table (README:305-310). The README Verification bullet is updated (README:83) and the testing table rows are updated (README:394, 396). I did not view the PNGs myself; I verified the files exist and the claims against the diff.
+>
+> 3. **[Minor] DrivingStateCubit has no UI consumer as a known gap** — ADDRESSED. README:311, row "Moving (spec §8)". It also notes that Settings and the Garage never lock, per the owner decision.
+>
+> ### New Breakage in the Fix Diff
+>
+> None. Minor observations only:
+> - `speed_block.dart` `_Stats`: `Row.spacing` is a newer Flutter API. The full suite and analyze pass per the report, so the SDK supports it.
+> - The new test uses `textContaining('°')` inside `SpeedBlock`. It asserts `findsOneWidget`, so it is a bit sensitive to other degree glyphs in that block. It passed at both sizes, so this is not a defect.
+> - The report notes that `tool/render_screens/` matches a `.gitignore` rule but the file is tracked, so the edit was committed. That is fine.
+> - Test evidence: the report names the covering test, shows the RED output, and gives GREEN runs (dashboard 192 pass, render harness 21 pass, analyze clean, full suite 1094 pass). These are consistent with the diff (2 new tests, plus the render cases). I did not re-run them.
+>
+> ### Out-of-Scope Observations
+>
+> None.
+>
+> ### Verdict
+>
+> **Fix round:** All findings addressed, no new Critical/Important breakage.
+
+_Agent ID: a1a58267c407cacd4_
