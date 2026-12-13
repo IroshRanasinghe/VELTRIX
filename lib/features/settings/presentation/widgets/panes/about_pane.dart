@@ -8,6 +8,7 @@ import '../../../../../core/di/injection.dart';
 import '../../../../../core/extensions/context_extensions.dart';
 import '../../../../../shared/components/hero_surface.dart';
 import '../../../../../shared/components/veltrix_mark.dart';
+import '../../../../places/presentation/bloc/places_cubit.dart';
 import '../../../../vehicle/presentation/bloc/my_vehicle_cubit.dart';
 import '../../../domain/entities/app_settings.dart';
 import '../../bloc/about_cubit.dart';
@@ -258,6 +259,7 @@ class _ResetCard extends StatelessWidget {
     final theme = context.read<ThemeCubit>();
     final ui = context.read<UiPreferencesCubit>();
     final general = context.read<GeneralSettingsCubit>();
+    final places = context.read<PlacesCubit>();
     final car = context.read<MyVehicleCubit>().state.vehicle;
     final forgetCar = await showDialog<bool>(
       context: context,
@@ -273,6 +275,7 @@ class _ResetCard extends StatelessWidget {
     theme.apply(const ThemePreferences());
     ui.apply(const UiPreferences());
     general.apply(const GeneralSettings());
+    places.reload();
   }
 }
 
@@ -302,7 +305,8 @@ class _ResetDialogState extends State<_ResetDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Appearance, driving, media and Home settings return to their defaults.',
+            'Appearance, driving, media and Home settings return to their defaults, '
+            'and your saved places are deleted.',
             maxLines: 4,
             overflow: TextOverflow.ellipsis,
           ),

@@ -53,3 +53,8 @@ final class ConfigurationFailure extends Failure {
 final class UnexpectedFailure extends Failure {
   const UnexpectedFailure([super.message = 'Something went wrong']);
 }
+
+/// The user's input is not acceptable (e.g. a blank address).
+final class ValidationFailure extends Failure {
+  const ValidationFailure([super.message = 'Invalid value']);
+}

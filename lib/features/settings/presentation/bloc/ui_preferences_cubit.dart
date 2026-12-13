@@ -40,6 +40,9 @@ class UiPreferencesCubit extends Cubit<UiPreferences> {
   Future<Result<void>> setFullScreen(bool fullScreen) =>
       _update(state.copyWith(fullScreen: fullScreen));
 
+  Future<Result<void>> setSpeedColouredGauge(bool value) =>
+      _update(state.copyWith(speedColouredGauge: value));
+
   /// Applies immediately, then persists (as `ThemeCubit` does).
   Future<Result<void>> _update(UiPreferences next) async {
     if (next == state) return const Success(null);

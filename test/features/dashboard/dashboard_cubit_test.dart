@@ -7,6 +7,7 @@ import 'package:veltrix/features/dashboard/domain/entities/dashboard_catalog.dar
 import 'package:veltrix/features/dashboard/presentation/bloc/dashboard_cubit.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/shared/models/dashboard_layout.dart';
+import 'package:veltrix/shared/models/theme_options.dart';
 
 import '../../helpers/mocks.dart';
 
@@ -22,13 +23,21 @@ void main() {
 
   late MockSettingsRepository repository;
 
-  void stored(AppSettings settings) =>
-      when(repository.load).thenAnswer((_) async => Success(settings));
+  // Like the real repository: a saved group is what the next load returns.
+  var current = const AppSettings();
+
+  void stored(AppSettings settings) => current = settings;
 
   setUp(() {
     repository = MockSettingsRepository();
-    stored(const AppSettings());
-    when(() => repository.saveDashboard(any())).thenAnswer((_) async => const Success(null));
+    current = const AppSettings();
+    when(repository.load).thenAnswer((_) async => Success(current));
+    when(() => repository.saveDashboard(any())).thenAnswer((invocation) async {
+      current = current.copyWith(
+        dashboard: invocation.positionalArguments.first as DashboardPreferences,
+      );
+      return const Success(null);
+    });
     when(() => repository.saveFavoriteApps(any())).thenAnswer((_) async => const Success(null));
   });
 
@@ -42,6 +51,52 @@ void main() {
   List<DashboardWidgetPlacement>? savedLayout() =>
       (verify(() => repository.saveDashboard(captureAny())).captured.last as DashboardPreferences)
           .layout;
+
+  test('a stale cubit never reverts another instance\'s home style', () async {
+    final a = DashboardCubit(repository);
+    final b = DashboardCubit(repository);
+    await a.load();
+    await b.load();
+
+    await b.setHomeStyle(HomeStyle.atlas);
+    await a.move(DashboardWidgetKind.weather, 0);
+
+    expect(current.dashboard.homeStyle, HomeStyle.atlas);
+    expect(a.state.homeStyle, HomeStyle.atlas);
+    expect(current.dashboard.layout, isNotNull);
+  });
+
+  test('reloadPreferences adopts what another instance saved, keeping the layout', () async {
+    final home = await loaded([weather, battery]);
+    final settings = DashboardCubit(repository);
+    await settings.load();
+    await settings.setHomeStyle(HomeStyle.cockpit);
+    await settings.setUse24HourClock(value: false);
+    current = current.copyWith(general: const GeneralSettings(units: UnitSystem.imperial));
+    expect(home.state.homeStyle, HomeStyle.hero);
+
+    await home.reloadPreferences();
+    expect(home.state.homeStyle, HomeStyle.cockpit);
+    expect(home.state.use24HourClock, isFalse);
+    expect(home.state.units, UnitSystem.imperial);
+    expect(home.state.placements, [weather, battery]);
+  });
+
+  test('reloadPreferences before load does nothing', () async {
+    stored(const AppSettings(dashboard: DashboardPreferences(homeStyle: HomeStyle.atlas)));
+    final cubit = DashboardCubit(repository);
+    await cubit.reloadPreferences();
+    expect(cubit.state.loaded, isFalse);
+    expect(cubit.state.homeStyle, HomeStyle.hero);
+  });
+
+  test('a home style picked before load completes keeps the stored dock', () async {
+    stored(const AppSettings(dashboard: DashboardPreferences(dock: ['media'])));
+    final cubit = DashboardCubit(repository);
+    await cubit.setHomeStyle(HomeStyle.cockpit);
+    expect(current.dashboard.homeStyle, HomeStyle.cockpit);
+    expect(current.dashboard.dock, ['media']);
+  });
 
   group('load', () {
     test('nothing stored: default layout and default favorites', () async {

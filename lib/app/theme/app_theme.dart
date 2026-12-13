@@ -61,6 +61,7 @@ abstract final class AppTheme {
           accentGlow: accentColor.withValues(alpha: isLight ? 0.18 : 0.28),
           brandMark: AppColors.brandMark,
           panelShadow: isLight ? AppColors.panelShadowDay : Colors.transparent,
+          mapRoad: isLight ? AppColors.mapRoadDay : AppColors.mapRoad,
         ),
       ],
       appBarTheme: AppBarTheme(

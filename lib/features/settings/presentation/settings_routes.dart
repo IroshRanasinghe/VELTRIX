@@ -13,6 +13,7 @@ enum SettingsGroup {
   appearance('Appearance', Icons.contrast_rounded, 'appearance'),
   driving('Driving', Icons.speed_rounded, 'driving'),
   myVehicle('My vehicle', Icons.directions_car_filled_rounded, 'my-vehicle'),
+  places('Places', Icons.my_location_rounded, 'places'),
   about('About', Icons.info_outline_rounded, 'about');
 
   const SettingsGroup(this.label, this.icon, this._segment);

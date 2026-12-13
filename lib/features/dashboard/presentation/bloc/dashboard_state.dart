@@ -10,6 +10,7 @@ final class DashboardState extends Equatable {
     this.showSeconds = false,
     this.units = UnitSystem.metric,
     this.editing = false,
+    this.homeStyle = HomeStyle.hero,
   });
 
   /// `false` until preferences are read; the grid stays empty meanwhile so
@@ -33,6 +34,9 @@ final class DashboardState extends Equatable {
   final UnitSystem units;
   final bool editing;
 
+  /// The chosen Home arrangement (only wide and short landscape use it).
+  final HomeStyle homeStyle;
+
   /// Tiles the user removed, which can be added back.
   List<DashboardWidgetKind> get hiddenKinds {
     final visible = {for (final p in placements) p.kind};
@@ -48,15 +52,19 @@ final class DashboardState extends Equatable {
     List<String>? favoriteIds,
     bool? use24HourClock,
     bool? editing,
+    HomeStyle? homeStyle,
+    bool? showSeconds,
+    UnitSystem? units,
   }) => DashboardState(
     loaded: loaded,
     isDefaultLayout: isDefaultLayout ?? this.isDefaultLayout,
     placements: placements ?? this.placements,
     favoriteIds: favoriteIds ?? this.favoriteIds,
     use24HourClock: use24HourClock ?? this.use24HourClock,
-    showSeconds: showSeconds,
-    units: units,
+    showSeconds: showSeconds ?? this.showSeconds,
+    units: units ?? this.units,
     editing: editing ?? this.editing,
+    homeStyle: homeStyle ?? this.homeStyle,
   );
 
   @override
@@ -69,5 +77,6 @@ final class DashboardState extends Equatable {
     showSeconds,
     units,
     editing,
+    homeStyle,
   ];
 }

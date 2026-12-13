@@ -72,6 +72,13 @@ abstract final class DashboardFormat {
   static String duration(Duration d) =>
       d.inHours > 0 ? '${d.inHours}:${_two(d.inMinutes % 60)}' : '${d.inMinutes} min';
 
+  /// Trip driving time: `—` until the trip has moved, then [duration], or
+  /// `0:42` (h:mm, mockup 04) with [hoursMinutes].
+  static String tripTime(Duration d, {bool hoursMinutes = false}) {
+    if (d == Duration.zero) return '—';
+    return hoursMinutes ? '${d.inHours}:${_two(d.inMinutes % 60)}' : duration(d);
+  }
+
   static const _cardinals = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
   static String cardinal(double degrees) => _cardinals[((degrees % 360) / 45).round() % 8];

@@ -10,6 +10,7 @@ import '../core/driving/driving_state_cubit.dart';
 import '../core/utils/app_logger.dart';
 import '../features/connectivity/presentation/bloc/device_status_cubit.dart';
 import '../features/media/domain/services/listening_history_recorder.dart';
+import '../features/places/presentation/bloc/places_cubit.dart';
 import '../features/settings/presentation/bloc/day_night_cubit.dart';
 import '../features/settings/presentation/bloc/general_settings_cubit.dart';
 import '../features/settings/presentation/bloc/theme_cubit.dart';
@@ -66,6 +67,8 @@ Future<void> bootstrap() async {
   unawaited(myVehicleCubit.start());
   final drivingStateCubit = getIt<DrivingStateCubit>();
   unawaited(drivingStateCubit.start());
+  final placesCubit = getIt<PlacesCubit>();
+  unawaited(placesCubit.start());
   final deviceStatusCubit = getIt<DeviceStatusCubit>();
   unawaited(deviceStatusCubit.start());
 
@@ -80,6 +83,7 @@ Future<void> bootstrap() async {
         dayNightCubit: dayNightCubit,
         myVehicleCubit: myVehicleCubit,
         drivingStateCubit: drivingStateCubit,
+        placesCubit: placesCubit,
         deviceStatusCubit: deviceStatusCubit,
         lifecycleObserver: getIt<AppLifecycleObserver>(),
       ),

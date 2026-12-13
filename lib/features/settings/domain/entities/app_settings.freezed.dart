@@ -295,7 +295,8 @@ mixin _$DashboardPreferences {
 /// `FeatureDestination` name. The rail is fixed since phase 1 (Home,
 /// Maps, Music, Phone, Radio, Apps, Settings); the field stays so
 /// stored settings keep loading and saving unchanged.
- List<String>? get dock;
+ List<String>? get dock;/// Which Home arrangement wide and short landscape screens show.
+@JsonKey(unknownEnumValue: HomeStyle.hero) HomeStyle get homeStyle;
 /// Create a copy of DashboardPreferences
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -308,16 +309,16 @@ $DashboardPreferencesCopyWith<DashboardPreferences> get copyWith => _$DashboardP
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DashboardPreferences&&(identical(other.use24HourClock, use24HourClock) || other.use24HourClock == use24HourClock)&&(identical(other.showSeconds, showSeconds) || other.showSeconds == showSeconds)&&const DeepCollectionEquality().equals(other.layout, layout)&&const DeepCollectionEquality().equals(other.dock, dock));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DashboardPreferences&&(identical(other.use24HourClock, use24HourClock) || other.use24HourClock == use24HourClock)&&(identical(other.showSeconds, showSeconds) || other.showSeconds == showSeconds)&&const DeepCollectionEquality().equals(other.layout, layout)&&const DeepCollectionEquality().equals(other.dock, dock)&&(identical(other.homeStyle, homeStyle) || other.homeStyle == homeStyle));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,use24HourClock,showSeconds,const DeepCollectionEquality().hash(layout),const DeepCollectionEquality().hash(dock));
+int get hashCode => Object.hash(runtimeType,use24HourClock,showSeconds,const DeepCollectionEquality().hash(layout),const DeepCollectionEquality().hash(dock),homeStyle);
 
 @override
 String toString() {
-  return 'DashboardPreferences(use24HourClock: $use24HourClock, showSeconds: $showSeconds, layout: $layout, dock: $dock)';
+  return 'DashboardPreferences(use24HourClock: $use24HourClock, showSeconds: $showSeconds, layout: $layout, dock: $dock, homeStyle: $homeStyle)';
 }
 
 
@@ -328,7 +329,7 @@ abstract mixin class $DashboardPreferencesCopyWith<$Res>  {
   factory $DashboardPreferencesCopyWith(DashboardPreferences value, $Res Function(DashboardPreferences) _then) = _$DashboardPreferencesCopyWithImpl;
 @useResult
 $Res call({
- bool use24HourClock, bool showSeconds, List<DashboardWidgetPlacement>? layout, List<String>? dock
+ bool use24HourClock, bool showSeconds, List<DashboardWidgetPlacement>? layout, List<String>? dock,@JsonKey(unknownEnumValue: HomeStyle.hero) HomeStyle homeStyle
 });
 
 
@@ -345,13 +346,14 @@ class _$DashboardPreferencesCopyWithImpl<$Res>
 
 /// Create a copy of DashboardPreferences
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? use24HourClock = null,Object? showSeconds = null,Object? layout = freezed,Object? dock = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? use24HourClock = null,Object? showSeconds = null,Object? layout = freezed,Object? dock = freezed,Object? homeStyle = null,}) {
   return _then(_self.copyWith(
 use24HourClock: null == use24HourClock ? _self.use24HourClock : use24HourClock // ignore: cast_nullable_to_non_nullable
 as bool,showSeconds: null == showSeconds ? _self.showSeconds : showSeconds // ignore: cast_nullable_to_non_nullable
 as bool,layout: freezed == layout ? _self.layout : layout // ignore: cast_nullable_to_non_nullable
 as List<DashboardWidgetPlacement>?,dock: freezed == dock ? _self.dock : dock // ignore: cast_nullable_to_non_nullable
-as List<String>?,
+as List<String>?,homeStyle: null == homeStyle ? _self.homeStyle : homeStyle // ignore: cast_nullable_to_non_nullable
+as HomeStyle,
   ));
 }
 
@@ -436,10 +438,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool use24HourClock,  bool showSeconds,  List<DashboardWidgetPlacement>? layout,  List<String>? dock)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool use24HourClock,  bool showSeconds,  List<DashboardWidgetPlacement>? layout,  List<String>? dock, @JsonKey(unknownEnumValue: HomeStyle.hero)  HomeStyle homeStyle)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _DashboardPreferences() when $default != null:
-return $default(_that.use24HourClock,_that.showSeconds,_that.layout,_that.dock);case _:
+return $default(_that.use24HourClock,_that.showSeconds,_that.layout,_that.dock,_that.homeStyle);case _:
   return orElse();
 
 }
@@ -457,10 +459,10 @@ return $default(_that.use24HourClock,_that.showSeconds,_that.layout,_that.dock);
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool use24HourClock,  bool showSeconds,  List<DashboardWidgetPlacement>? layout,  List<String>? dock)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool use24HourClock,  bool showSeconds,  List<DashboardWidgetPlacement>? layout,  List<String>? dock, @JsonKey(unknownEnumValue: HomeStyle.hero)  HomeStyle homeStyle)  $default,) {final _that = this;
 switch (_that) {
 case _DashboardPreferences():
-return $default(_that.use24HourClock,_that.showSeconds,_that.layout,_that.dock);case _:
+return $default(_that.use24HourClock,_that.showSeconds,_that.layout,_that.dock,_that.homeStyle);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -477,10 +479,10 @@ return $default(_that.use24HourClock,_that.showSeconds,_that.layout,_that.dock);
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool use24HourClock,  bool showSeconds,  List<DashboardWidgetPlacement>? layout,  List<String>? dock)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool use24HourClock,  bool showSeconds,  List<DashboardWidgetPlacement>? layout,  List<String>? dock, @JsonKey(unknownEnumValue: HomeStyle.hero)  HomeStyle homeStyle)?  $default,) {final _that = this;
 switch (_that) {
 case _DashboardPreferences() when $default != null:
-return $default(_that.use24HourClock,_that.showSeconds,_that.layout,_that.dock);case _:
+return $default(_that.use24HourClock,_that.showSeconds,_that.layout,_that.dock,_that.homeStyle);case _:
   return null;
 
 }
@@ -492,7 +494,7 @@ return $default(_that.use24HourClock,_that.showSeconds,_that.layout,_that.dock);
 @JsonSerializable()
 
 class _DashboardPreferences implements DashboardPreferences {
-  const _DashboardPreferences({this.use24HourClock = true, this.showSeconds = false, final  List<DashboardWidgetPlacement>? layout, final  List<String>? dock}): _layout = layout,_dock = dock;
+  const _DashboardPreferences({this.use24HourClock = true, this.showSeconds = false, final  List<DashboardWidgetPlacement>? layout, final  List<String>? dock, @JsonKey(unknownEnumValue: HomeStyle.hero) this.homeStyle = HomeStyle.hero}): _layout = layout,_dock = dock;
   factory _DashboardPreferences.fromJson(Map<String, dynamic> json) => _$DashboardPreferencesFromJson(json);
 
 @override@JsonKey() final  bool use24HourClock;
@@ -527,6 +529,8 @@ class _DashboardPreferences implements DashboardPreferences {
   return EqualUnmodifiableListView(value);
 }
 
+/// Which Home arrangement wide and short landscape screens show.
+@override@JsonKey(unknownEnumValue: HomeStyle.hero) final  HomeStyle homeStyle;
 
 /// Create a copy of DashboardPreferences
 /// with the given fields replaced by the non-null parameter values.
@@ -541,16 +545,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _DashboardPreferences&&(identical(other.use24HourClock, use24HourClock) || other.use24HourClock == use24HourClock)&&(identical(other.showSeconds, showSeconds) || other.showSeconds == showSeconds)&&const DeepCollectionEquality().equals(other._layout, _layout)&&const DeepCollectionEquality().equals(other._dock, _dock));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _DashboardPreferences&&(identical(other.use24HourClock, use24HourClock) || other.use24HourClock == use24HourClock)&&(identical(other.showSeconds, showSeconds) || other.showSeconds == showSeconds)&&const DeepCollectionEquality().equals(other._layout, _layout)&&const DeepCollectionEquality().equals(other._dock, _dock)&&(identical(other.homeStyle, homeStyle) || other.homeStyle == homeStyle));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,use24HourClock,showSeconds,const DeepCollectionEquality().hash(_layout),const DeepCollectionEquality().hash(_dock));
+int get hashCode => Object.hash(runtimeType,use24HourClock,showSeconds,const DeepCollectionEquality().hash(_layout),const DeepCollectionEquality().hash(_dock),homeStyle);
 
 @override
 String toString() {
-  return 'DashboardPreferences(use24HourClock: $use24HourClock, showSeconds: $showSeconds, layout: $layout, dock: $dock)';
+  return 'DashboardPreferences(use24HourClock: $use24HourClock, showSeconds: $showSeconds, layout: $layout, dock: $dock, homeStyle: $homeStyle)';
 }
 
 
@@ -561,7 +565,7 @@ abstract mixin class _$DashboardPreferencesCopyWith<$Res> implements $DashboardP
   factory _$DashboardPreferencesCopyWith(_DashboardPreferences value, $Res Function(_DashboardPreferences) _then) = __$DashboardPreferencesCopyWithImpl;
 @override @useResult
 $Res call({
- bool use24HourClock, bool showSeconds, List<DashboardWidgetPlacement>? layout, List<String>? dock
+ bool use24HourClock, bool showSeconds, List<DashboardWidgetPlacement>? layout, List<String>? dock,@JsonKey(unknownEnumValue: HomeStyle.hero) HomeStyle homeStyle
 });
 
 
@@ -578,13 +582,14 @@ class __$DashboardPreferencesCopyWithImpl<$Res>
 
 /// Create a copy of DashboardPreferences
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? use24HourClock = null,Object? showSeconds = null,Object? layout = freezed,Object? dock = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? use24HourClock = null,Object? showSeconds = null,Object? layout = freezed,Object? dock = freezed,Object? homeStyle = null,}) {
   return _then(_DashboardPreferences(
 use24HourClock: null == use24HourClock ? _self.use24HourClock : use24HourClock // ignore: cast_nullable_to_non_nullable
 as bool,showSeconds: null == showSeconds ? _self.showSeconds : showSeconds // ignore: cast_nullable_to_non_nullable
 as bool,layout: freezed == layout ? _self._layout : layout // ignore: cast_nullable_to_non_nullable
 as List<DashboardWidgetPlacement>?,dock: freezed == dock ? _self._dock : dock // ignore: cast_nullable_to_non_nullable
-as List<String>?,
+as List<String>?,homeStyle: null == homeStyle ? _self.homeStyle : homeStyle // ignore: cast_nullable_to_non_nullable
+as HomeStyle,
   ));
 }
 
@@ -596,7 +601,8 @@ as List<String>?,
 mixin _$UiPreferences {
 
 /// Extra text scale on top of the OS setting, for distance viewing.
- double get textScale; bool get reduceMotion;@JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion) MotionLevel get motion;@JsonKey(unknownEnumValue: DisplayDensity.comfort) DisplayDensity get density; bool get fullScreen; bool get hapticFeedback;
+ double get textScale; bool get reduceMotion;@JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion) MotionLevel get motion;@JsonKey(unknownEnumValue: DisplayDensity.comfort) DisplayDensity get density; bool get fullScreen; bool get hapticFeedback;/// Colours the Home gauge by real acceleration (Ion steady, amber speeding up).
+ bool get speedColouredGauge;
 /// Create a copy of UiPreferences
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -609,16 +615,16 @@ $UiPreferencesCopyWith<UiPreferences> get copyWith => _$UiPreferencesCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiPreferences&&(identical(other.textScale, textScale) || other.textScale == textScale)&&(identical(other.reduceMotion, reduceMotion) || other.reduceMotion == reduceMotion)&&(identical(other.motion, motion) || other.motion == motion)&&(identical(other.density, density) || other.density == density)&&(identical(other.fullScreen, fullScreen) || other.fullScreen == fullScreen)&&(identical(other.hapticFeedback, hapticFeedback) || other.hapticFeedback == hapticFeedback));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UiPreferences&&(identical(other.textScale, textScale) || other.textScale == textScale)&&(identical(other.reduceMotion, reduceMotion) || other.reduceMotion == reduceMotion)&&(identical(other.motion, motion) || other.motion == motion)&&(identical(other.density, density) || other.density == density)&&(identical(other.fullScreen, fullScreen) || other.fullScreen == fullScreen)&&(identical(other.hapticFeedback, hapticFeedback) || other.hapticFeedback == hapticFeedback)&&(identical(other.speedColouredGauge, speedColouredGauge) || other.speedColouredGauge == speedColouredGauge));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,textScale,reduceMotion,motion,density,fullScreen,hapticFeedback);
+int get hashCode => Object.hash(runtimeType,textScale,reduceMotion,motion,density,fullScreen,hapticFeedback,speedColouredGauge);
 
 @override
 String toString() {
-  return 'UiPreferences(textScale: $textScale, reduceMotion: $reduceMotion, motion: $motion, density: $density, fullScreen: $fullScreen, hapticFeedback: $hapticFeedback)';
+  return 'UiPreferences(textScale: $textScale, reduceMotion: $reduceMotion, motion: $motion, density: $density, fullScreen: $fullScreen, hapticFeedback: $hapticFeedback, speedColouredGauge: $speedColouredGauge)';
 }
 
 
@@ -629,7 +635,7 @@ abstract mixin class $UiPreferencesCopyWith<$Res>  {
   factory $UiPreferencesCopyWith(UiPreferences value, $Res Function(UiPreferences) _then) = _$UiPreferencesCopyWithImpl;
 @useResult
 $Res call({
- double textScale, bool reduceMotion,@JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion) MotionLevel motion,@JsonKey(unknownEnumValue: DisplayDensity.comfort) DisplayDensity density, bool fullScreen, bool hapticFeedback
+ double textScale, bool reduceMotion,@JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion) MotionLevel motion,@JsonKey(unknownEnumValue: DisplayDensity.comfort) DisplayDensity density, bool fullScreen, bool hapticFeedback, bool speedColouredGauge
 });
 
 
@@ -646,7 +652,7 @@ class _$UiPreferencesCopyWithImpl<$Res>
 
 /// Create a copy of UiPreferences
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? textScale = null,Object? reduceMotion = null,Object? motion = null,Object? density = null,Object? fullScreen = null,Object? hapticFeedback = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? textScale = null,Object? reduceMotion = null,Object? motion = null,Object? density = null,Object? fullScreen = null,Object? hapticFeedback = null,Object? speedColouredGauge = null,}) {
   return _then(_self.copyWith(
 textScale: null == textScale ? _self.textScale : textScale // ignore: cast_nullable_to_non_nullable
 as double,reduceMotion: null == reduceMotion ? _self.reduceMotion : reduceMotion // ignore: cast_nullable_to_non_nullable
@@ -654,6 +660,7 @@ as bool,motion: null == motion ? _self.motion : motion // ignore: cast_nullable_
 as MotionLevel,density: null == density ? _self.density : density // ignore: cast_nullable_to_non_nullable
 as DisplayDensity,fullScreen: null == fullScreen ? _self.fullScreen : fullScreen // ignore: cast_nullable_to_non_nullable
 as bool,hapticFeedback: null == hapticFeedback ? _self.hapticFeedback : hapticFeedback // ignore: cast_nullable_to_non_nullable
+as bool,speedColouredGauge: null == speedColouredGauge ? _self.speedColouredGauge : speedColouredGauge // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -739,10 +746,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( double textScale,  bool reduceMotion, @JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion)  MotionLevel motion, @JsonKey(unknownEnumValue: DisplayDensity.comfort)  DisplayDensity density,  bool fullScreen,  bool hapticFeedback)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( double textScale,  bool reduceMotion, @JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion)  MotionLevel motion, @JsonKey(unknownEnumValue: DisplayDensity.comfort)  DisplayDensity density,  bool fullScreen,  bool hapticFeedback,  bool speedColouredGauge)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _UiPreferences() when $default != null:
-return $default(_that.textScale,_that.reduceMotion,_that.motion,_that.density,_that.fullScreen,_that.hapticFeedback);case _:
+return $default(_that.textScale,_that.reduceMotion,_that.motion,_that.density,_that.fullScreen,_that.hapticFeedback,_that.speedColouredGauge);case _:
   return orElse();
 
 }
@@ -760,10 +767,10 @@ return $default(_that.textScale,_that.reduceMotion,_that.motion,_that.density,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( double textScale,  bool reduceMotion, @JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion)  MotionLevel motion, @JsonKey(unknownEnumValue: DisplayDensity.comfort)  DisplayDensity density,  bool fullScreen,  bool hapticFeedback)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( double textScale,  bool reduceMotion, @JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion)  MotionLevel motion, @JsonKey(unknownEnumValue: DisplayDensity.comfort)  DisplayDensity density,  bool fullScreen,  bool hapticFeedback,  bool speedColouredGauge)  $default,) {final _that = this;
 switch (_that) {
 case _UiPreferences():
-return $default(_that.textScale,_that.reduceMotion,_that.motion,_that.density,_that.fullScreen,_that.hapticFeedback);case _:
+return $default(_that.textScale,_that.reduceMotion,_that.motion,_that.density,_that.fullScreen,_that.hapticFeedback,_that.speedColouredGauge);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -780,10 +787,10 @@ return $default(_that.textScale,_that.reduceMotion,_that.motion,_that.density,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( double textScale,  bool reduceMotion, @JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion)  MotionLevel motion, @JsonKey(unknownEnumValue: DisplayDensity.comfort)  DisplayDensity density,  bool fullScreen,  bool hapticFeedback)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( double textScale,  bool reduceMotion, @JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion)  MotionLevel motion, @JsonKey(unknownEnumValue: DisplayDensity.comfort)  DisplayDensity density,  bool fullScreen,  bool hapticFeedback,  bool speedColouredGauge)?  $default,) {final _that = this;
 switch (_that) {
 case _UiPreferences() when $default != null:
-return $default(_that.textScale,_that.reduceMotion,_that.motion,_that.density,_that.fullScreen,_that.hapticFeedback);case _:
+return $default(_that.textScale,_that.reduceMotion,_that.motion,_that.density,_that.fullScreen,_that.hapticFeedback,_that.speedColouredGauge);case _:
   return null;
 
 }
@@ -795,7 +802,7 @@ return $default(_that.textScale,_that.reduceMotion,_that.motion,_that.density,_t
 @JsonSerializable()
 
 class _UiPreferences extends UiPreferences {
-  const _UiPreferences({this.textScale = 1.0, this.reduceMotion = false, @JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion) this.motion = MotionLevel.full, @JsonKey(unknownEnumValue: DisplayDensity.comfort) this.density = DisplayDensity.comfort, this.fullScreen = true, this.hapticFeedback = true}): super._();
+  const _UiPreferences({this.textScale = 1.0, this.reduceMotion = false, @JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion) this.motion = MotionLevel.full, @JsonKey(unknownEnumValue: DisplayDensity.comfort) this.density = DisplayDensity.comfort, this.fullScreen = true, this.hapticFeedback = true, this.speedColouredGauge = true}): super._();
   factory _UiPreferences.fromJson(Map<String, dynamic> json) => _$UiPreferencesFromJson(json);
 
 /// Extra text scale on top of the OS setting, for distance viewing.
@@ -805,6 +812,8 @@ class _UiPreferences extends UiPreferences {
 @override@JsonKey(unknownEnumValue: DisplayDensity.comfort) final  DisplayDensity density;
 @override@JsonKey() final  bool fullScreen;
 @override@JsonKey() final  bool hapticFeedback;
+/// Colours the Home gauge by real acceleration (Ion steady, amber speeding up).
+@override@JsonKey() final  bool speedColouredGauge;
 
 /// Create a copy of UiPreferences
 /// with the given fields replaced by the non-null parameter values.
@@ -819,16 +828,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiPreferences&&(identical(other.textScale, textScale) || other.textScale == textScale)&&(identical(other.reduceMotion, reduceMotion) || other.reduceMotion == reduceMotion)&&(identical(other.motion, motion) || other.motion == motion)&&(identical(other.density, density) || other.density == density)&&(identical(other.fullScreen, fullScreen) || other.fullScreen == fullScreen)&&(identical(other.hapticFeedback, hapticFeedback) || other.hapticFeedback == hapticFeedback));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _UiPreferences&&(identical(other.textScale, textScale) || other.textScale == textScale)&&(identical(other.reduceMotion, reduceMotion) || other.reduceMotion == reduceMotion)&&(identical(other.motion, motion) || other.motion == motion)&&(identical(other.density, density) || other.density == density)&&(identical(other.fullScreen, fullScreen) || other.fullScreen == fullScreen)&&(identical(other.hapticFeedback, hapticFeedback) || other.hapticFeedback == hapticFeedback)&&(identical(other.speedColouredGauge, speedColouredGauge) || other.speedColouredGauge == speedColouredGauge));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,textScale,reduceMotion,motion,density,fullScreen,hapticFeedback);
+int get hashCode => Object.hash(runtimeType,textScale,reduceMotion,motion,density,fullScreen,hapticFeedback,speedColouredGauge);
 
 @override
 String toString() {
-  return 'UiPreferences(textScale: $textScale, reduceMotion: $reduceMotion, motion: $motion, density: $density, fullScreen: $fullScreen, hapticFeedback: $hapticFeedback)';
+  return 'UiPreferences(textScale: $textScale, reduceMotion: $reduceMotion, motion: $motion, density: $density, fullScreen: $fullScreen, hapticFeedback: $hapticFeedback, speedColouredGauge: $speedColouredGauge)';
 }
 
 
@@ -839,7 +848,7 @@ abstract mixin class _$UiPreferencesCopyWith<$Res> implements $UiPreferencesCopy
   factory _$UiPreferencesCopyWith(_UiPreferences value, $Res Function(_UiPreferences) _then) = __$UiPreferencesCopyWithImpl;
 @override @useResult
 $Res call({
- double textScale, bool reduceMotion,@JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion) MotionLevel motion,@JsonKey(unknownEnumValue: DisplayDensity.comfort) DisplayDensity density, bool fullScreen, bool hapticFeedback
+ double textScale, bool reduceMotion,@JsonKey(unknownEnumValue: MotionLevel.full, readValue: _readMotion) MotionLevel motion,@JsonKey(unknownEnumValue: DisplayDensity.comfort) DisplayDensity density, bool fullScreen, bool hapticFeedback, bool speedColouredGauge
 });
 
 
@@ -856,7 +865,7 @@ class __$UiPreferencesCopyWithImpl<$Res>
 
 /// Create a copy of UiPreferences
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? textScale = null,Object? reduceMotion = null,Object? motion = null,Object? density = null,Object? fullScreen = null,Object? hapticFeedback = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? textScale = null,Object? reduceMotion = null,Object? motion = null,Object? density = null,Object? fullScreen = null,Object? hapticFeedback = null,Object? speedColouredGauge = null,}) {
   return _then(_UiPreferences(
 textScale: null == textScale ? _self.textScale : textScale // ignore: cast_nullable_to_non_nullable
 as double,reduceMotion: null == reduceMotion ? _self.reduceMotion : reduceMotion // ignore: cast_nullable_to_non_nullable
@@ -864,6 +873,7 @@ as bool,motion: null == motion ? _self.motion : motion // ignore: cast_nullable_
 as MotionLevel,density: null == density ? _self.density : density // ignore: cast_nullable_to_non_nullable
 as DisplayDensity,fullScreen: null == fullScreen ? _self.fullScreen : fullScreen // ignore: cast_nullable_to_non_nullable
 as bool,hapticFeedback: null == hapticFeedback ? _self.hapticFeedback : hapticFeedback // ignore: cast_nullable_to_non_nullable
+as bool,speedColouredGauge: null == speedColouredGauge ? _self.speedColouredGauge : speedColouredGauge // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }
@@ -1157,7 +1167,8 @@ as List<String>,
 mixin _$GeneralSettings {
 
 @JsonKey(unknownEnumValue: UnitSystem.metric) UnitSystem get units; bool get keepScreenOn; int get screenSaverTimeoutSeconds;@JsonKey(unknownEnumValue: SpeedSource.auto) SpeedSource get speedSource;/// BCP-47 tag, `null` follows the system locale.
- String? get localeTag;
+ String? get localeTag;/// The maps app addresses and searches are handed to.
+@JsonKey(unknownEnumValue: MapsApp.googleMaps) MapsApp get mapsApp;
 /// Create a copy of GeneralSettings
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1170,16 +1181,16 @@ $GeneralSettingsCopyWith<GeneralSettings> get copyWith => _$GeneralSettingsCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GeneralSettings&&(identical(other.units, units) || other.units == units)&&(identical(other.keepScreenOn, keepScreenOn) || other.keepScreenOn == keepScreenOn)&&(identical(other.screenSaverTimeoutSeconds, screenSaverTimeoutSeconds) || other.screenSaverTimeoutSeconds == screenSaverTimeoutSeconds)&&(identical(other.speedSource, speedSource) || other.speedSource == speedSource)&&(identical(other.localeTag, localeTag) || other.localeTag == localeTag));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GeneralSettings&&(identical(other.units, units) || other.units == units)&&(identical(other.keepScreenOn, keepScreenOn) || other.keepScreenOn == keepScreenOn)&&(identical(other.screenSaverTimeoutSeconds, screenSaverTimeoutSeconds) || other.screenSaverTimeoutSeconds == screenSaverTimeoutSeconds)&&(identical(other.speedSource, speedSource) || other.speedSource == speedSource)&&(identical(other.localeTag, localeTag) || other.localeTag == localeTag)&&(identical(other.mapsApp, mapsApp) || other.mapsApp == mapsApp));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,units,keepScreenOn,screenSaverTimeoutSeconds,speedSource,localeTag);
+int get hashCode => Object.hash(runtimeType,units,keepScreenOn,screenSaverTimeoutSeconds,speedSource,localeTag,mapsApp);
 
 @override
 String toString() {
-  return 'GeneralSettings(units: $units, keepScreenOn: $keepScreenOn, screenSaverTimeoutSeconds: $screenSaverTimeoutSeconds, speedSource: $speedSource, localeTag: $localeTag)';
+  return 'GeneralSettings(units: $units, keepScreenOn: $keepScreenOn, screenSaverTimeoutSeconds: $screenSaverTimeoutSeconds, speedSource: $speedSource, localeTag: $localeTag, mapsApp: $mapsApp)';
 }
 
 
@@ -1190,7 +1201,7 @@ abstract mixin class $GeneralSettingsCopyWith<$Res>  {
   factory $GeneralSettingsCopyWith(GeneralSettings value, $Res Function(GeneralSettings) _then) = _$GeneralSettingsCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(unknownEnumValue: UnitSystem.metric) UnitSystem units, bool keepScreenOn, int screenSaverTimeoutSeconds,@JsonKey(unknownEnumValue: SpeedSource.auto) SpeedSource speedSource, String? localeTag
+@JsonKey(unknownEnumValue: UnitSystem.metric) UnitSystem units, bool keepScreenOn, int screenSaverTimeoutSeconds,@JsonKey(unknownEnumValue: SpeedSource.auto) SpeedSource speedSource, String? localeTag,@JsonKey(unknownEnumValue: MapsApp.googleMaps) MapsApp mapsApp
 });
 
 
@@ -1207,14 +1218,15 @@ class _$GeneralSettingsCopyWithImpl<$Res>
 
 /// Create a copy of GeneralSettings
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? units = null,Object? keepScreenOn = null,Object? screenSaverTimeoutSeconds = null,Object? speedSource = null,Object? localeTag = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? units = null,Object? keepScreenOn = null,Object? screenSaverTimeoutSeconds = null,Object? speedSource = null,Object? localeTag = freezed,Object? mapsApp = null,}) {
   return _then(_self.copyWith(
 units: null == units ? _self.units : units // ignore: cast_nullable_to_non_nullable
 as UnitSystem,keepScreenOn: null == keepScreenOn ? _self.keepScreenOn : keepScreenOn // ignore: cast_nullable_to_non_nullable
 as bool,screenSaverTimeoutSeconds: null == screenSaverTimeoutSeconds ? _self.screenSaverTimeoutSeconds : screenSaverTimeoutSeconds // ignore: cast_nullable_to_non_nullable
 as int,speedSource: null == speedSource ? _self.speedSource : speedSource // ignore: cast_nullable_to_non_nullable
 as SpeedSource,localeTag: freezed == localeTag ? _self.localeTag : localeTag // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,mapsApp: null == mapsApp ? _self.mapsApp : mapsApp // ignore: cast_nullable_to_non_nullable
+as MapsApp,
   ));
 }
 
@@ -1299,10 +1311,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: UnitSystem.metric)  UnitSystem units,  bool keepScreenOn,  int screenSaverTimeoutSeconds, @JsonKey(unknownEnumValue: SpeedSource.auto)  SpeedSource speedSource,  String? localeTag)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: UnitSystem.metric)  UnitSystem units,  bool keepScreenOn,  int screenSaverTimeoutSeconds, @JsonKey(unknownEnumValue: SpeedSource.auto)  SpeedSource speedSource,  String? localeTag, @JsonKey(unknownEnumValue: MapsApp.googleMaps)  MapsApp mapsApp)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _GeneralSettings() when $default != null:
-return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_that.speedSource,_that.localeTag);case _:
+return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_that.speedSource,_that.localeTag,_that.mapsApp);case _:
   return orElse();
 
 }
@@ -1320,10 +1332,10 @@ return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: UnitSystem.metric)  UnitSystem units,  bool keepScreenOn,  int screenSaverTimeoutSeconds, @JsonKey(unknownEnumValue: SpeedSource.auto)  SpeedSource speedSource,  String? localeTag)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: UnitSystem.metric)  UnitSystem units,  bool keepScreenOn,  int screenSaverTimeoutSeconds, @JsonKey(unknownEnumValue: SpeedSource.auto)  SpeedSource speedSource,  String? localeTag, @JsonKey(unknownEnumValue: MapsApp.googleMaps)  MapsApp mapsApp)  $default,) {final _that = this;
 switch (_that) {
 case _GeneralSettings():
-return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_that.speedSource,_that.localeTag);case _:
+return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_that.speedSource,_that.localeTag,_that.mapsApp);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1340,10 +1352,10 @@ return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: UnitSystem.metric)  UnitSystem units,  bool keepScreenOn,  int screenSaverTimeoutSeconds, @JsonKey(unknownEnumValue: SpeedSource.auto)  SpeedSource speedSource,  String? localeTag)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: UnitSystem.metric)  UnitSystem units,  bool keepScreenOn,  int screenSaverTimeoutSeconds, @JsonKey(unknownEnumValue: SpeedSource.auto)  SpeedSource speedSource,  String? localeTag, @JsonKey(unknownEnumValue: MapsApp.googleMaps)  MapsApp mapsApp)?  $default,) {final _that = this;
 switch (_that) {
 case _GeneralSettings() when $default != null:
-return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_that.speedSource,_that.localeTag);case _:
+return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_that.speedSource,_that.localeTag,_that.mapsApp);case _:
   return null;
 
 }
@@ -1355,7 +1367,7 @@ return $default(_that.units,_that.keepScreenOn,_that.screenSaverTimeoutSeconds,_
 @JsonSerializable()
 
 class _GeneralSettings implements GeneralSettings {
-  const _GeneralSettings({@JsonKey(unknownEnumValue: UnitSystem.metric) this.units = UnitSystem.metric, this.keepScreenOn = true, this.screenSaverTimeoutSeconds = 300, @JsonKey(unknownEnumValue: SpeedSource.auto) this.speedSource = SpeedSource.auto, this.localeTag});
+  const _GeneralSettings({@JsonKey(unknownEnumValue: UnitSystem.metric) this.units = UnitSystem.metric, this.keepScreenOn = true, this.screenSaverTimeoutSeconds = 300, @JsonKey(unknownEnumValue: SpeedSource.auto) this.speedSource = SpeedSource.auto, this.localeTag, @JsonKey(unknownEnumValue: MapsApp.googleMaps) this.mapsApp = MapsApp.googleMaps});
   factory _GeneralSettings.fromJson(Map<String, dynamic> json) => _$GeneralSettingsFromJson(json);
 
 @override@JsonKey(unknownEnumValue: UnitSystem.metric) final  UnitSystem units;
@@ -1364,6 +1376,8 @@ class _GeneralSettings implements GeneralSettings {
 @override@JsonKey(unknownEnumValue: SpeedSource.auto) final  SpeedSource speedSource;
 /// BCP-47 tag, `null` follows the system locale.
 @override final  String? localeTag;
+/// The maps app addresses and searches are handed to.
+@override@JsonKey(unknownEnumValue: MapsApp.googleMaps) final  MapsApp mapsApp;
 
 /// Create a copy of GeneralSettings
 /// with the given fields replaced by the non-null parameter values.
@@ -1378,16 +1392,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _GeneralSettings&&(identical(other.units, units) || other.units == units)&&(identical(other.keepScreenOn, keepScreenOn) || other.keepScreenOn == keepScreenOn)&&(identical(other.screenSaverTimeoutSeconds, screenSaverTimeoutSeconds) || other.screenSaverTimeoutSeconds == screenSaverTimeoutSeconds)&&(identical(other.speedSource, speedSource) || other.speedSource == speedSource)&&(identical(other.localeTag, localeTag) || other.localeTag == localeTag));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _GeneralSettings&&(identical(other.units, units) || other.units == units)&&(identical(other.keepScreenOn, keepScreenOn) || other.keepScreenOn == keepScreenOn)&&(identical(other.screenSaverTimeoutSeconds, screenSaverTimeoutSeconds) || other.screenSaverTimeoutSeconds == screenSaverTimeoutSeconds)&&(identical(other.speedSource, speedSource) || other.speedSource == speedSource)&&(identical(other.localeTag, localeTag) || other.localeTag == localeTag)&&(identical(other.mapsApp, mapsApp) || other.mapsApp == mapsApp));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,units,keepScreenOn,screenSaverTimeoutSeconds,speedSource,localeTag);
+int get hashCode => Object.hash(runtimeType,units,keepScreenOn,screenSaverTimeoutSeconds,speedSource,localeTag,mapsApp);
 
 @override
 String toString() {
-  return 'GeneralSettings(units: $units, keepScreenOn: $keepScreenOn, screenSaverTimeoutSeconds: $screenSaverTimeoutSeconds, speedSource: $speedSource, localeTag: $localeTag)';
+  return 'GeneralSettings(units: $units, keepScreenOn: $keepScreenOn, screenSaverTimeoutSeconds: $screenSaverTimeoutSeconds, speedSource: $speedSource, localeTag: $localeTag, mapsApp: $mapsApp)';
 }
 
 
@@ -1398,7 +1412,7 @@ abstract mixin class _$GeneralSettingsCopyWith<$Res> implements $GeneralSettings
   factory _$GeneralSettingsCopyWith(_GeneralSettings value, $Res Function(_GeneralSettings) _then) = __$GeneralSettingsCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(unknownEnumValue: UnitSystem.metric) UnitSystem units, bool keepScreenOn, int screenSaverTimeoutSeconds,@JsonKey(unknownEnumValue: SpeedSource.auto) SpeedSource speedSource, String? localeTag
+@JsonKey(unknownEnumValue: UnitSystem.metric) UnitSystem units, bool keepScreenOn, int screenSaverTimeoutSeconds,@JsonKey(unknownEnumValue: SpeedSource.auto) SpeedSource speedSource, String? localeTag,@JsonKey(unknownEnumValue: MapsApp.googleMaps) MapsApp mapsApp
 });
 
 
@@ -1415,14 +1429,15 @@ class __$GeneralSettingsCopyWithImpl<$Res>
 
 /// Create a copy of GeneralSettings
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? units = null,Object? keepScreenOn = null,Object? screenSaverTimeoutSeconds = null,Object? speedSource = null,Object? localeTag = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? units = null,Object? keepScreenOn = null,Object? screenSaverTimeoutSeconds = null,Object? speedSource = null,Object? localeTag = freezed,Object? mapsApp = null,}) {
   return _then(_GeneralSettings(
 units: null == units ? _self.units : units // ignore: cast_nullable_to_non_nullable
 as UnitSystem,keepScreenOn: null == keepScreenOn ? _self.keepScreenOn : keepScreenOn // ignore: cast_nullable_to_non_nullable
 as bool,screenSaverTimeoutSeconds: null == screenSaverTimeoutSeconds ? _self.screenSaverTimeoutSeconds : screenSaverTimeoutSeconds // ignore: cast_nullable_to_non_nullable
 as int,speedSource: null == speedSource ? _self.speedSource : speedSource // ignore: cast_nullable_to_non_nullable
 as SpeedSource,localeTag: freezed == localeTag ? _self.localeTag : localeTag // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,mapsApp: null == mapsApp ? _self.mapsApp : mapsApp // ignore: cast_nullable_to_non_nullable
+as MapsApp,
   ));
 }
 

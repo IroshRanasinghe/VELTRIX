@@ -1,5 +1,9 @@
 abstract final class AppConstants {
   static const appName = 'VELTRIX';
+
+  /// Sent with map tile requests: the app and version only, no personal data.
+  static const userAgent = '$appName/$appVersion (car launcher)';
+
   static const appTagline = 'Automotive Launcher';
 
   /// The release version and build number. Kept in step with `version:` in

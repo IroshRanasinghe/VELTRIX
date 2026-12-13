@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
@@ -22,6 +23,8 @@ import 'package:veltrix/features/dashboard/presentation/bloc/weather_cubit.dart'
 import 'package:veltrix/features/media/presentation/bloc/media_library_cubit.dart';
 import 'package:veltrix/features/media/presentation/bloc/media_player_cubit.dart';
 import 'package:veltrix/features/media/presentation/bloc/volume_cubit.dart';
+import 'package:veltrix/features/navigation/domain/maps_launcher.dart';
+import 'package:veltrix/features/places/presentation/bloc/places_cubit.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/bloc/about_cubit.dart';
 import 'package:veltrix/features/settings/presentation/bloc/day_night_cubit.dart';
@@ -31,11 +34,15 @@ import 'package:veltrix/features/settings/presentation/bloc/ui_preferences_cubit
 import 'package:veltrix/features/startup/presentation/bloc/startup_cubit.dart';
 import 'package:veltrix/features/vehicle/presentation/bloc/garage_cubit.dart';
 import 'package:veltrix/features/vehicle/presentation/bloc/my_vehicle_cubit.dart';
+import 'package:veltrix/shared/models/maps_app.dart';
 
 import 'connectivity_fakes.dart';
 import 'dashboard_fakes.dart';
+import 'map_fakes.dart';
 import 'media_fakes.dart';
 import 'mocks.dart';
+import 'navigation_fakes.dart';
+import 'places_fakes.dart';
 import 'vehicle_fakes.dart';
 
 /// Wires the real app with a mocked [SettingsRepository] and fake device
@@ -55,9 +62,13 @@ class TestApp {
     FakeVehicleCatalogueRepository? vehicleCatalogue,
     FakeVehicleProfileRepository? vehicleProfiles,
     FakeVehiclePhotoRepository? vehiclePhotos,
+    FakePlacesRepository? places,
     FakeNetworkRepository? network,
     FakeBluetoothRepository? bluetooth,
     FakeGnssRepository? gnss,
+
+    /// Which maps apps are installed. Both, by default.
+    Set<MapsApp> installedMapsApps = const {MapsApp.googleMaps, MapsApp.waze},
 
     /// The day/night clock. The default is late evening in UTC: night by
     /// the clock fallback and at the default test fix (Colombo), so page
@@ -66,6 +77,10 @@ class TestApp {
 
     /// The host platform. Android by default (the main target).
     PlatformCapabilities platform = const PlatformCapabilities(platform: TargetPlatform.android),
+
+    /// Map tiles for every `MapCard`. Tiles that never arrive, by default:
+    /// no test touches the network.
+    TileProvider? tiles,
   }) : repository = MockSettingsRepository(),
        locationRepository = FakeLocationRepository(current: location),
        weatherRepository = weather ?? FakeWeatherRepository(),
@@ -78,14 +93,22 @@ class TestApp {
        vehicleCatalogueRepository = vehicleCatalogue ?? FakeVehicleCatalogueRepository(),
        vehicleProfileRepository = vehicleProfiles ?? FakeVehicleProfileRepository(),
        vehiclePhotoRepository = vehiclePhotos ?? FakeVehiclePhotoRepository(),
+       placesRepository = places ?? FakePlacesRepository(),
        networkRepository = network ?? FakeNetworkRepository(),
        bluetoothRepository = bluetooth ?? FakeBluetoothRepository(),
        gnssRepository = gnss ?? FakeGnssRepository(isSupported: platform.canReadGnssStatus),
        lifecycle = FakeAppLifecycleObserver() {
     registerTestFallbacks();
-    when(repository.load).thenAnswer((_) async => Success(stored));
+    // Like the real repository: a saved dashboard group is what the next load returns.
+    var current = stored;
+    when(repository.load).thenAnswer((_) async => Success(current));
     when(() => repository.saveTheme(any())).thenAnswer((_) async => const Success(null));
-    when(() => repository.saveDashboard(any())).thenAnswer((_) async => const Success(null));
+    when(() => repository.saveDashboard(any())).thenAnswer((invocation) async {
+      current = current.copyWith(
+        dashboard: invocation.positionalArguments.first as DashboardPreferences,
+      );
+      return const Success(null);
+    });
     when(() => repository.saveFavoriteApps(any())).thenAnswer((_) async => const Success(null));
     when(() => repository.saveUi(any())).thenAnswer((_) async => const Success(null));
     when(() => repository.saveGeneral(any())).thenAnswer((_) async => const Success(null));
@@ -100,6 +123,7 @@ class TestApp {
       now: now ?? () => DateTime.utc(2026, 12, 12, 20),
     );
     drivingStateCubit = DrivingStateCubit(locationRepository);
+    placesCubit = PlacesCubit(placesRepository);
     myVehicleCubit = MyVehicleCubit(vehicleCatalogueRepository, vehicleProfileRepository);
     deviceStatusCubit = DeviceStatusCubit(
       locationRepository,
@@ -112,6 +136,8 @@ class TestApp {
       MockAppLogger(),
     );
     getIt
+      ..registerSingleton<MapsLauncher>(FakeMapsLauncher(installedMapsApps))
+      ..registerSingleton<TileProvider>(tiles ?? PendingTileProvider())
       ..registerFactory<StartupCubit>(
         () => StartupCubit(repository, minimumDuration: Duration.zero),
       )
@@ -158,6 +184,7 @@ class TestApp {
   final FakeVehicleCatalogueRepository vehicleCatalogueRepository;
   final FakeVehicleProfileRepository vehicleProfileRepository;
   final FakeVehiclePhotoRepository vehiclePhotoRepository;
+  final FakePlacesRepository placesRepository;
   final FakeNetworkRepository networkRepository;
   final FakeBluetoothRepository bluetoothRepository;
   final FakeGnssRepository gnssRepository;
@@ -174,6 +201,9 @@ class TestApp {
 
   /// App-wide; fed by [locationRepository] speeds.
   late final DrivingStateCubit drivingStateCubit;
+
+  /// App-wide; fed by [placesRepository].
+  late final PlacesCubit placesCubit;
 
   /// App-wide, as in bootstrap: the Status screen reads this instance.
   late final DeviceStatusCubit deviceStatusCubit;
@@ -194,6 +224,7 @@ class TestApp {
     unawaited(dayNightCubit.start());
     unawaited(myVehicleCubit.start());
     unawaited(drivingStateCubit.start());
+    unawaited(placesCubit.start());
     unawaited(deviceStatusCubit.start());
     await tester.pumpWidget(
       _ClosesOnDispose(
@@ -204,6 +235,7 @@ class TestApp {
           dayNightCubit,
           myVehicleCubit,
           drivingStateCubit,
+          placesCubit,
           deviceStatusCubit,
           uiPreferencesCubit,
           generalSettingsCubit,
@@ -216,6 +248,7 @@ class TestApp {
           dayNightCubit: dayNightCubit,
           myVehicleCubit: myVehicleCubit,
           drivingStateCubit: drivingStateCubit,
+          placesCubit: placesCubit,
           deviceStatusCubit: deviceStatusCubit,
         ),
       ),

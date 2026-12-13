@@ -3,10 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:veltrix/app/theme/app_theme.dart';
 import 'package:veltrix/core/di/injection.dart';
+import 'package:veltrix/core/errors/failures.dart';
+import 'package:veltrix/core/utils/result.dart';
 import 'package:veltrix/features/dashboard/domain/entities/location_fix.dart';
 import 'package:veltrix/features/settings/domain/entities/app_settings.dart';
 import 'package:veltrix/features/settings/presentation/bloc/day_night_cubit.dart';
 import 'package:veltrix/features/settings/presentation/settings_routes.dart';
+import 'package:veltrix/features/settings/presentation/widgets/layout_style_card.dart';
 import 'package:veltrix/features/settings/presentation/widgets/panes/appearance_pane.dart';
 import 'package:veltrix/features/settings/presentation/widgets/settings_rows.dart';
 import 'package:veltrix/features/vehicle/domain/entities/vehicle_profile.dart';
@@ -118,15 +121,32 @@ void main() {
     expect(weightOf('Match my car'), FontWeight.w400);
   });
 
-  testWidgets('full screen takes the grid\'s first cell, with the mockup subtitle', (tester) async {
+  testWidgets('full screen sits in the right column with the mockup subtitle', (tester) async {
     await _pumpAppearance(tester);
     final pane = tester.getRect(find.byType(AppearancePane));
-    final row = tester.getRect(find.byType(SettingsSwitchRow));
-    // No empty left half: the later-phase toggles that shared its row are
-    // left out.
-    expect(row.left, pane.left);
-    expect(row.right, lessThan(pane.center.dx));
+    final row = tester.getRect(find.widgetWithText(SettingsSwitchRow, 'Full screen'));
+    expect(row.left, greaterThan(pane.center.dx));
     expect(find.text('Hide Android status and navigation bars'), findsOneWidget);
+  });
+
+  testWidgets('speed-coloured gauge is the left cell of the switch row, beside full screen', (
+    tester,
+  ) async {
+    await _pumpAppearance(tester);
+    final pane = tester.getRect(find.byType(AppearancePane));
+    final gauge = tester.getRect(find.widgetWithText(SettingsSwitchRow, 'Speed-coloured gauge'));
+    final fullScreen = tester.getRect(find.widgetWithText(SettingsSwitchRow, 'Full screen'));
+    expect(gauge.right, lessThan(pane.center.dx));
+    expect(gauge.top, fullScreen.top);
+  });
+
+  testWidgets('home layout sits between day/night and accent', (tester) async {
+    await _pumpAppearance(tester);
+    final dayNight = tester.getRect(find.text('DAY / NIGHT'));
+    final layout = tester.getRect(find.byType(LayoutStyleCard).first);
+    final accent = tester.getRect(find.text('Match my car'));
+    expect(layout.top, greaterThan(dayNight.bottom));
+    expect(layout.bottom, lessThan(accent.top));
   });
 
   testWidgets('match my car with grey paint explains the Ion fallback', (tester) async {
@@ -223,6 +243,78 @@ void main() {
     final app = await _pumpAppearance(tester);
     await _tapText(tester, 'Full screen');
     verify(() => app.repository.saveUi(const UiPreferences(fullScreen: false))).called(1);
+  });
+
+  testWidgets('appearance shows three layout cards with Hero selected by default', (tester) async {
+    await _pumpAppearance(tester);
+    final cards = find.byType(LayoutStyleCard);
+    expect(cards, findsNWidgets(3));
+    for (final style in HomeStyle.values) {
+      final card = tester.widget<LayoutStyleCard>(
+        find.widgetWithText(LayoutStyleCard, style.label),
+      );
+      expect(card.selected, style == HomeStyle.hero);
+    }
+    expect(find.text('Phones always use Hero'), findsNothing);
+  });
+
+  testWidgets('choosing a layout selects it and saves it', (tester) async {
+    final app = await _pumpAppearance(tester);
+    await _tapText(tester, HomeStyle.atlas.label);
+    expect(
+      tester.widget<LayoutStyleCard>(find.widgetWithText(LayoutStyleCard, 'Atlas')).selected,
+      isTrue,
+    );
+    verify(
+      () => app.repository.saveDashboard(const DashboardPreferences(homeStyle: HomeStyle.atlas)),
+    ).called(1);
+  });
+
+  testWidgets('a layout that cannot be saved says so', (tester) async {
+    final app = await _pumpAppearance(tester);
+    when(
+      () => app.repository.saveDashboard(any()),
+    ).thenAnswer((_) async => const Failed(StorageFailure()));
+    await _tapText(tester, HomeStyle.atlas.label);
+    expect(find.text('Could not save the Home layout'), findsOneWidget);
+  });
+
+  testWidgets('the stored layout is shown selected', (tester) async {
+    await _pumpAppearance(
+      tester,
+      stored: const AppSettings(dashboard: DashboardPreferences(homeStyle: HomeStyle.cockpit)),
+    );
+    expect(
+      tester.widget<LayoutStyleCard>(find.widgetWithText(LayoutStyleCard, 'Cockpit')).selected,
+      isTrue,
+    );
+  });
+
+  testWidgets('layout picker works while moving', (tester) async {
+    final app = await _pumpAppearance(tester);
+    await startMoving(tester, app);
+
+    await _tapText(tester, HomeStyle.cockpit.label);
+
+    expect(
+      tester.widget<LayoutStyleCard>(find.widgetWithText(LayoutStyleCard, 'Cockpit')).selected,
+      isTrue,
+    );
+    verify(
+      () => app.repository.saveDashboard(const DashboardPreferences(homeStyle: HomeStyle.cockpit)),
+    ).called(1);
+  });
+
+  testWidgets('phones say they always use Hero', (tester) async {
+    await _pumpAppearance(tester, size: const Size(390, 844));
+    await tester.ensureVisible(find.text('Phones always use Hero'));
+    expect(find.text('Phones always use Hero'), findsOneWidget);
+  });
+
+  testWidgets('speed-coloured gauge switch persists', (tester) async {
+    final app = await _pumpAppearance(tester);
+    await _tapText(tester, 'Speed-coloured gauge');
+    verify(() => app.repository.saveUi(const UiPreferences(speedColouredGauge: false))).called(1);
   });
 
   testWidgets('controls stay usable while moving', (tester) async {

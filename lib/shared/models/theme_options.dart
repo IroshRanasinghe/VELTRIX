@@ -74,3 +74,16 @@ enum SpeedSource {
   const SpeedSource(this.label);
   final String label;
 }
+
+/// The Home screen's arrangement on wide and short landscape screens
+/// (Settings › Appearance). Stored by name; portrait layouts always show
+/// [hero].
+enum HomeStyle {
+  hero('Hero', 'car first'),
+  atlas('Atlas', 'map first'),
+  cockpit('Cockpit', 'gauge first');
+
+  const HomeStyle(this.label, this.hint);
+  final String label;
+  final String hint;
+}

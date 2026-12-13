@@ -5,6 +5,7 @@ import '../widgets/panes/about_pane.dart';
 import '../widgets/panes/appearance_pane.dart';
 import '../widgets/panes/driving_pane.dart';
 import '../widgets/panes/my_vehicle_pane.dart';
+import '../widgets/panes/places_pane.dart';
 import '../widgets/settings_shell.dart';
 
 /// Settings (spec §5.4). [group] comes from the route: `null` on
@@ -24,6 +25,7 @@ class SettingsPage extends StatelessWidget {
         SettingsGroup.appearance => const AppearancePane(),
         SettingsGroup.driving => const DrivingPane(),
         SettingsGroup.myVehicle => const MyVehiclePane(),
+        SettingsGroup.places => const PlacesPane(),
         SettingsGroup.about => const AboutPane(),
       },
     ),

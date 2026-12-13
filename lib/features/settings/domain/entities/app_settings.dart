@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../../shared/models/dashboard_layout.dart';
+import '../../../../shared/models/maps_app.dart';
 import '../../../../shared/models/theme_options.dart';
 
 part 'app_settings.freezed.dart';
@@ -63,6 +64,9 @@ abstract class DashboardPreferences with _$DashboardPreferences {
     /// Maps, Music, Phone, Radio, Apps, Settings); the field stays so
     /// stored settings keep loading and saving unchanged.
     List<String>? dock,
+
+    /// Which Home arrangement wide and short landscape screens show.
+    @JsonKey(unknownEnumValue: HomeStyle.hero) @Default(HomeStyle.hero) HomeStyle homeStyle,
   }) = _DashboardPreferences;
 
   factory DashboardPreferences.fromJson(Map<String, Object?> json) =>
@@ -83,6 +87,9 @@ abstract class UiPreferences with _$UiPreferences {
     DisplayDensity density,
     @Default(true) bool fullScreen,
     @Default(true) bool hapticFeedback,
+
+    /// Colours the Home gauge by real acceleration (Ion steady, amber speeding up).
+    @Default(true) bool speedColouredGauge,
   }) = _UiPreferences;
 
   const UiPreferences._();
@@ -121,6 +128,9 @@ abstract class GeneralSettings with _$GeneralSettings {
 
     /// BCP-47 tag, `null` follows the system locale.
     String? localeTag,
+
+    /// The maps app addresses and searches are handed to.
+    @JsonKey(unknownEnumValue: MapsApp.googleMaps) @Default(MapsApp.googleMaps) MapsApp mapsApp,
   }) = _GeneralSettings;
 
   factory GeneralSettings.fromJson(Map<String, Object?> json) => _$GeneralSettingsFromJson(json);

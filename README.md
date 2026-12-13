@@ -50,10 +50,12 @@ Cross-cutting rules:
 | Theme enums live in `shared/models/` | `AppThemeMode` and `AccentColorOption` are used by both the settings domain and the theme layer, and they must not import Flutter. |
 | Modules not built yet are empty folders | Each one gets the `data/domain/presentation` layout when it's implemented. |
 | Dashboard layout model lives in `shared/models/dashboard_layout.dart` | The settings domain persists it, so it can't live inside the dashboard feature without a cross-feature import. |
+| `MapsApp` lives in `shared/models/maps_app.dart`; `NearbyKind` stays in `navigation/domain/nearby_kind.dart` | The settings domain stores the default maps app and the navigation feature opens it, so it can't live in either feature without a cross-feature domain import (as with `HomeStyle`). Stored values are unchanged (`googleMaps`, `waze`). |
 | Location and power repositories live in the dashboard feature for now | The dashboard is their only consumer. Move them to their own feature (or `core/`) when navigation or vehicle need them. |
 | The dashboard's mini player uses the media feature's `MediaPlayerCubit` | The dashboard composes modules. Its old `MediaSessionRepository`/`NowPlaying` stub was removed instead of being kept as a second copy of the media domain. |
 | Media integration is a platform channel written in the app (`android/.../media/`), not a pub package | No maintained package reads *other* apps' sessions through `MediaSessionManager`. Packages like `audio_service` publish the app's own session, which VELTRIX doesn't have. |
 | `DayNightCubit` takes `ThemeCubit`, and `MyVehicleCubit` is app-wide | The theme must follow the day/night setting and the saved vehicle on every screen, so both live above the router in `VeltrixApp`. `DayNightCubit` reads the day/night setting from `ThemeCubit` (the one source of theme preferences) instead of a second copy. |
+| Maps hand-off opens apps by URI (`url_launcher`), Android only; other platforms open the Google Maps web link | VELTRIX never draws routes. App links use `LaunchMode.externalNonBrowserApplication`, because a `waze.com` link would otherwise open in a browser when Waze is missing and the fallback would never run. |
 | The Status screen reuses Settings' `StatusPill` and `SettingsPillButton`, and the dashboard's `DemoBadge` and `DashboardFormat.cardinal` | Same mockup `.chip` pills and compass words; a second copy would drift. `DeviceStatusCubit` is app-wide (provided by `VeltrixApp`) because the status bar will read it too. |
 | `GnssRepository` exposes `isSupported`, and the GPS page opens Location settings while location is available | `GpsStatusCubit` takes no `PlatformCapabilities` (brief), so the repository says whether satellites exist; `LocationRepository.openSettings(available)` now opens the system location screen instead of returning `false`. |
 | Weather uses its own Dio (`createPublicApiDio`), not `ApiClient` | `ApiClient` targets the app's backend and adds the auth token. A third-party API must never receive that token. |
@@ -85,7 +87,7 @@ lib/
 │   └── utils/                    Result, AppLogger
 ├── shared/
 │   ├── components/               FeatureTile, VeltrixWordmark, VeltrixMark, HeroSurface, LauncherStatusBar
-│   ├── models/                   theme options, dashboard layout
+│   ├── models/                   theme options, dashboard layout, maps app
 │   └── widgets/                  PlaceholderPage, ScreenInfoPanel
 └── features/
     ├── startup/                  initialization screen + StartupCubit
@@ -128,13 +130,29 @@ On wide landscape screens Home sits under the **status bar** (`LauncherStatusBar
 
 ### Wide Home (mockups 02 and 05)
 
-On wide landscape screens the hero holds only the drive: **"SPEED · GPS"** and the number top left, **Trip, Driving and Heading** top right (tap to reset the trip), the saved car large on its turntable (tap opens the Garage), then **"Where to?"** with a mic (opens the voice assistant) and Home and Work chips ("Not set" until Places ships). The greeting, clock and weather are not in the hero: the clock and date are in the status bar. The right column is the **media** panel, a one-line **weather** card and a **map** card; the user tiles live on the other layouts (short head units as a chip strip, portrait as a grid).
+On wide landscape screens the hero holds only the drive: **"SPEED · GPS"** and the number top left, **Trip, Driving and Heading** top right (tap to reset the trip), the saved car large on its turntable (tap opens the Garage), then **"Where to?"** with a mic (opens the voice assistant) and Home and Work chips (from Settings › Places: a saved one hands its address to the maps app on tap; one not set says "Not set" and opens Places). The greeting, clock and weather are not in the hero: the clock and date are in the status bar. The right column is the **media** panel, a one-line **weather** card and the real **map** card (the same `MapCard` as Atlas: a tap hands the position to the maps app); the user tiles live on the other layouts (short head units as a chip strip, portrait as a grid).
+
+### Home layouts: Hero, Atlas and Cockpit (mockups 02, 03, 04 and 25)
+
+Settings › Appearance › Home layout (`DashboardPreferences.homeStyle`) chooses what fills the content area: **Hero** (car first, the default), **Atlas** (map first) or **Cockpit** (gauge first). The choice applies only where `HomeLayout.usesRail` is true (wide and short landscape). The status bar (wide) or greeting-and-clock strip (short) and the rail stay the same in every style. **Phones and other portrait layouts always show Hero**: the stored choice is kept for landscape, and Appearance says "Phones always use Hero". Home adopts a style (and clock or units) changed in Settings when the driver comes back to it (`DashboardCubit.reloadPreferences`).
+
+- **Atlas** (map first): wide (mockup 03, columns 328 │ 476 │ 328 dp at 1280×720), a side card ("Where to?" with the mic, the Home/Work/Fuel/Parking quick places, GPS speed and trip) │ the map with the car card and "Open in Maps" │ the media panel in its tall banner variant (source label, wide art, progress without times, previous/play/next) over a weather strip. When the banner art would be under 90 dp tall, the panel uses the standard row layout and its eyebrow says "NOW PLAYING · <app>". Short screens: map │ quick places (right under "Where to?", stretched to at most 1.5× their height with any slack left at the bottom; a column too short for them scrolls) │ the narrow media panel, with the GPS speed in the centre of mockup 25's greeting-and-clock strip, the clock staying at the right (tap: driving mode).
+- **Cockpit** (gauge first): the speed gauge beside the car on its ring with Trip, Driving and Weather, over a full-width now-playing strip (art, title, previous/play/next, media volume or playback progress). There is no tile area. Short screens: a smaller gauge, with the car stacked over the strip.
 
 Honest states:
 - No GPS fix: a muted `—`, the amber chip "No GPS fix · Check status ›" (opens Status), Trip and Heading `—`, Driving hidden. Denied or switched-off location keeps its own chip, which fixes it.
 - Nothing playing: "Nothing playing · No controls until a player is active" in a dashed panel, with "Open <preferred player>" (or "Open Media" when no player app is known). No transport controls. The action pill always fits: the hint takes two lines where there is room, else one (ellipsised), else it is left out. The same applies to "Connect your music" (Allow access) and, off Android, "Media control unavailable" (Open Media).
 - Weather offline: "Weather paused · No internet · last update 08:10, 24°" from the last reading; tap retries.
-- Map: VELTRIX has no map renderer yet, so the card never draws streets. With a fix it says "Your area · tap for Maps"; without one, "No location yet · Maps opens your map app".
+- Map (`MapCard`, in Hero's right column and Atlas's centre): with a fix, real OpenStreetMap tiles (live or cached) centred on it at street level, the Ion dot at the fix, "Your area · tap for Maps" and "© OpenStreetMap contributors", always. The tiles are restyled as plain street lines on the card's surface, as in the mockups: mid-blue on midnight at night, pale blue on near-white by day (`MapCard.streetMask` and `streetColours`, road colour `AppSemanticColors.mapRoad`). Without a fix: "No location yet · Searching for GPS…", or the permission reason with a tap that fixes it. When tiles can't load (3 failures in a row since the last tile loaded, so also after driving out of coverage, or every tile asked for failed before any loaded): "Map needs internet · Tap to retry"; the retried map recentres on the live fix. Never grey empty tiles, a placeholder grid or a made-up position. The map takes no gestures; a tap hands the position to the maps app.
+
+### Maps hand-off
+
+VELTRIX never draws routes or ETAs. It opens the driver's maps app with the destination, search or position already filled in (`MapsLauncher`, `handOffToMaps`):
+
+- **Only on a tap.** Saved addresses leave the device only when the driver taps Home or Work; Fuel and Parking send only the search ("fuel station", "parking"); the map and "Open in Maps" send the current fix.
+- **Fallback order:** the default maps app chosen in Settings › Driving (Google Maps or Waze, installed apps only), then the other one if it is installed, then the Google Maps web link in the browser. If nothing opens, a snackbar says "Couldn't open a maps app". If a fallback opened instead of the default, a one-line snackbar says so ("Couldn't open Waze — opened another maps option"; the launcher doesn't report which fallback opened).
+- **Desktop** (macOS, Windows, Linux) opens the Google Maps web link.
+- **Places privacy:** Home and Work are stored only on this unit (Settings › Places says so). They are sent to the maps app only when the driver starts a route.
 
 Hardware integrations that belong to later modules sit behind interfaces, so those modules can plug in without touching the dashboard:
 
@@ -143,7 +161,7 @@ Hardware integrations that belong to later modules sit behind interfaces, so tho
 
 ### Short landscape Home (mockup 25)
 
-Under the greeting-and-clock strip: the hero (car, speed, Heading/Trip/Drive time, "Where to?" with Home and Work) beside a narrow media panel, then a **chip strip** in mockup 25's order: battery (`82%`, or the car's voltage once OBD exists), weather (`29° Partly cloudy`), heading (`NE 45°` from the GPS course; opens Vehicle & device status, since short screens have no status pills), **Favourites** (opens a sheet with your shortcuts) and a dashed **Edit** chip (Customize home). Battery, weather and Favourites follow the tiles you show (Edit hides or shows them); heading is always there. Honest values: no battery reading, no chip; weather says "Weather…", "Weather needs location" (tap allows location) or "Weather offline · retry"; heading is `—` without a fix or while parked. Each chip is a 56 dp tall target around the slim pill; the strip scrolls sideways when it runs out of room, with Edit pinned at the end.
+In the Hero style (Atlas and Cockpit are under *Home layouts*), under the greeting-and-clock strip: the hero (car, speed, Heading/Trip/Drive time, "Where to?" with Home and Work) beside a narrow media panel, then a **chip strip** in mockup 25's order: battery (`82%`, or the car's voltage once OBD exists), weather (`29° Partly cloudy`), heading (`NE 45°` from the GPS course; opens Vehicle & device status, since short screens have no status pills), **Favourites** (opens a sheet with your shortcuts) and a dashed **Edit** chip (Customize home). Battery, weather and Favourites follow the tiles you show (Edit hides or shows them); heading is always there. Honest values: no battery reading, no chip; weather says "Weather…", "Weather needs location" (tap allows location) or "Weather offline · retry"; heading is `—` without a fix or while parked. Each chip is a 56 dp tall target around the slim pill; the strip scrolls sideways when it runs out of room, with Edit pinned at the end.
 
 ### Phone Home (mockup 26)
 
@@ -300,14 +318,14 @@ The cards behind them are in *Status* above.
 
 ### Known gaps against the mockups
 
-Phase 1 leaves out, on purpose (spec §10, later phases): the Home layout picker (Atlas, Cockpit); the Settings groups Media & start-up, Places and Status & permissions; the rows in mockups 17, 18, 20 and 23 that need those modules (speed-coloured gauge, live car motion, Welcome screen, auto Driving mode, compass on Home, OBD warnings, default maps app, trip resets, speed-limit chime, OBD/TPMS/camera rows, Documents, Fuel QR, Places, What's new, Send feedback, Check for updates); the reminder badge and camera pill in the status bar.
+Phase 1 leaves out, on purpose (spec §10, later phases): the Home layout picker (Atlas, Cockpit); the Settings groups Media & start-up, Places and Status & permissions; the rows in mockups 17, 18, 20 and 23 that need those modules (speed-coloured gauge, live car motion, Welcome screen, auto Driving mode, compass on Home, OBD warnings, default maps app, trip resets, speed-limit chime, OBD/TPMS/camera rows, Documents, Fuel QR, Places, What's new, Send feedback, Check for updates); the reminder badge and camera pill in the status bar. Phase 2 has since added the Home layout picker, Places, the default maps app and the speed-coloured gauge (see *Home layouts*).
 
 Visible differences that stay:
 
 | Screen | Difference | Why |
 |---|---|---|
 | Home 02/05 | Status bar shows the saved car's name (or VELTRIX), not "Good afternoon" | Plan IA; the greeting moved to portrait Home |
-| Home 02 | Map card has no streets; weather card has no sunset or chevron | No map renderer yet (honest data); sunset not in the weather model yet |
+| Home 02 | Weather card has no sunset or chevron (the map card draws real streets since phase 2's `MapCard`) | Sunset not in the weather model yet |
 | Home 02/05 | Home and Work chips always show, with "Not set" | They are the entry point to set places; mockup 05 hides them |
 | Home 25 (1280×480) | The rail keeps all 7 entries (the mockup shows 4) at 56 dp; the hero keeps the saved-car caption, the Heading/Trip/Drive-time row and both Home and Work; the greeting strip is 56 dp tall so the clock is a full target; no status pills on short screens (the heading chip opens Status instead, as does the hero's reason chip without a fix) | Spec IA (7 entries), 56 dp rule; final-review ruling: the top strip and chip strip follow mockup 25 literally |
 | Home 26 (phone) | The media card keeps its NOW PLAYING header; the user's tiles follow below the fold | The shared media panel's honest states; mockup notes put "a grid on phones" |
@@ -372,6 +390,16 @@ flutter run --dart-define-from-file=config/env.json
 flutter run --dart-define=APP_ENV=staging --dart-define=API_BASE_URL=https://api.example.com
 ```
 
+`MAP_TILE_URL` (a `{z}/{x}/{y}` raster tile template, read into `AppConfig.mapTileUrl`) sets where the Home map card loads tiles:
+
+```bash
+flutter run --dart-define=MAP_TILE_URL=https://tiles.example.com/{z}/{x}/{y}.png
+```
+
+It defaults to `https://tile.openstreetmap.org/{z}/{x}/{y}.png`, **for development only**. Tile requests send `User-Agent: VELTRIX/<version> (car launcher)` and nothing personal; the map shows "© OpenStreetMap contributors" whenever it is on screen. With no GPS fix the card says "No location yet"; if tiles cannot load it says "Map needs internet" (tap to retry). The restyling expects a standard light OSM-style raster tile; another style may need its colours checked.
+
+**Open item for the owner (before a public release):** the OpenStreetMap volunteer tile servers don't allow heavy use by distributed apps. Pick a commercial or free-tier tile provider with an API key (for example MapTiler or Stadia Maps), or run your own tile server, and set `MAP_TILE_URL` to it. The code doesn't change either way.
+
 ## Code generation
 
 ```bash
@@ -407,17 +435,23 @@ flutter test tool/render_screens/render_screens_test.dart
 | Area | File |
 |---|---|
 | App initialization, theme application (day/night, Match my car), Full screen applied only once stored prefs load (no immersive flash), responsive no-overflow at 7 screen sizes | `test/app/app_test.dart` |
-| Dashboard: every widget at every size on 16 screens (phones, tablets, iPads, head units, POS, laptop, desktop), light theme, 1.3× text, data flows, permission flow, customization; Hero layout (mockups 02/05) and its honest states; the media panel's action pill is never clipped; the short-unit stats keep a gap between values | `test/features/dashboard/home_dashboard_page_test.dart` |
+| Dashboard: every widget at every size on 16 screens (phones, tablets, iPads, head units, POS, laptop, desktop), light theme, 1.3× text, data flows, permission flow, customization; Hero layout (mockups 02/05) and its honest states; the media panel's action pill is never clipped; the short-unit stats keep a gap between values; Atlas and Cockpit on every media screen × 3 theme modes (+ 1.3× text), portrait stays Hero, Atlas's speed in the short top strip, a style changed in Settings reaches Home | `test/features/dashboard/home_dashboard_page_test.dart` |
 | Dashboard layout engine, catalog, grid metrics | `test/features/dashboard/dashboard_layout_test.dart` |
 | Dashboard state and persistence | `test/features/dashboard/dashboard_cubit_test.dart` |
 | GPS telemetry, trip computer, geolocator mapping, one shared position stream with replay | `test/features/dashboard/telemetry_test.dart` |
-| Weather (WMO mapping, Open-Meteo parsing, coordinate rounding, refresh policy) | `test/features/dashboard/weather_test.dart` |
+| Weather (WMO mapping, Open-Meteo parsing, coordinate rounding, refresh policy, rain icon distinct from snow) | `test/features/dashboard/weather_test.dart` |
 | Startup flow | `test/features/startup/startup_cubit_test.dart` |
 | Dependency injection | `test/core/di/injection_test.dart` |
 | Media Center: every state (needs access, unsupported, nothing playing, playing, long text with artwork and several players, live radio) on 16 screens, 1.3× text, light theme, fixed volume; commands, seek, player switching, access flow, volume, shortcuts, Bluetooth, history | `test/features/media/media_center_page_test.dart` |
 | Media domain (position extrapolation, capabilities, primary session, inventory, history JSON, formatting) | `test/features/media/media_domain_test.dart` |
 | Media platform channel: payload parsing, method contract, error handling, artwork cache, one shared native listener, non-Android behaviour | `test/features/media/media_platform_test.dart` |
 | Listening history (10 s rule, skips, several apps), history storage, player/volume/library cubits | `test/features/media/media_state_test.dart` |
+| Atlas widgets: MapCard states (no fix, no permission, needs internet, needs internet again after tiles had loaded, tap to retry recentres on the live fix, attribution, zoom 15 and no gestures, live-fix hand-off, follow every 5 s, default network tiles with the VELTRIX User-Agent, no placeholder grid), the street styling in all three theme modes, QuickPlaces (saved / "Tap to set", hand-offs, the fallback snackbar, Places settings, 1.5× stretch cap with the grid top-aligned, short-column fallback, 1.3× text) | `test/features/dashboard/atlas_widgets_test.dart` |
+| Atlas and Cockpit content on their own: columns, honest no-data states, Open in Maps, unbroken one-word addresses, short landscape, the banner media and its "NOW PLAYING · app" fallback, Cockpit strip slots, the fit matrix on every media screen × 3 modes × 1.3× text | `test/features/dashboard/atlas_cockpit_content_test.dart` |
+| Speed gauge: true number with a clamped needle, dash and muted needle with no source, amber only after 2 s of real acceleration, mph scale, heading pill, 1.3× text | `test/features/dashboard/speed_gauge_test.dart` |
+| Places: save, watch, clear, blank addresses rejected, corrupt storage, reload after a reset; About › Reset deletes a saved place: Home's chip says "Not set" and a tap hands nothing to the maps app | `test/features/places/places_test.dart` |
+| Settings › Places pane: set / not set, editing while moving, Use current location only from a live fix, failed saves, fit matrix | `test/features/settings/places_pane_test.dart` |
+| Maps hand-off: URIs and encoding for Google Maps and Waze, fallback order (preferred, other app, web, failed), throwing launches, desktop web link, installed apps | `test/features/navigation/maps_launcher_test.dart` |
 | Routing | `test/app/router/app_router_test.dart` |
 | Moving detection: starts above 8 km/h, parked at 7, stop-and-go below the hold time stays moving, stops after 5 s below 3 km/h, no speed source never moves | `test/core/driving/moving_detector_test.dart` |
 | Driving state: m/s → km/h, missing/negative speed, location unavailable (rechecked every 10 s, not every second), stream error, a silent stream ends moving, speed aged by the fix's own time | `test/core/driving/driving_state_cubit_test.dart` |
@@ -432,8 +466,8 @@ flutter test tool/render_screens/render_screens_test.dart
 | Connectivity channels: GNSS payload parsing, adapter state, network kind, method contract, errors, one shared native listener, non-Android behaviour | `test/features/connectivity/connectivity_platform_test.dart` |
 | Status page: six cards with honest pills, actions, denied and desktop states; fit matrix in Midnight/Graphite/Daylight at 1.3× text | `test/features/connectivity/status_page_test.dart` |
 | Settings shell: wide two-pane vs portrait push, URL follows the group, never locked while moving, every screen × Midnight/Graphite/Daylight, 1.3× text | `test/features/settings/settings_page_test.dart` |
-| Appearance pane: day/night (honest Follow car / clock notes), night style, Match my car (neutral paint → Ion), full screen (first grid cell); fit matrix | `test/features/settings/appearance_pane_test.dart` |
-| Driving pane: units, speed source (Car computer disabled: needs OBD-II), density, motion (Reduced/Off disable animations); persistence; fit matrix | `test/features/settings/driving_pane_test.dart` |
+| Appearance pane: day/night (honest Follow car / clock notes), Home layout cards (Hero/Atlas/Cockpit, phones always Hero, a failed save says so), Match my car (neutral paint → Ion; at night lifted to read on the surface), speed-coloured gauge, full screen; fit matrix | `test/features/settings/appearance_pane_test.dart` |
+| Driving pane: units, speed source (Car computer disabled: needs OBD-II), density, motion (Reduced/Off disable animations); persistence; Default maps app picker (installed apps only, right column of row three); fit matrix | `test/features/settings/driving_pane_test.dart` |
 | My vehicle pane: saved car card (make, model, years, paint · finish) opens the Garage; "Set up your car" with none; header version; fit matrix | `test/features/settings/my_vehicle_pane_test.dart` |
 | About pane: version matches pubspec, platform name, licences, privacy sheet, Reset all settings (keeps the car unless "Also forget my car"), live defaults after reset (also when the pane closed mid-reset), failed reset; fit matrix | `test/features/settings/about_pane_test.dart` |
 | Settings row widgets: switch row, segment (sublabels, disabled reason, locked dimming), status pill tones | `test/features/settings/settings_rows_test.dart` |
@@ -465,4 +499,20 @@ More limitations:
 - Media Center: Android only (see above). Volume controls the device's media stream; a cast/remote session's own volume is not controlled yet. Some apps keep a session open after playback ends; sessions with no track are hidden. Apps decide what “previous” and replaying a track do, and some ignore replay requests; history keeps no artwork.
 - The auth interceptor is ready, but there is no auth API yet, so a 401 only clears stored tokens. Token refresh will go in `AuthTokenProvider`.
 - Car pictures: the Garage, Home and the model selector show each model's side photo, recoloured through its paint mask, as in the mockups. The photos in `assets/cars/` are for development and the mockups only (spec 6.6): they are git-ignored (only `.gitkeep` is committed) and Android release APKs and app bundles leave them out (`android/app/build.gradle.kts`). Without them, as in a clean checkout or a release build, every car surface falls back to the code-drawn car. Every profile and release build leaves them out: Android drops them in `copyFlutterAssetsRelease` and `copyFlutterAssetsProfile`; iOS and macOS run `tool/strip_dev_car_assets.sh` in a "Strip development car images" build phase after Flutter builds `App.framework` and before it is embedded (re-signing it if it was signed); Windows and Linux remove `data/flutter_assets/assets/cars` in a CMake install step outside Debug. Debug builds keep them. Verified on a real macOS release and profile build and an Android profile APK (0 car files each; debug has 10); the Windows and Linux steps are untested here (no Windows/Linux host).
+- **Home layouts, known gaps against the mockups (phase 2)**, each with its cause and owner:
+  - The wide status bar is phase 1's design in every style: car name and date on the left, the clock centred, a volume pill. Mockup 03 has a letter-spaced "TOYOTA AQUA" with the time and date side by side; mockup 04 has "Good afternoon" and fewer pills. Short screens use mockup 25's greeting-and-clock strip in every style. Owner: phase 1 (`LauncherStatusBar`).
+  - The street map keeps OSM's own detail at street level (side streets, building outlines where they are white, faint label halos). The mockups draw a few clean roads. Main roads come out slightly lighter than white side streets, the reverse of mockup 03. Cause: a colour filter over standard raster tiles. A styled vector or custom tile source would match more closely. Owner: later phase, with the tile-provider choice.
+  - The media art shows the honest note tile when the player sends no artwork; the mockups show a gradient. Owner: honest data.
+  - Cockpit's DRIVING shows `—` and the trip `0.0 km` until there is trip history (the mockup shows 0:42 and 12.4 km). Hero's Driving and Drive time follow the same rule (`DashboardFormat.tripTime`), so all three layouts show `—`, not "0 min". Owner: honest data.
+  - Atlas weather says "Rain" for Open-Meteo's rain codes where mockup 03 says "Showers". Cause: the shared `weatherConditionLabel` mapping. Owner: phase 1 (weather).
+  - The map always shows "Your area · tap for Maps" and the OSM credit; mockup 03 has neither. The credit is required by the tile licence. Owner: honest data.
+  - Cockpit's now-playing controls sit about 15 dp left of mockup 04's, and its buttons are 58 / 74 dp where the mockup draws 60 / 74. Owner: phase 2, minor, left as is.
+  - Cockpit's car is drawn a little smaller and lower than mockup 04's (about x 645–1150 with the roof at 222, against 620–1170 and 207 at 1280×720). Cause: the shared `VehiclePreview` insets the photo inside its 3:1 box, where the mockup's car fills the column. Changing it would move the car on Hero and the Garage too. Owner: phase 1 (`VehiclePreview`).
+  - Hero's Home and Work chips are about 110 dp wide against mockup 02's 82, so "Where to?" is narrower. Cause: phase 1's chip sizing (16 dp padding, 16 px label, room for "Not set"). Owner: phase 1.
+  - Atlas on short screens has no mockup (mockup 25 shows Hero). Its speed sits in the centre of the greeting-and-clock strip, between the greeting and the clock, and the quick places are one column below 290 dp. Owner: design.
+  - Settings › Appearance lacks mockup 17's "Live car motion" and "Welcome screen" rows; Settings lacks "Media & start-up" and "Status" groups. Owner: later phases.
+  - Settings › Places (mockup 21) has only the Home and Work cards and the stored-on-this-unit footnote:
+    - The **WEATHER PLACE** segment ("My location / A fixed place") is left out. Cause: phase 2's plan scope; weather always follows the live fix, and a fixed place would need geocoding, which VELTRIX doesn't have (addresses are free text that the maps app resolves). Owner: later phase, with a geocoding source.
+    - The **QUICK PLACES ON HOME** chip row (Home, Work, Fuel, Parking, Coffee, Hospital) is left out. Cause: phase 2's plan scope; Home's places are fixed (Hero: Home and Work; Atlas: Home, Work, Fuel, Parking), and choosing them needs a stored chip list. Owner: later phase.
+    - "Use current location" appears only once a place is set, beside "Change", as on mockup 21's set card; a place not set offers only "Add address". Cause: the mockup draws it only on the set card. Owner: design (mockup 21).
 - No custom font is bundled. Add one under `assets/fonts/`, then set `AppTypography.fontFamily`.

@@ -10,6 +10,7 @@ import '../../../../core/di/injection.dart';
 import '../../../../core/responsive/responsive_layout.dart';
 import '../../../../core/responsive/screen_info.dart';
 import '../../../../shared/components/launcher_status_bar.dart';
+import '../../../../shared/models/theme_options.dart';
 import '../../../media/presentation/bloc/media_library_cubit.dart';
 import '../../../media/presentation/bloc/media_player_cubit.dart';
 import '../../../media/presentation/bloc/volume_cubit.dart';
@@ -19,8 +20,11 @@ import '../bloc/power_cubit.dart';
 import '../bloc/telemetry_cubit.dart';
 import '../bloc/weather_cubit.dart';
 import '../layout/home_layout.dart';
-import '../widgets/cards/home_map_card.dart';
+import '../widgets/atlas/atlas_content.dart';
+import '../widgets/atlas/map_card.dart';
+import '../widgets/atlas/status_bar_speed.dart';
 import '../widgets/cards/home_weather_card.dart';
+import '../widgets/cockpit/cockpit_content.dart';
 import '../widgets/dashboard_actions.dart';
 import '../widgets/hero/destination_bar.dart';
 import '../widgets/hero/hero_panel.dart';
@@ -35,6 +39,11 @@ import '../widgets/tile_area.dart';
 /// heading, trip and destinations), an always-visible media panel, and
 /// weather and map cards (wide) or user tiles (other layouts), arranged
 /// differently for wide and short head units, phones, tablets and desktops.
+///
+/// Where the layout has the rail, the user's [HomeStyle] (Settings ›
+/// Appearance) picks what fills the content area: Hero, Atlas (map first,
+/// mockup 03) or Cockpit (gauge first, mockup 04). The status bar and rail
+/// stay the same. Portrait layouts always show Hero.
 class HomeDashboardPage extends StatelessWidget {
   const HomeDashboardPage({super.key});
 
@@ -63,6 +72,8 @@ class HomeDashboardView extends StatefulWidget {
 
 class _HomeDashboardViewState extends State<HomeDashboardView> {
   late final AppLifecycleListener _lifecycle;
+  GoRouter? _router;
+  var _wasCurrent = true;
 
   @override
   void initState() {
@@ -83,7 +94,31 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final router = GoRouter.maybeOf(context);
+    if (router != _router) {
+      _router?.routerDelegate.removeListener(_routeChanged);
+      _router = router?..routerDelegate.addListener(_routeChanged);
+    }
+  }
+
+  /// Home stays mounted under the screens it opens. Coming back to it, adopt
+  /// what they saved meanwhile (Settings › Appearance's Home style, the
+  /// clock, the units), however the driver got there and back.
+  void _routeChanged() {
+    // The navigator updates its routes in the frame after the change.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final current = ModalRoute.isCurrentOf(context) ?? true;
+      if (current && !_wasCurrent) unawaited(context.read<DashboardCubit>().reloadPreferences());
+      _wasCurrent = current;
+    });
+  }
+
+  @override
   void dispose() {
+    _router?.routerDelegate.removeListener(_routeChanged);
     _lifecycle.dispose();
     super.dispose();
   }
@@ -155,10 +190,11 @@ void _openEntry(BuildContext context, RailEntry entry) {
   if (entry != RailEntry.home) _open(context, entry.route);
 }
 
-/// Landscape layouts. Wide (mockups 02, 05): the status bar across the
-/// top, then the rail beside the layout. Short (mockup 25): no status bar;
-/// the rail runs the full height with the mark at its top, beside a
-/// one-line greeting and clock over the layout.
+/// Landscape layouts. Wide (mockups 02–05): the status bar across the
+/// top, then the rail beside the content. Short (mockup 25): no status
+/// bar; the rail runs the full height with the mark at its top, beside a
+/// one-line greeting and clock over the content. Either way the user's
+/// [HomeStyle] picks the content.
 class _LandscapeShell extends StatelessWidget {
   const _LandscapeShell({required this.layout, required this.screen});
 
@@ -169,12 +205,18 @@ class _LandscapeShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final style = context.select((DashboardCubit c) => c.state.homeStyle);
     final short = layout == HomeLayout.compactLandscape;
     final rail = LauncherRail(
       labelled: HomeMetrics.railLabelled(layout, screen),
       showMark: short,
       onOpen: (entry) => _openEntry(context, entry),
     );
+    Widget content(ScreenInfo area) => switch (style) {
+      HomeStyle.hero when short => _CompactLandscapeLayout(screen: area),
+      HomeStyle.hero => _WideLayout(screen: area),
+      _ => _StyledLayout(style: style, compact: short, screen: area),
+    };
     if (short) {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -184,15 +226,13 @@ class _LandscapeShell extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: HomeMetrics.compactGap + 4),
-                  child: _HomeTopStrip(),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: HomeMetrics.compactGap + 4),
+                  // Atlas has no room for a speed card on short screens:
+                  // the speed sits in the strip, beside the clock.
+                  child: _HomeTopStrip(showSpeed: style == HomeStyle.atlas),
                 ),
-                Expanded(
-                  child: ResponsiveBuilder(
-                    builder: (context, content) => _CompactLandscapeLayout(screen: content),
-                  ),
-                ),
+                Expanded(child: ResponsiveBuilder(builder: (context, area) => content(area))),
               ],
             ),
           ),
@@ -208,11 +248,7 @@ class _LandscapeShell extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               rail,
-              Expanded(
-                child: ResponsiveBuilder(
-                  builder: (context, content) => _WideLayout(screen: content),
-                ),
-              ),
+              Expanded(child: ResponsiveBuilder(builder: (context, area) => content(area))),
             ],
           ),
         ),
@@ -222,15 +258,18 @@ class _LandscapeShell extends StatelessWidget {
 }
 
 /// The greeting and clock with Home's clock setting (tap toggles
-/// 12/24-hour), on short landscape screens and phones.
+/// 12/24-hour), on short landscape screens and phones; with [showSpeed],
+/// the GPS speed too (Atlas on short screens).
 class _HomeTopStrip extends StatelessWidget {
-  const _HomeTopStrip({this.phone = false});
+  const _HomeTopStrip({this.phone = false, this.showSpeed = false});
 
   final bool phone;
+  final bool showSpeed;
 
   @override
   Widget build(BuildContext context) {
     final use24Hour = context.select((DashboardCubit c) => c.state.use24HourClock);
+    final units = context.select((DashboardCubit c) => c.state.units);
     return HomeTopStrip(
       phone: phone,
       use24Hour: use24Hour,
@@ -238,6 +277,12 @@ class _HomeTopStrip extends StatelessWidget {
         context,
         () => context.read<DashboardCubit>().setUse24HourClock(value: !use24Hour),
       ),
+      speed: showSpeed
+          ? StatusBarSpeed(
+              units: units,
+              onTap: () => _open(context, FeatureDestination.drivingMode.path),
+            )
+          : null,
     );
   }
 }
@@ -263,6 +308,59 @@ class _HomeStatusBar extends StatelessWidget {
   }
 }
 
+/// Atlas (mockup 03) or Cockpit (mockup 04) beside the rail, with the same
+/// page padding as Hero; capped on desktop monitors like Hero.
+class _StyledLayout extends StatelessWidget {
+  const _StyledLayout({required this.style, required this.compact, required this.screen});
+
+  final HomeStyle style;
+  final bool compact;
+  final ScreenInfo screen;
+
+  @override
+  Widget build(BuildContext context) {
+    final units = context.select((DashboardCubit c) => c.state.units);
+    void openMedia() => _open(context, FeatureDestination.media.path);
+    void openGarage() => _open(context, FeatureDestination.vehicle.path);
+    final content = style == HomeStyle.cockpit
+        ? CockpitContent(
+            units: units,
+            compact: compact,
+            onOpenMedia: openMedia,
+            onOpenGarage: openGarage,
+          )
+        : AtlasContent(
+            units: units,
+            compact: compact,
+            onOpenMedia: openMedia,
+            onOpenGarage: openGarage,
+            onOpenNavigation: () => _open(context, FeatureDestination.navigation.path),
+            onOpenVoice: () => _open(context, FeatureDestination.voiceAssistant.path),
+          );
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: _maxWidth(screen)),
+        child: Padding(
+          // On short screens the top strip above is already spaced.
+          padding: compact
+              ? const EdgeInsets.fromLTRB(
+                  HomeMetrics.compactGap,
+                  0,
+                  HomeMetrics.compactGap,
+                  HomeMetrics.compactGap,
+                )
+              : EdgeInsets.all(HomeMetrics.gap(screen)),
+          child: content,
+        ),
+      ),
+    );
+  }
+}
+
+/// Desktop monitors cap the composition instead of stretching it. Wide
+/// head units (≥ 2:1) always use the full width.
+double _maxWidth(ScreenInfo screen) => screen.isUltraWide ? double.infinity : 1880.0;
+
 /// Wide head units, landscape tablets, POS, laptops and desktops, under
 /// the status bar and beside the rail (mockups 02 and 05): the chamfered
 /// hero │ media, weather and map cards.
@@ -285,12 +383,9 @@ class _WideLayout extends StatelessWidget {
     final mediaEmpty = context.select(
       (MediaPlayerCubit c) => HomeMediaPanel.isEmpty(c.state.current),
     );
-    // Desktop monitors: cap the composition instead of stretching it. Wide
-    // head units (≥ 2:1) always use the full width.
-    final maxWidth = screen.isUltraWide ? double.infinity : 1880.0;
     return Center(
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: maxWidth),
+        constraints: BoxConstraints(maxWidth: _maxWidth(screen)),
         child: Padding(
           padding: EdgeInsets.all(gap),
           child: Row(
@@ -325,10 +420,10 @@ class _WideLayout extends StatelessWidget {
                       SizedBox(height: gap),
                       HomeWeatherCard(units: units),
                       SizedBox(height: gap),
-                      Expanded(
-                        child: HomeMapCard(
-                          onOpenMaps: () => _open(context, FeatureDestination.navigation.path),
-                        ),
+                      const Expanded(
+                        // The real map; a tap hands the position to the maps
+                        // app (mockup 02's "Your area · tap for Maps").
+                        child: MapCard(),
                       ),
                     ],
                   ),

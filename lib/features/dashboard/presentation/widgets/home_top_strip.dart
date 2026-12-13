@@ -14,17 +14,22 @@ import 'home_common.dart';
 ///   muted text and a small clock.
 /// - Phones (mockup 26, [phone]): the greeting alone, larger, and a larger
 ///   clock.
+///
+/// [speed], when given, sits centred between the greeting and the clock
+/// (Atlas on short screens, whose content has no speed card).
 class HomeTopStrip extends StatelessWidget {
   const HomeTopStrip({
     required this.use24Hour,
     required this.onToggleClock,
     this.phone = false,
+    this.speed,
     super.key,
   });
 
   final bool use24Hour;
   final VoidCallback onToggleClock;
   final bool phone;
+  final Widget? speed;
 
   static const Key clockKey = ValueKey('home-top-strip-clock');
 
@@ -42,6 +47,12 @@ class HomeTopStrip extends StatelessWidget {
       final greeting = phone
           ? greetingFor(now)
           : '${greetingFor(now)} · ${DashboardFormat.date(now, short: true)}';
+      final clock = _Clock(
+        now: now,
+        use24Hour: use24Hour,
+        onTap: onToggleClock,
+        fontSize: phone ? _phoneClock : _shortClock,
+      );
       return Row(
         children: [
           Expanded(
@@ -57,12 +68,14 @@ class HomeTopStrip extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.md),
-          _Clock(
-            now: now,
-            use24Hour: use24Hour,
-            onTap: onToggleClock,
-            fontSize: phone ? _phoneClock : _shortClock,
-          ),
+          if (speed case final speed?) ...[
+            speed,
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Align(alignment: Alignment.centerRight, child: clock),
+            ),
+          ] else
+            clock,
         ],
       );
     },
