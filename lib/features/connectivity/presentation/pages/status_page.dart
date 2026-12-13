@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/app_tokens.dart';
 import '../../../../core/extensions/context_extensions.dart';
+import '../../../../core/responsive/breakpoints.dart';
 import '../../../settings/presentation/widgets/settings_rows.dart';
 import '../../domain/entities/source_status.dart';
 import '../bloc/device_status_cubit.dart';
@@ -59,12 +60,12 @@ class StatusPage extends StatelessWidget {
   }
 
   Widget _grid(BuildContext context, DeviceStatusState state, BoxConstraints constraints) {
-    final width = constraints.maxWidth - 2 * _padding;
-    final columns = width >= 820
-        ? 3
-        : width >= 520
-        ? 2
-        : 1;
+    // Columns follow the grid's own width class (not the window's).
+    final columns = switch (Breakpoints.widthClassOf(constraints.maxWidth - 2 * _padding)) {
+      WindowSizeClass.compact => 1,
+      WindowSizeClass.medium => 2,
+      _ => 3,
+    };
     final rows = (state.sources.length / columns).ceil();
     final rowHeight = (constraints.maxHeight - 2 * _padding - (rows - 1) * _gap) / rows;
     final fill = rowHeight >= MediaQuery.textScalerOf(context).scale(_minFillRowHeight);

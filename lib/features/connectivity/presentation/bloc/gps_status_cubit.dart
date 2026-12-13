@@ -18,6 +18,7 @@ final class GpsStatusState extends Equatable {
     this.lastFix,
     this.speedMps,
     this.availability,
+    this.gnssBlocked = false,
   });
 
   /// Whether the platform shares satellite signals (Android only).
@@ -36,6 +37,10 @@ final class GpsStatusState extends Equatable {
   /// `null` until the first check.
   final LocationAvailability? availability;
 
+  /// The receiver won't share satellites because only approximate location
+  /// is allowed ([GnssPermissionMissing]). Location itself may still work.
+  final bool gnssBlocked;
+
   int get usedCount => satellites.where((s) => s.usedInFix).length;
 
   /// Strongest signal heard, in dB-Hz; `null` with none.
@@ -46,6 +51,7 @@ final class GpsStatusState extends Equatable {
     List<SatelliteSignal>? satellites,
     LocationFix? fix,
     LocationAvailability? availability,
+    bool? gnssBlocked,
   }) => GpsStatusState(
     supported: supported,
     satellites: satellites ?? this.satellites,
@@ -53,10 +59,19 @@ final class GpsStatusState extends Equatable {
     lastFix: fix == null ? lastFix : fix.timestamp,
     speedMps: fix == null ? speedMps : fix.speedMps,
     availability: availability ?? this.availability,
+    gnssBlocked: gnssBlocked ?? this.gnssBlocked,
   );
 
   @override
-  List<Object?> get props => [supported, satellites, accuracyM, lastFix, speedMps, availability];
+  List<Object?> get props => [
+    supported,
+    satellites,
+    accuracyM,
+    lastFix,
+    speedMps,
+    availability,
+    gnssBlocked,
+  ];
 }
 
 /// The GPS page (mockup 12): satellites and signal in plain words.
@@ -103,9 +118,14 @@ class GpsStatusCubit extends Cubit<GpsStatusState> {
     );
     if (_gnss.isSupported) {
       _satellites ??= _gnss.watch().listen(
-        (list) => emit(state.copyWith(satellites: sortForChart(list))),
+        (list) => emit(state.copyWith(satellites: sortForChart(list), gnssBlocked: false)),
         onError: (Object e, StackTrace s) {
-          if (e is! GnssPermissionMissing) _logger.warning('GPS status: GNSS failed', e, s);
+          if (e is GnssPermissionMissing) {
+            // Said on the page; listened to again on resume (start()).
+            emit(state.copyWith(satellites: const [], gnssBlocked: true));
+          } else {
+            _logger.warning('GPS status: GNSS failed', e, s);
+          }
         },
         onDone: () => _satellites = null,
       );
